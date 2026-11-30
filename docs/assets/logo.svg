@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Reborn logo">
+  <title>Reborn</title>
+  <defs>
+    <linearGradient id="fire" x1="0.2" y1="1" x2="0.55" y2="0">
+      <stop offset="0" stop-color="#FF3B1F"/>
+      <stop offset="0.55" stop-color="#FF8A00"/>
+      <stop offset="1" stop-color="#FFD045"/>
+    </linearGradient>
+    <mask id="cut">
+      <rect width="512" height="512" fill="#fff"/>
+      <path d="M222 300 L222 420 L324 360 Z" fill="#000" stroke="#000" stroke-width="26" stroke-linejoin="round"/>
+    </mask>
+  </defs>
+  <path mask="url(#cut)" fill="url(#fire)" d="M256 28 C284 96 342 140 374 196 C402 244 420 284 420 324 C420 416 346 484 256 484 C166 484 92 416 92 324 C92 264 122 214 160 174 C164 216 180 248 210 264 C200 188 220 102 256 28 Z"/>
+</svg>

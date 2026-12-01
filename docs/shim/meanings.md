@@ -12500,6 +12500,6 @@ to ignore the proxy line, a `run.sh` output rejection dropped: 14
 changes), the self-check fails each time (22 of 22 caught).
 
 **Plan time** (`PLAN_COMMITTED`, local committer time of the plan after
-review, as `run.sh` writes `starts.log`): not set yet (`None`); set in a
-follow-up commit after the review. A log started earlier is rejected,
+review, as `run.sh` writes `starts.log`): 2026-12-01 09:21:53 (commit
+`dd5cd5e`, the plan after review). A log started earlier is rejected,
 and a pre-run check written earlier does not satisfy R.

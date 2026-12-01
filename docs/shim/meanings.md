@@ -6688,8 +6688,9 @@ part). Quotes from it:
 
 ### Experiment 39 (planned 2026-12-01, before the runs; loop iteration 20)
 
-**Idea:** what position 3 got in `r8` in one run must come back from
-position 1 for the same name in the next run of the same game, if 3 is
+**Idea:** what position 3 got in `r8` in one run (run A) must come back
+from position 1 for the same name in the next run of the same game (run
+B), if 3 is
 `SetStat(int32)`, 1 is `GetStat(int32)` and the game stored the stats
 (position 9) in between. Both games read these names in their first two
 seconds, so no input is needed. The experiment changes nothing on the
@@ -6713,23 +6714,39 @@ never a value, a name or an address; `docs/shim/` quotes no stat value.
 
 **Games** (both in `games.json`, both recorded before, no input):
 Pixel Puzzles Ultimate Jigsaw Puzzles (351030, group PP) and Bongo Cat
-(3419430, group BC). One `run.sh` run each. VPet-Simulator is not run:
-it never calls position 1.
+(3419430, group BC). Two fresh `run.sh` runs each, run A and run B,
+in this order: Pixel Puzzles A, Bongo Cat A, Pixel Puzzles B, Bongo Cat
+B (`run.sh` keeps at least 1 minute between starts, and its account
+check, `check_account.py`, runs before each). The logs of the two B
+runs are given to the script. VPet-Simulator is not run: it never calls
+position 1.
 
-**The previous run** of a game is found in `starts.log`: the game's last
-`log` line before the new run's `start` line, with no other start of the
-game between. Its log must still be in the proxy's folder. It is a
-reference, not a run of this experiment, so the freshness rule does not
-apply to it. Today these are the agent runs of 2026-11-23 (Pixel
-Puzzles at 01:42, Bongo Cat at 02:37).
+**The previous run** of a game (run A) is found in `starts.log`: the
+game's last `log` line before run B's `start` line, with no other start
+of the game between. Its log must still be in the proxy's folder, and it
+must pass the freshness rule too: its start must be at or after
+`PLAN_COMMITTED`. The older runs of these games (2026-11-23) were made
+before `run.sh` checked which account the official client uses (commit
+a3d12e1, 2026-12-01 02:38:39) and may come from another account, so they
+cannot serve as run A.
 
 **Linked names:** a name X is linked when, in both logs, no call other
-than 013 positions 1 and 3 got X as a text, the previous log has a call
-of 3 with X and the new log a call of 1 with X. N is the low 32 bits of
-`r8` of the last call of 3 with X in the previous log. In today's logs
-these would be `players` in Pixel Puzzles (`a_players_1_1_26` also goes
-to position 22) and `BongoTap`, `BongoBeat` and `BongoMinus` in Bongo
-Cat (and `PP_PR_2611`, if it is still read in December).
+than 013 positions 1 and 3 got X as a text, the previous log (run A)
+has a call of 3 with X and the new log (run B) a call of 1 with X. N is
+the low 32 bits of `r8` of the last call of 3 with X in the previous
+log. In the logs of 2026-11-23 these were `players` in Pixel Puzzles
+(`a_players_1_1_26` also goes to position 22) and `BongoTap`,
+`BongoBeat` and `BongoMinus` in Bongo Cat (and `PP_PR_2611`, if it is
+still read in December).
+
+**Not decided, fixed now:** if run A of a game makes no call of 3 with
+any name that run B gives position 1, that game's comparison is "not
+decided" (C2 and C3 print "not decided"; the group is "not decided"
+unless another check is a mismatch). "Not decided" is not a match. Bongo
+Cat set its tap names in only one of its two agent runs of 2026-11-23
+(at about 52 s), so this may happen there. A name that run A set and run
+B read but that another position also got is not linked; if that leaves
+no linked name, C2 is a mismatch as before.
 
 **Assumptions:**
 
@@ -6751,14 +6768,16 @@ Cat (and `PP_PR_2611`, if it is still read in December).
 group decided by its own game's new log and its previous run's log
 (S = `STEAMUSERSTATS_INTERFACE_VERSION013`):
 
-- C0: the previous run is found and its log is readable; every position
+- C0: the previous run is found, started at or after `PLAN_COMMITTED`,
+  and its log is readable; every position
   of every `STEAMUSERSTATS` interface has fewer than 50 logged calls in
   it.
 - C1: S position 1 is called at least once; every call has an
   `after r8` note, a text at `rdx`, none at `r8`, and returns 0 or 1.
   Every call of S position 3 has a text at `rdx`, none at `r8`, `r8`
   with upper 32 bits zero, and returns 0 or 1.
-- C2: at least one linked name. For each: the last call of 3 with X in
+- C2: at least one linked name (not decided, see above, if run A set
+  none of the names run B reads). For each: the last call of 3 with X in
   the previous log has `r8` with upper 32 bits zero and a call of S
   position 9 after it; in the new log no call of 3 with X comes before
   the first call of 1 with X.
@@ -6775,13 +6794,15 @@ group decided by its own game's new log and its previous run's log
 - Group BC only: B1: at least one call of S position 1 with non-zero
   upper 32 bits in `r8`.
 
-Each log must be a different file recorded by `run.sh` in `starts.log`
-for one of the two games, one log per game, and both must be given.
-Freshness (LOOP.md step 4): a log whose start is earlier than
-`PLAN_COMMITTED` (the committer time of the commit with the final plan
-text, set in a follow-up commit) is rejected; while it is `None`, every
-log is. `--self-check` runs made-up logs and a made-up `starts.log`
-through every check (16 cases and the unset plan time).
+Each log given (a run B) must be a different file recorded by `run.sh`
+in `starts.log` for one of the two games, one log per game, and both
+must be given. Freshness (LOOP.md step 4): a log, or its previous run's
+log (run A), whose start is earlier than `PLAN_COMMITTED` (the committer
+time of the commit with the final plan text, set in a follow-up commit)
+is rejected; while it is `None`, every log is. `--self-check` runs
+made-up logs and a made-up `starts.log` through every check (20 cases,
+among them "previous run before the plan" (rejected) and two "not
+decided" cases, and the unset plan time).
 
 **Reading, fixed now:**
 
@@ -6790,14 +6811,18 @@ through every check (16 cases and the unset plan time).
   `int32` overload (under A1, A3, A6, A7 and A8). Group PP rules out
   every other function for both positions; group BC repeats C0 to C4 in
   a second game and adds B1.
-- C0 or C2 fails in a group (no previous run, too many calls, nothing
-  linked, not stored): that group says nothing about the meanings; it
-  may be repeated after a run that sets and stores a linked name (Bongo
-  Cat set its tap names in one of its two agent runs only).
+- C0 or C2 fails in a group (no fresh previous run, too many calls,
+  nothing linked, not stored): that group says nothing about the
+  meanings; it may be repeated with a new pair of fresh runs A and B.
+- A group is not decided (run A set none of the names run B reads): that
+  group says nothing about the meanings; it may be repeated with a new
+  pair of fresh runs A and B. With PP matching and BC not decided, the
+  positions become "narrowed: GetStat / SetStat (experiment 39)", not
+  confirmed.
 - PP matches and BC fails only in C3: the positions become "narrowed:
   GetStat / SetStat (experiment 39)", not confirmed. A7 may not hold for
-  Bongo Cat (an idle game that may have run outside `run.sh` since
-  2026-11-23); a later pair of Bongo Cat runs decides.
+  Bongo Cat (an idle game whose stats may change in ways these two runs
+  do not show); a later pair of Bongo Cat runs decides.
 - Any other mismatch: no status changes; the note of iteration 16a
   stands.
 

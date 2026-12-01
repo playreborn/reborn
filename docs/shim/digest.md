@@ -19,8 +19,10 @@ first, so the maintainer can read a day's work quickly and stop anything.
 - 2026-12-01: loop iteration 20 plan (PR #74, planned, not run):
   `STEAMUSERSTATS_INTERFACE_VERSION013` 1 candidate `GetStat(int32)`, 3
   candidate `SetStat(int32)`; experiment 39 checks that a value set at 3
-  in the previous run is read back at 1 in the next (Pixel Puzzles,
-  Bongo Cat; one new READS entry, the bytes at `r8` after 1).
+  in a fresh run A is read back at 1 in a fresh run B of the same game
+  (Pixel Puzzles A, Bongo Cat A, Pixel Puzzles B, Bongo Cat B; one new
+  READS entry, the bytes at `r8` after 1). After review: the 2026-11-23
+  runs predate the account check and are not used.
 - 2026-12-01: experiment 38 (PR #70, ADR 0063, protocol 0.5): Steam ID
   shadow for `SteamUser` 2 and 0x44d bytes 12..20. Not valid: the official
   client was signed in to another account than the test account (found by

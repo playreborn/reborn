@@ -14,7 +14,7 @@ first, so the maintainer can read a day's work quickly and stop anything.
 ## Log
 
 - 2026-12-01: experiments 37 and 38 repeated with both clients on the
-  test account (PR #@@PR@@; binaries from `main` 1996c8e, a recorded
+  test account (PR #76; binaries from `main` 1996c8e, a recorded
   deviation). 38: **match** in Dark Deception, Gravitas and A Park Full
   of Cats: `SteamUser020` and `023` position 2 confirmed as `GetSteamID`
   (under A1), 0x44d bytes 12..20 are the account's Steam ID and bytes

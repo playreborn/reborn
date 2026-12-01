@@ -68,7 +68,12 @@ Logs (LOOP.md step 4): exactly one Cave Crawlers and three Bongo Cat
 logs, each a different file run.sh recorded in starts.log; their starts
 must not be earlier than PLAN_COMMITTED, and they must be the first
 Cave Crawlers log and the first three Bongo Cat logs starts.log lists
-after PLAN_COMMITTED (no choosing among runs). A failed log check makes
+after PLAN_COMMITTED (no choosing among runs). Run order (starts.log):
+the first four starts of these two games after PLAN_COMMITTED are Cave
+Crawlers, then Bongo Cat three times, with no other start of them in
+between; each of these starts has a log line before the next start (a
+start without one is a MISMATCH "run without log", never skipped).
+A failed log check makes
 every part MISMATCH / not decided. PLAN_COMMITTED is the committer time
 (local, as run.sh writes starts.log) of the commit with the final plan
 text; while it is None every log is rejected.
@@ -343,21 +348,52 @@ def outcome(per_log, position):
     return OPEN
 
 
-def logs_after_plan():
-    """{app: [log names in starts.log order]} of logs whose start is not
-    earlier than PLAN_COMMITTED."""
-    out = {app: [] for app in GAMES}
+def runs_after_plan():
+    """[(app, start time, [log names])] in starts.log order: every `start`
+    line of Cave Crawlers or Bongo Cat not earlier than PLAN_COMMITTED,
+    with the `log` lines of the same app that follow it before the next
+    `start` line (run.sh runs one game at a time)."""
     try:
         lines = open(observelog.log_dir() / "starts.log", encoding="utf-8").read().splitlines()
     except OSError:
-        return out
+        return []
+    runs, current = [], None
     for line in lines:
         parts = line.split()
-        if len(parts) == 5 and parts[2] == "log" and int(parts[3]) in out:
-            started = observelog.start_of(observelog.log_dir() / parts[4])
-            if started is not None and started >= PLAN_COMMITTED and parts[4] not in out[int(parts[3])]:
-                out[int(parts[3])].append(parts[4])
-    return out
+        if len(parts) == 4 and parts[2] == "start":
+            current = None
+            if parts[3].isdigit() and int(parts[3]) in GAMES:
+                at = datetime.strptime(parts[0] + " " + parts[1], "%Y-%m-%d %H:%M:%S")
+                if at >= PLAN_COMMITTED:
+                    current = (int(parts[3]), at, [])
+                    runs.append(current)
+        elif len(parts) == 5 and parts[2] == "log" and current is not None and parts[3] == str(current[0]):
+            if parts[4] not in current[2]:
+                current[2].append(parts[4])
+    return runs
+
+
+ORDER = [CC] + [BC] * GAMES[BC][2]
+
+
+def check_runs():
+    """The run order the plan sets (Cave Crawlers once, then Bongo Cat
+    three times, no other start of these games in between) and a log line
+    for each of these runs, from starts.log. Returns (ok, {app: [first log
+    name of each of its planned runs]})."""
+    runs = runs_after_plan()[:len(ORDER)]
+    ok = True
+    for app, at, names in runs:
+        if not names:
+            print(f"starts.log: {GAMES[app][0]} started {at} has no log line (run without log) -> MISMATCH")
+            ok = False
+    if [app for app, _, _ in runs] != ORDER:
+        seen = ", ".join(GAMES[app][0] for app, _, _ in runs) or "none"
+        print(f"starts.log: the first runs of these games after the plan time are {seen}; the plan sets "
+              "Cave Crawlers, then Bongo Cat three times -> MISMATCH")
+        ok = False
+    firsts = {app: [names[0] for a, _, names in runs if a == app and names] for app in GAMES}
+    return ok, firsts
 
 
 def main(paths):
@@ -386,13 +422,14 @@ def main(paths):
             continue
         accepted[app].append(path)
     if PLAN_COMMITTED is not None:
-        firsts = logs_after_plan()
+        order_ok, firsts = check_runs()
+        clean = clean and order_ok
         for app, (game, _, wanted) in GAMES.items():
             names = sorted(Path(p).name for p in accepted[app])
             if len(names) != wanted:
                 print(f"{game}: {len(names)} accepted logs, {wanted} needed -> MISMATCH")
                 clean = False
-            elif names != sorted(firsts[app][:wanted]):
+            elif names != sorted(firsts[app]):
                 print(f"{game}: not the first {wanted} log(s) after the plan time in starts.log -> MISMATCH")
                 clean = False
 
@@ -645,6 +682,25 @@ def self_check():
         later = record(BC, bc_log(h6=0, h11=1, h13=2), at="2030-01-01 11:00:00")
         expect("a later run instead of one of the first three", good[:3] + [later], False, OPEN, OPEN,
                lines=["Bongo Cat: not the first 3 log(s) after the plan time in starts.log -> MISMATCH"])
+        starts.clear()
+        bongo_first = [record(BC, bc_log()), record(CC, cc_log()), record(BC, bc_log()), record(BC, bc_log())]
+        expect("run order: Bongo Cat before Cave Crawlers", bongo_first, False, OPEN, OPEN,
+               lines=["starts.log: the first runs of these games after the plan time are Bongo Cat, Cave Crawlers, "
+                      "Bongo Cat, Bongo Cat; the plan sets Cave Crawlers, then Bongo Cat three times -> MISMATCH"])
+        starts.clear()
+        between = [record(CC, cc_log()), record(BC, bc_log())]
+        record(CC, cc_log())
+        between += [record(BC, bc_log()), record(BC, bc_log())]
+        expect("run order: another Cave Crawlers start between the Bongo Cat runs", between, False, OPEN, OPEN,
+               lines=["starts.log: the first runs of these games after the plan time are Cave Crawlers, Bongo Cat, "
+                      "Cave Crawlers, Bongo Cat; the plan sets Cave Crawlers, then Bongo Cat three times -> MISMATCH"])
+        starts.clear()
+        gap = [record(CC, cc_log())]
+        starts.append("2030-01-01 10:05:00 start 3419430")
+        gap += [record(BC, b) for b in (bc_log(), bc_log(), bc_log())]
+        expect("run without log", gap, False, OPEN, OPEN,
+               lines=["starts.log: Bongo Cat started 2030-01-01 10:05:00 has no log line (run without log) -> MISMATCH",
+                      "Bongo Cat: not the first 3 log(s) after the plan time in starts.log -> MISMATCH"])
         starts.clear()
         early = record(CC, cc_log(), at="2029-12-31 09:00:00")
         rest = [record(BC, b) for b in (bc_log(), bc_log(), bc_log())]

@@ -10056,7 +10056,8 @@ result 1; 11 logs). Two shapes:
   `StartPurchase` (a call handle 1, A12); `GetItemDefinitionIDs` (21) and
   `RequestPrices` (26); `GetItemPrice( def, pPrice )` by judgement (A14:
   the definition would be the low half of a stack address that differs in
-  all 11 logs).
+  all 11 logs). If A12 or A14 fails, these three join N13 (see the
+  assumptions below).
 
 **Position 11** (`rdx` a stack address, `r8` small and different between
 runs, `r9` the module address 6 also has in `r9`, result 1):
@@ -10096,11 +10097,21 @@ A6 and A7 as in experiments 34 and 47; A9 as in experiment 47. A10: a
 value a call wrote at `rdx` (visible) that gets exactly one 4700 after
 the call and that no other call wrote is a result handle that call
 created. A11: a result or update handle argument holds a value an
-earlier call or callback of the interface gave the game. A12: a
-`SteamAPICall_t` of a started call is not 1 (every call handle recorded
-so far, 26's included, is wide). A13: two results alive at the same time
+earlier call or callback of the interface gave the game. A12
+(judgement): a handle of a started call is never 1, nor is
+`k_uAPICallInvalid` 1, so a `SteamAPICall_t` result 1 is neither (every
+call handle recorded so far, 26's included, is wide; the page gives no
+number for `k_uAPICallInvalid`). A13: two results alive at the same time
 have different handles (the game's first 5 comes after 6, 11 and 13
-have all returned, so their three results are alive together). A14: as above (judgement). AS2: a buffer of 2 bytes
+have all returned, so their three results are alive together). A14
+(judgement): `GetItemPrice( def, pPrice )` is not 13, because its
+definition would be the low half of a stack address that differs in all
+11 logs. If A12 or A14 fails, `RequestEligiblePromoItemDefinitionsIDs`,
+`StartPurchase` and `GetItemPrice` join the no-handle lists N11 and N13
+(for 11, `GetItemPrice` stays out by A3: no pointer at `r8`); none of
+them writes a handle at `rdx`, so a "handle at `rdx`" result is
+unaffected, while a "no handle at `rdx`" result is then narrowed to the
+longer list. AS2: a buffer of 2 bytes
 holds no serialized result set with items (the page: a serialized result
 has "a built-in timestamp" and a signature; AS of experiment 47, from one
 byte to two).
@@ -10174,8 +10185,12 @@ not for a value 6, 11 or 13 left).
   13 are decided (either way); otherwise MISMATCH, while each part keeps
   its own outcome. A failed log check (a log given twice, another game, a
   log started before the plan time, not exactly one Cave Crawlers and
-  three Bongo Cat logs, or not the first such logs `starts.log` lists
-  after the plan time) makes every part MISMATCH or "not decided".
+  three Bongo Cat logs, not the first such logs `starts.log` lists
+  after the plan time, the first four starts of these two games after
+  the plan time not in the order Cave Crawlers, then Bongo Cat three
+  times, or one of these starts without a `log` line, reported as "run
+  without log", never skipped) makes every part MISMATCH or "not
+  decided".
 
 **Checked before the plan time** (script functions called directly, plan
 time and `starts.log` checks bypassed): `observe-66580` and
@@ -10188,7 +10203,9 @@ neither K nor R, as expected. The predictions were written from these
 logs, so they are not the test. `--self-check` runs made-up logs through
 every outcome (13 visible, unchanged with a 4700, unchanged without one,
 unchanged at a value 11 wrote, 6 and 13 both unchanged, contradictions)
-and through the log checks.
+and through the log checks, including the run order (Bongo Cat first,
+another Cave Crawlers start in between) and a run without log, each
+asserting the exact printed line.
 
 **Plan time** (`PLAN_COMMITTED`): not set yet; it is the local committer
 time of the plan after review, set in a follow-up commit. Until then

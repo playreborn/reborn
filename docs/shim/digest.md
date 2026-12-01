@@ -13,14 +13,18 @@ first, so the maintainer can read a day's work quickly and stop anything.
 - `SteamInput006` 6 with a controller (experiment 57, PR #102): you
   connected the Xbox controller and the runs are over (you may unplug
   it); the result is not decided, because the controller was not
-  reported to either game. Possible causes (from the plan): Steam Input
-  not enabled for these games or for the Xbox type (the official
-  client's library showed "Controllers Not Supported" for another game,
-  The Thief), or position 6 being `BNewDataAvailable`, which reports
-  nothing for a controller nobody touches. A later plan needs a game
+  reported to either game. Possible causes (all four from the plan): the
+  controller was not connected, or not seen by the official client
+  (both unlikely: Windows saw it before and after each run), or Steam
+  Input is not enabled for its type in your settings or the game's
+  defaults (the official client's library showed "Controllers Not
+  Supported" for another game, The Thief), or position 6 is
+  `BNewDataAvailable`, which reports nothing for a controller nobody
+  touches. A later plan needs a game
   with Steam Input support (chosen from local data only); whether you
   want to opt in Xbox controllers to Steam Input in the official
-  client's settings is your decision (the agent changes no setting).
+  client's settings, or use another controller, is your decision (the
+  agent changes no setting).
 - Note: Aperture Desk Job needs a controller to start, so it is
   unsuitable for runs without input; later plans skip it.
 
@@ -38,6 +42,14 @@ first, so the maintainer can read a day's work quickly and stop anything.
   stays narrowed (experiment 42). HoloCure also called `SteamInput006`
   38, new (not yet in `coverage.md`). No input, no `rebornd`. Plan time
   2026-12-01 11:28:25.
+- 2026-12-01: second round for The Thief (PR #101, branch
+  `loop/round2-thief`; addendum committed 11:05:37, before the runs).
+  Experiment 51: match, `SteamUtils010` 18 confirmed as
+  `BOverlayNeedsPresent` (under A1 to A4), 10 and 26 narrowed, 17 loses
+  `BOverlayNeedsPresent`. Experiment 48's 022 part: not decided, the
+  updated game now calls `SteamUser023` position 2 (shadow match there,
+  already confirmed), so `SteamUser022` stays candidate; its only
+  recorded caller is The Thief's older reference run. No shim change.
 - 2026-12-01 (morning): the maintainer closed the "Grab your
   controller!" dialog, uninstalled Battle for Wesnoth, and The Thief
   now has `StateFlags` 4 (no update pending), so those three waiting

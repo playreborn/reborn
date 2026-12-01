@@ -13201,6 +13201,191 @@ log (ADR 0056 decision 3); `coverage.py` regenerated `coverage.md` and
 168 confirmed, 60 open; the M4 games alone unchanged at 205 and 158).
 No `status.json` change: no meaning is claimed.
 
+## Second round for The Thief (experiments 48 and 51, fixed before the runs)
+
+On 2026-12-01 (morning) The Thief, the Witch, the Toad, and the Mushroom.
+(2233770) has `StateFlags` 4; the update that kept it out of both
+experiments is done (the maintainer checked; no update was started by the
+agent). Both plans said only that the game is "not run this round". This
+addendum, committed before any run, fixes a second round with the plans'
+own predictions, scripts and readings, unchanged:
+
+- **Experiment 48, 022 part:** one run of 2233770 exactly as the plan's
+  steps (pre-run `StateFlags` check, `rebornd` started and signed in with
+  the stored login, status count 1 before and after, `run.sh 2233770 60`,
+  screenshot for dialogs, shutdown). The script is given the two 021 logs
+  of the first round (`observe-39144`, `observe-7888`, both after the plan
+  time) and the new 022 log. The reading for 021 stays as recorded; the
+  reading for 022 is the plan's for that version.
+- **Experiment 51, positions 10, 18, 26:** two runs of 2233770 as the
+  plan's steps (pre-run check, `run.sh` in the background, after-run
+  screenshot), at least one minute apart. The script is given the four
+  logs of the first round (Fallout Shelter `observe-24804`,
+  `observe-61784`; One's Own Exile `observe-51096`, `observe-57520`) and
+  the two new logs. The readings for 4, 17 and 23 stay as recorded.
+- Harmless dialogs of the official client (an information or controller
+  hint with only OK, Cancel or close) may now be closed by the agent
+  (maintainer, 2026-12-01; ADR 0070 being written); such a run does not
+  count. Agreements, payments, account or administrator prompts stay a
+  stop.
+- Order: experiment 48's run first (it needs `rebornd`), then `rebornd`
+  shut down, then experiment 51's two runs.
+
+**Round 2, experiment 48: 022 not decided — the game now calls
+`SteamUser023`** (agent run by the main session on 2026-12-01 after this
+addendum, committed at 11:05:37, with binaries built from the plan branch
+at `d6c1431`).
+
+- **Pre-run check:** `StateFlags` of 2233770 read `4`; the official
+  client's account check (`check_account.py`) printed ok.
+- **`rebornd`:** its own instance, signed in with the stored login; the
+  status count printed `1` before and after the run; none of the three
+  lines of the per-run check in its log; shut down after the run;
+  `reborn-observe` not armed.
+- **The Thief, the Witch, the Toad, and the Mushroom. (2233770):**
+  `run.sh 2233770 60` gave `observe-22872` (11:06); `run.sh` showed
+  "shadow session registered", the game loaded the proxy and closed
+  normally after the close request. The screenshot after the run showed
+  no dialog (the game's library page in the official client showed an
+  inline consent panel about anonymous framerate data; it is not a dialog
+  and was left untouched). No input.
+
+Script output (`048_steam_id_021_022.py`, given the two 021 logs of the
+first round, `observe-39144` and `observe-7888`, and the new log): the
+lines of the new log and the summary, as printed. The 021 lines are the
+same as in the first round's result above.
+
+```text
+observe-22872.log (The Thief, the Witch, the Toad, and the Mushroom.) S: calls of position 2 {'SteamUser023': 1}
+observe-22872.log (The Thief, the Witch, the Toad, and the Mushroom.) A1: 0 calls of SteamUser022 #2 with a result line -> MISMATCH
+observe-22872.log (The Thief, the Witch, the Toad, and the Mushroom.) R: 1 of 1 calls returned the address rdx held -> match
+observe-22872.log (The Thief, the Witch, the Toad, and the Mushroom.) B1: 1 of 1 calls with exactly one shadow line after the result on the same thread, 0 shadow lines without a call, 0 calls without a result line -> match
+observe-22872.log (The Thief, the Witch, the Toad, and the Mushroom.) C1: shadow notes {'match': 1} -> match
+observe-22872.log (The Thief, the Witch, the Toad, and the Mushroom.) A2: 0 callbacks 0x44d, 0 with payload size 24 -> MISMATCH
+observe-22872.log (The Thief, the Witch, the Toad, and the Mushroom.) B2: 0 of 0 callbacks with exactly one bytes 12..20 line, 0 lines without a callback -> MISMATCH
+observe-22872.log (The Thief, the Witch, the Toad, and the Mushroom.) C2: bytes 12..20 notes {} -> MISMATCH
+observe-22872.log (The Thief, the Witch, the Toad, and the Mushroom.) G: bytes 4..8 zero in 0 of 0 callbacks (0 without 24 logged bytes) -> MISMATCH
+observe-22872.log (The Thief, the Witch, the Toad, and the Mushroom.) Z: bytes 20..24 per callback []; all equal: n/a (fewer than two)
+observe-22872.log (The Thief, the Witch, the Toad, and the Mushroom.): SteamUser part MISMATCH, 0x44d part MISMATCH
+SteamUser part: MISMATCH
+0x44d part: MISMATCH
+experiment 48: MISMATCH
+SteamUser021 position 2: GetSteamID (experiment 48, under A1)
+SteamUser022 position 2: stays candidate GetSteamID
+```
+
+**Reading, as fixed beforehand.**
+
+- **`SteamUser021`:** stays as recorded in the first round (confirmed,
+  "`GetSteamID` (experiment 48, under A1)"); the script printed the same
+  line from the same two logs.
+- **`SteamUser022`: not decided, stays "candidate `GetSteamID`".** A1
+  mismatched because the game made no call of `SteamUser022` at all: S
+  shows its one position 2 call on **`SteamUser023`**. The update the
+  game received between the rounds changed the `SteamUser` version it
+  asks for from 022 to 023. This round cannot decide 022.
+- **The `SteamUser023` call is no new confirmation.** `SteamUser023`
+  position 2 is already confirmed by experiment 38. R, B1 and C1 matched
+  on this call too (it returned the address `rdx` held, and the 8 bytes
+  there were the account's Steam ID as `rebornd` has it, compared by
+  SHA-256 only, ADR 0063). The plan fixed no reading for 023, so this is
+  recorded as an observation and nothing changes for 023.
+- **The 0x44d part:** no 0x44d callback came in this run, so A2, B2, C2
+  and G mismatch for lack of anything to check; no payload contradicted
+  the first round's reading. It changes nothing.
+- **What is left for 022:** the coverage table still counts
+  `SteamUser022` from The Thief's reference run (`observe-30208`,
+  2026-11-21, the game's older version). That is the only recorded
+  caller of 022, and the game in its current version calls
+  `SteamUser023` instead; no other game in `games.json` asks for 022.
+  Deciding 022 needs a recorded game that still calls it.
+
+**Round 2, experiment 51: match (18 confirmed; 10, 26 narrowed)** (agent
+runs by the main session on 2026-12-01 after this addendum, committed at
+11:05:37, proxy built from the plan branch at `52cba01`; no `rebornd`,
+`reborn-observe` not armed).
+
+- **Pre-run check:** `StateFlags` of 2233770 read `4`.
+- **Runs:** `run.sh 2233770` twice, more than a minute apart:
+  `observe-67400` (11:09) and `observe-25612` (11:12). Both loaded the
+  proxy and closed normally after the close request; the screenshot after
+  each run showed no dialog. No input.
+
+Script output (`051_utils_batch.py`, given the four logs of the first
+round and the two new logs), as printed:
+
+```text
+observe-24804.log (Fallout Shelter) F4a: 3 calls of 4, 3 returned, 3 with a 64-bit result, 3 with exactly one read note -> match
+observe-24804.log (Fallout Shelter) F4b: kinds {'two letters': 3}, all texts the same: yes -> match
+observe-24804.log (Fallout Shelter) F17: 1 calls of 17, 1 returned, 1 results exactly 1 -> match
+observe-61784.log (Fallout Shelter) F4a: 3 calls of 4, 3 returned, 3 with a 64-bit result, 3 with exactly one read note -> match
+observe-61784.log (Fallout Shelter) F4b: kinds {'two letters': 3}, all texts the same: yes -> match
+observe-61784.log (Fallout Shelter) F17: 1 calls of 17, 1 returned, 1 results exactly 1 -> match
+observe-51096.log (One's Own Exile) O23a: 1 calls of 23, 1 returned, 1 with a 64-bit result, 1 with exactly one read note -> match
+observe-51096.log (One's Own Exile) O23b: kinds {'word': 1}, all texts the same: yes -> match
+observe-57520.log (One's Own Exile) O23a: 1 calls of 23, 1 returned, 1 with a 64-bit result, 1 with exactly one read note -> match
+observe-57520.log (One's Own Exile) O23b: kinds {'word': 1}, all texts the same: yes -> match
+observe-67400.log (The Thief, the Witch, the Toad, and the Mushroom.) T10a: 1 calls of 10, 1 returned, 1 with exactly one read note -> match
+observe-67400.log (The Thief, the Witch, the Toad, and the Mushroom.) T10b: kinds {'none': 1} -> match
+observe-67400.log (The Thief, the Witch, the Toad, and the Mushroom.) T18a: 50 calls of 18, 50 returned, 50 with the upper 32 bits zero and a low byte of 0 or 1 -> match
+observe-67400.log (The Thief, the Witch, the Toad, and the Mushroom.) T18b: 2 falls, 1 rises -> match
+observe-67400.log (The Thief, the Witch, the Toad, and the Mushroom.) S18: 2 true, 48 false, first true, median interval 35 ms
+observe-67400.log (The Thief, the Witch, the Toad, and the Mushroom.) T26a: 1 calls of 26, 1 returned, 1 results 0, 1 with exactly one Executable note -> match
+observe-67400.log (The Thief, the Witch, the Toad, and the Mushroom.) S26: Executable notes {'not executable': 1}
+observe-25612.log (The Thief, the Witch, the Toad, and the Mushroom.) T10a: 1 calls of 10, 1 returned, 1 with exactly one read note -> match
+observe-25612.log (The Thief, the Witch, the Toad, and the Mushroom.) T10b: kinds {'none': 1} -> match
+observe-25612.log (The Thief, the Witch, the Toad, and the Mushroom.) T18a: 50 calls of 18, 50 returned, 50 with the upper 32 bits zero and a low byte of 0 or 1 -> match
+observe-25612.log (The Thief, the Witch, the Toad, and the Mushroom.) T18b: 2 falls, 1 rises -> match
+observe-25612.log (The Thief, the Witch, the Toad, and the Mushroom.) S18: 24 true, 26 false, first true, median interval 36 ms
+observe-25612.log (The Thief, the Witch, the Toad, and the Mushroom.) T26a: 1 calls of 26, 1 returned, 1 results 0, 1 with exactly one Executable note -> match
+observe-25612.log (The Thief, the Witch, the Toad, and the Mushroom.) S26: Executable notes {'not executable': 1}
+R4: the texts of position 4 are the same in both logs: yes -> match
+R23: the texts of position 23 are the same in both logs: yes -> match
+X: position 4 ['two letters'], position 23 ['word'] -> match
+SteamUtils010 position 4: GetIPCountry (experiment 51, under A1)
+SteamUtils010 position 23: GetSteamUILanguage (experiment 51, under A1)
+SteamUtils010 position 10: narrowed: SetOverlayNotificationPosition, SetGameLauncherMode, SetVRHeadsetStreamingEnabled, SetOverlayNotificationInset or StartVRDashboard (experiment 51)
+SteamUtils010 position 18: BOverlayNeedsPresent (experiment 51, under A1 to A3)
+SteamUtils010 position 17: narrowed: InitFilterText, IsOverlayEnabled, GetConnectedUniverse, GetSteamHardwareDefaultConfig or a void call with a leftover 1 (experiment 51, no separating experiment)
+SteamUtils010 position 26: narrowed: a function giving 0, false or nothing; SetWarningMessageHook ruled out (experiment 51)
+experiment 51: match
+```
+
+**Reading** (as fixed before the runs, per position):
+
+- **18: confirmed, `BOverlayNeedsPresent`** (experiment 51, under A1 to
+  A4). T18a and T18b matched in both logs: 50 calls per run, every
+  result a `bool` 0 or 1 with the upper 32 bits zero, falling and rising
+  within each run (S18: about every 35 ms, close to the page's 33 Hz; not
+  used as proof). The script's line names A1 to A3; the plan's reading
+  above names A1 to A4, and A4 is used in the elimination for 18
+  (`GetCurrentBatteryPower` and the image and call-result functions), so
+  this file and `status.json` carry the plan's wider tag.
+- **10: narrowed** to `SetOverlayNotificationPosition`,
+  `SetGameLauncherMode`, `SetVRHeadsetStreamingEnabled`,
+  `SetOverlayNotificationInset` or `StartVRDashboard` (experiment 51).
+  T10a and T10b matched in both logs: the one call per run left no text
+  in `rax`. Nothing in this experiment separates the five `void` calls
+  (no separating experiment).
+- **26: narrowed** to the functions that give 0, false or nothing;
+  `SetWarningMessageHook` ruled out, because every `Executable` note
+  said `not executable` (experiment 51; no separating experiment for the
+  rest, as for 34).
+- **4, 17 and 23:** not re-decided (the same four logs; the script
+  printed the same F, O, R and X lines). The plan's reading for 17 lists
+  `BOverlayNeedsPresent` only "unless 18 is confirmed in the same
+  evaluation" (A4, one function per position); 18 is confirmed in this
+  evaluation, so `BOverlayNeedsPresent` drops out of 17's list, as the
+  script printed. 17 stays narrowed to `InitFilterText`,
+  `IsOverlayEnabled`, `GetConnectedUniverse`,
+  `GetSteamHardwareDefaultConfig` or a `void` call with a leftover 1,
+  with no separating experiment.
+
+**Shim answers (LOOP step 7):** none in this iteration.
+`BOverlayNeedsPresent` asks whether the official client's overlay needs
+a present call; Reborn has no overlay, and what the shim answers there is
+left for a later iteration with its own test. 10 and 26 are not
+confirmed.
 ## `SteamInput006` position 6 with a controller connected (experiment 57)
 
 Experiment 42 (PR #75, open at plan time) narrowed `SteamInput006`

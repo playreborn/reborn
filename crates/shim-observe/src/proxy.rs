@@ -329,6 +329,10 @@ enum Shadow {
     /// `GetCurrentBatteryPower`: 255 on AC power, else the battery percent
     /// from `GetSystemPowerStatus`, compared with the lowest byte.
     BatteryPower,
+    /// `SteamInput006` position 0, `Init` (experiment 13,
+    /// `docs/shim/meanings.md`): Reborn answers true (1, as
+    /// `crates/shim` does), compared with the lowest byte.
+    InputInit,
     /// `BIsSubscribed`: whether `rebornd` says the account owns the app
     /// given by `reborn-observe arm --app` (ADR 0055: account data comes
     /// from `rebornd`, not from `arm`), compared with the lowest byte.
@@ -418,6 +422,10 @@ const SHADOWS: &[(&str, usize, Shadow)] = &[
     // `GetCurrentBatteryPower` for 009 (experiment 15).
     ("SteamUtils009", 9, Shadow::AppId),
     ("SteamUtils009", 14, Shadow::BatteryPower),
+    // `docs/shim/meanings.md`: confirmed `Init` (experiment 13, part B).
+    // `RunFrame` (`SteamInput006` 3, `SteamController007`/`008` 2,
+    // experiment 16) is not listed: it has no result to compare.
+    ("SteamInput006", 0, Shadow::InputInit),
     // `docs/shim/meanings.md`: confirmed `BIsSubscribed` (experiment 8);
     // Reborn's answer from `rebornd`'s shadow session (ADR 0055, stage 1).
     // Position 7 is not listed: it is narrowed to two meanings, not
@@ -518,7 +526,7 @@ fn answer_for(interface: &str, slot: usize) -> Option<usize> {
     match answer {
         Shadow::AppId => given_app_id().map(|_| answer_app_id as *const () as usize),
         // Not in ANSWERS yet: shadow mode first (ADR 0046).
-        Shadow::BatteryPower => None,
+        Shadow::BatteryPower | Shadow::InputInit => None,
         // Ownership, the persona name, the Steam ID, cloud files and
         // achievements are never answered by the proxy (ADR 0046, 0055,
         // 0056, 0059, 0063).
@@ -2048,6 +2056,17 @@ fn describe_shadow(rax: u64, shadow: Shadow, app_id: Option<u32>) -> String {
             };
             format!("shadow {verdict}: client {client}, Reborn {reborn}")
         }
+        Shadow::InputInit => {
+            // A true/false result: only the lowest byte (experiment 13).
+            let client = rax as u8;
+            let reborn = INPUT_INIT_ANSWER;
+            let verdict = if client == reborn {
+                "match"
+            } else {
+                "mismatch"
+            };
+            format!("shadow {verdict}: client {client}, Reborn {reborn}")
+        }
         // Needs `rebornd`'s answer: compared by the worker thread
         // (`ask`), never here.
         Shadow::Subscribed
@@ -2059,6 +2078,10 @@ fn describe_shadow(rax: u64, shadow: Shadow, app_id: Option<u32>) -> String {
         | Shadow::AchievementName => "shadow: asked rebornd".to_owned(),
     }
 }
+
+/// Reborn's answer to `SteamInput006` `Init`: true, with no condition, as
+/// `crates/shim` answers it (`input_init`; experiment 13 recorded true).
+const INPUT_INIT_ANSWER: u8 = 1;
 
 /// 255 on AC power or when unknown, otherwise the battery percent, from
 /// `GetSystemPowerStatus` as Microsoft documents it (`ACLineStatus` 1 is AC
@@ -2952,6 +2975,24 @@ mod tests {
         assert_eq!(shadow_for("SteamUtils010", 15), None);
         assert_eq!(shadow_for("SteamUtils009", 14), Some(Shadow::BatteryPower));
         assert_eq!(shadow_for("SteamUtils009", 16), None);
+        assert_eq!(shadow_for("SteamInput006", 0), Some(Shadow::InputInit));
+        assert_eq!(
+            shadow_for("SteamInput006", 3),
+            None,
+            "RunFrame has no result"
+        );
+        assert_eq!(shadow_for("SteamController008", 2), None);
+        assert_eq!(answer_for("SteamInput006", 0), None, "shadow mode first");
+        assert!(!Shadow::InputInit.is_account_data());
+        assert_eq!(
+            describe_shadow(0xffff_ff01, Shadow::InputInit, None),
+            "shadow match: client 1, Reborn 1",
+            "only the lowest byte is the result"
+        );
+        assert_eq!(
+            describe_shadow(0, Shadow::InputInit, Some(2_143_030)),
+            "shadow mismatch: client 0, Reborn 1"
+        );
         assert_eq!(
             describe_shadow(0x20_b336, Shadow::AppId, Some(2_143_030)),
             "shadow match: client 2143030, Reborn 2143030"

@@ -409,6 +409,77 @@ fn utils_010() -> &'static Built {
     })
 }
 
+// ---- SteamController007/008 and SteamInput006 (meanings.md, experiments 13 and 16) ----
+
+/// `RunFrame`, `SteamController007` and `SteamController008` position 2,
+/// confirmed in experiment 16 (`meanings.md`, "`SteamController007`/`008`
+/// position 2 and `SteamInput001` position 2 / `SteamInput006` position 3:
+/// `RunFrame`", with the residual judgement written there). Valve's public
+/// `ISteamController` page, as quoted there, gives it no argument and no
+/// result; the recorded calls had 0 in `rdx` and a leftover in `rax`
+/// (prediction A), so nothing is read and nothing is returned.
+///
+/// Reborn's choice, not a recording: the shim has no controller input
+/// yet, so the call changes nothing. No shadow-mode entry: there is no
+/// result to compare (LOOP.md step 7).
+extern "C" fn controller_run_frame(_this: *const Object) {}
+
+/// `RunFrame(bReservedValue)`, `SteamInput006` position 3, confirmed in
+/// experiment 16 (as [`controller_run_frame`]). The page as quoted in
+/// `meanings.md` gives it one true/false argument and no result; `rdx` was
+/// 0, or 1 in the calls Baldi's Basics and HoloCure made after `Init`. The
+/// argument is taken as a byte and never read (a `bool` parameter would
+/// claim more about the register than the recordings show). Nothing is
+/// returned and nothing changes, as for [`controller_run_frame`].
+extern "C" fn input_run_frame(_this: *const Object, _reserved: u8) {}
+
+/// `Init`, `SteamInput006` position 0, confirmed
+/// in experiment 13 (`meanings.md`, "More candidates from the gap list
+/// (loop iteration 3)" and the result of experiment 13, part B): called
+/// once, before any other `SteamInput006` call, with 0 or 1 in `rdx`, and
+/// it returned true in Baldi's Basics, Chronigma and HoloCure. The page, as
+/// read for that experiment, names one true/false argument ("call
+/// RunFrame yourself") and a true/false result.
+///
+/// The answer is true, the recorded result, with no condition: Reborn
+/// sets nothing up for it (the shim reads no controllers yet), so there is
+/// nothing that could fail. The argument is taken as a byte and not read:
+/// `RunFrame` changes nothing either way. Shadowed in the proxy
+/// (`crates/shim-observe`, `Shadow::InputInit`).
+extern "C" fn input_init(_this: *const Object, _call_run_frame_yourself: u8) -> bool {
+    true
+}
+
+fn controller_007() -> &'static Built {
+    static OBJECT: OnceLock<Built> = OnceLock::new();
+    OBJECT.get_or_init(|| {
+        let mut table = stubs!("SteamController007");
+        table[2] = controller_run_frame as *const () as usize;
+        Built::new(table)
+    })
+}
+
+fn controller_008() -> &'static Built {
+    static OBJECT: OnceLock<Built> = OnceLock::new();
+    OBJECT.get_or_init(|| {
+        let mut table = stubs!("SteamController008");
+        table[2] = controller_run_frame as *const () as usize;
+        Built::new(table)
+    })
+}
+
+/// Positions 0 and 3 only; position 6 (candidate
+/// `GetConnectedControllers`) and every other position stop.
+fn input_006() -> &'static Built {
+    static OBJECT: OnceLock<Built> = OnceLock::new();
+    OBJECT.get_or_init(|| {
+        let mut table = stubs!("SteamInput006");
+        table[0] = input_init as *const () as usize;
+        table[3] = input_run_frame as *const () as usize;
+        Built::new(table)
+    })
+}
+
 // ---- STEAMAPPS_INTERFACE_VERSION008 (meanings.md, experiment 8) ----
 
 /// What the shim answers for `BIsSubscribed`, given `rebornd`'s response
@@ -482,6 +553,9 @@ pub fn known_interfaces() -> &'static [&'static str] {
         "SteamUtils009",
         "SteamUtils010",
         "STEAMAPPS_INTERFACE_VERSION008",
+        "SteamController007",
+        "SteamController008",
+        "SteamInput006",
     ]
 }
 
@@ -500,6 +574,9 @@ fn built_for(version: &str) -> Option<&'static Built> {
         "SteamUtils009" => utils_009(),
         "SteamUtils010" => utils_010(),
         "STEAMAPPS_INTERFACE_VERSION008" => apps_008(),
+        "SteamController007" => controller_007(),
+        "SteamController008" => controller_008(),
+        "SteamInput006" => input_006(),
         _ => return None,
     };
     Some(built)
@@ -744,6 +821,104 @@ mod tests {
         }
         for position in (0..SLOTS).filter(|&p| p != 16) {
             assert_ne!(slot_of("SteamUtils009", position), hook, "009 {position}");
+        }
+    }
+
+    #[test]
+    fn input_objects_answer_only_the_confirmed_positions() {
+        let run_frame = controller_run_frame as *const () as usize;
+        for version in ["SteamController007", "SteamController008"] {
+            assert_eq!(slot_of(version, 2), run_frame, "{version}");
+            for position in (0..SLOTS).filter(|&p| p != 2) {
+                let slot = slot_of(version, position);
+                assert_ne!(slot, run_frame, "{version} {position} must stay a stop");
+                assert_ne!(slot, 0, "{version} {position}");
+            }
+        }
+        let init = input_init as *const () as usize;
+        let input_frame = input_run_frame as *const () as usize;
+        assert_eq!(slot_of("SteamInput006", 0), init);
+        assert_eq!(slot_of("SteamInput006", 3), input_frame);
+        for position in (0..SLOTS).filter(|&p| p != 0 && p != 3) {
+            let slot = slot_of("SteamInput006", position);
+            assert!(
+                slot != init && slot != input_frame && slot != 0,
+                "SteamInput006 {position} must stay a stop"
+            );
+        }
+        assert!(
+            interface_for("SteamInput001").is_none(),
+            "SteamInput001 position 2 is only narrowed"
+        );
+        assert_ne!(object("SteamController007"), object("SteamController008"));
+    }
+
+    /// The recorded order of experiments 13 and 16: `Init` once with 0 or
+    /// 1 (Baldi's Basics, Chronigma, HoloCure), then per frame the
+    /// `SteamInput006` `RunFrame` followed by the `SteamController008` one.
+    #[test]
+    fn input_init_is_true_and_run_frames_return() {
+        let input = object("SteamInput006").cast::<Object>().cast_const();
+        let controller = object("SteamController008").cast::<Object>().cast_const();
+        // SAFETY: positions 0 and 3 of `SteamInput006` and 2 of
+        // `SteamController008` hold the functions with these signatures
+        // (`input_006`, `controller_008`).
+        unsafe {
+            let init: extern "C" fn(*const Object, u8) -> bool =
+                std::mem::transmute(slot_of("SteamInput006", 0));
+            let input_frame: extern "C" fn(*const Object, u8) =
+                std::mem::transmute(slot_of("SteamInput006", 3));
+            let controller_frame: extern "C" fn(*const Object) =
+                std::mem::transmute(slot_of("SteamController008", 2));
+            for argument in [0, 1] {
+                assert!(init(input, argument), "Init({argument})");
+                for _ in 0..3 {
+                    input_frame(input, argument);
+                    controller_frame(controller);
+                }
+            }
+        }
+    }
+
+    /// The getters hand the new objects out by text, at the positions
+    /// `objects.md` recorded (stage 3): `SteamInput006` at 12 and 36 of
+    /// 021 and at 12 and 34 of 023, `SteamController008` at 12 of both, and
+    /// `SteamController007` at 26 of 018 and 019 (experiment 24).
+    #[test]
+    fn getters_hand_out_the_input_objects() {
+        fn getter(version: &str, position: usize) -> impl Fn(&std::ffi::CStr) -> *mut c_void {
+            // SAFETY: the position holds a per-interface getter with this
+            // signature (`client_table`, `client_two_pipes`).
+            let get: extern "C" fn(*const Object, i32, i32, *const c_char) -> *mut c_void =
+                unsafe { std::mem::transmute(slot_of(version, position)) };
+            let client = object(version);
+            move |text| get(client.cast(), 1, 1, text.as_ptr())
+        }
+        for (version, position) in [
+            ("SteamClient021", 12),
+            ("SteamClient021", 36),
+            ("SteamClient023", 12),
+            ("SteamClient023", 34),
+        ] {
+            assert_eq!(
+                getter(version, position)(c"SteamInput006"),
+                object("SteamInput006"),
+                "{version} {position}"
+            );
+        }
+        for version in ["SteamClient021", "SteamClient023"] {
+            assert_eq!(
+                getter(version, 12)(c"SteamController008"),
+                object("SteamController008"),
+                "{version}"
+            );
+        }
+        for version in ["SteamClient018", "SteamClient019"] {
+            assert_eq!(
+                getter(version, 26)(c"SteamController007"),
+                object("SteamController007"),
+                "{version}"
+            );
         }
     }
 

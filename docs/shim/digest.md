@@ -23,6 +23,12 @@ first, so the maintainer can read a day's work quickly and stop anything.
   (Pixel Puzzles A, Bongo Cat A, Pixel Puzzles B, Bongo Cat B; one new
   READS entry, the bytes at `r8` after 1). After review: the 2026-11-23
   runs predate the account check and are not used.
+- 2026-12-01: LOOP step 7 (PR pending, branch `shim/answers-batch-1`): the
+  shim answers `RunFrame` (`SteamController007`/`008` 2, `SteamInput006`
+  3, experiment 16; no result) and `SteamInput006` 0 `Init` (experiment
+  13; true); proxy shadow entry for `Init` (not run yet). Every other
+  confirmed position without a shim answer needs account data, Valve
+  requests, callbacks or objects the shim lacks.
 - 2026-12-01: experiment 38 (PR #70, ADR 0063, protocol 0.5): Steam ID
   shadow for `SteamUser` 2 and 0x44d bytes 12..20. Not valid: the official
   client was signed in to another account than the test account (found by

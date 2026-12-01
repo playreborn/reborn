@@ -108,8 +108,9 @@
 //! payload bytes 12..20. The 8 bytes are hashed with SHA-256 at once and
 //! the copy zeroed; only the digest goes to `rebornd`, which says whether
 //! they are the account's own Steam ID. Never logged: the call line of
-//! position 2 leaves out register texts, the return line shows only the
-//! address, and the shadow line says only match, mismatch or why.
+//! position 2 shows only `rcx` and `rdx` (no `r8`, `r9`, `xmm` and no
+//! register texts), the return line shows `rax` (the address) and hides
+//! `xmm0`, and the shadow line says only match, mismatch or why.
 //!
 //! Achievement names (ADR 0059, decision 2): for
 //! `STEAMUSERSTATS_INTERFACE_VERSION011`/`012` positions 14
@@ -1095,6 +1096,17 @@ fn result_note(rax: u64, shadow: Option<Shadow>) -> String {
     }
 }
 
+/// `xmm0` on a return line, except for the Steam ID comparison (ADR 0063):
+/// the official function may copy the 8-byte value through `xmm0`, so it
+/// is not logged there.
+fn xmm0_note(xmm0: u64, shadow: Option<Shadow>) -> String {
+    if shadow == Some(Shadow::SteamId) {
+        "xmm0 hidden (Steam ID)".to_owned()
+    } else {
+        format!("xmm0=0x{xmm0:x}")
+    }
+}
+
 /// Most table entries counted in step 3a (ADR 0040).
 const MAX_TABLE: usize = 1024;
 
@@ -1397,9 +1409,10 @@ extern "C" fn observe_return(rax: u64, xmm0: u64, after_rsp: usize, rax_slot: *m
             // not logged (ADR 0055: only match or mismatch).
             let result = result_note(rax, call.shadow);
             log(&format!(
-                "{} ms {thread:?} {name} return {} {result} xmm0=0x{xmm0:x}",
+                "{} ms {thread:?} {name} return {} {result} {}",
                 elapsed_ms(),
-                call.call
+                call.call,
+                xmm0_note(xmm0, call.shadow)
             ));
         }
         // Step 4b: what the client wrote for the game, logged for every
@@ -1610,7 +1623,9 @@ extern "C" fn observe_method(
                 elapsed_ms(),
                 std::thread::current().id(),
                 kind_name(Kind::Method { object, slot }),
-                if hidden {
+                if shadow == Some(Shadow::SteamId) {
+                    describe_registers_steam_id(saved)
+                } else if hidden {
                     describe_registers_hidden(saved)
                 } else {
                     describe_registers(saved, !hide_texts)
@@ -1802,6 +1817,17 @@ fn describe_registers_hidden(saved: &Saved) -> String {
         let _ = write!(line, " xmm{number}=0x{:x}", xmm[0]);
     }
     line
+}
+
+/// The argument registers of a Steam ID comparison call (ADR 0063): only
+/// `rcx` (the object) and `rdx` (the stack address the result goes to).
+/// `r8`, `r9` and the `xmm` registers are not logged, since a value left
+/// over from an earlier call could be the Steam ID.
+fn describe_registers_steam_id(saved: &Saved) -> String {
+    format!(
+        "rcx=0x{:x} rdx=0x{:x} (r8, r9, xmm hidden: Steam ID)",
+        saved.rcx, saved.rdx
+    )
 }
 
 /// The argument registers as raw values, plus (with `texts`) text where an
@@ -2990,20 +3016,28 @@ mod tests {
         // its account number or its digest.
         let registers = saved(address, STEAM_ID, 0);
         let lines = [
-            describe_registers(&registers, !hides_texts("SteamUser020", 2)),
+            describe_registers_steam_id(&registers),
             result_note(address, shadow_for("SteamUser020", 2)),
+            xmm0_note(STEAM_ID, shadow_for("SteamUser020", 2)),
             describe_shadow(address, Shadow::SteamId, Some(332_950)),
             crate::daemon::compare_steam_id(Ok(()), || Ok(true)),
             crate::daemon::compare_steam_id(Ok(()), || Ok(false)),
         ];
-        for line in &lines[1..] {
+        for line in &lines {
             assert!(!line.contains(&STEAM_ID.to_string()), "{line}");
+            assert!(!line.contains(&format!("{STEAM_ID:x}")), "{line}");
             assert!(!line.contains(&(STEAM_ID as u32).to_string()), "{line}");
             assert!(!line.contains(&digest.as_hex()[..8]), "{line}");
         }
-        assert!(!lines[0].contains(&digest.as_hex()[..8]), "{}", lines[0]);
-        assert!(lines[0].contains("texts hidden"), "{}", lines[0]);
+        assert!(
+            lines[0].contains("(r8, r9, xmm hidden: Steam ID)"),
+            "{}",
+            lines[0]
+        );
         assert_eq!(lines[1], format!("rax=0x{address:x}"));
+        assert_eq!(lines[2], "xmm0 hidden (Steam ID)");
+        // Other calls keep xmm0 on their return line.
+        assert_eq!(xmm0_note(0x2a, None), "xmm0=0x2a");
     }
 
     #[test]

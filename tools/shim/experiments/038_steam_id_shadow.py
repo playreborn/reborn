@@ -18,8 +18,8 @@ What the proxy writes (crates/shim-observe/src/proxy.rs, observe_method,
 observe_return, answer_asks; daemon.rs, compare_steam_id), for a logged
 call <n> on thread <t>:
 
-  "<ms> ms ThreadId(<t>) SteamUser02x#2 call <n> ... rdx=0x... (texts hidden)"
-  "<ms> ms ThreadId(<t>) SteamUser02x#2 return <n> rax=0x... xmm0=0x..."
+  "<ms> ms ThreadId(<t>) SteamUser02x#2 call <n> ... rdx=0x... (r8, r9, xmm hidden: Steam ID)"
+  "<ms> ms ThreadId(<t>) SteamUser02x#2 return <n> rax=0x... xmm0 hidden (Steam ID)"
   "<ms> ms ThreadId(<t>) SteamUser02x#2 return <n> <note>"           (shadow line)
 
 and for a callback 0x44d delivered by Steam_BGetCallback call <n>:
@@ -237,8 +237,8 @@ def self_check():
         out = []
         for n, (same, note) in enumerate(user, 1):
             p = f"{n} ms ThreadId(1) {version}#2"
-            out.append(f"{p} call {n} rcx=0x1 rdx=0x2000 r8=0x0 r9=0x0 (texts hidden)")
-            out.append(f"{p} return {n} rax=0x{0x2000 if same else 0x3000:x} xmm0=0x0")
+            out.append(f"{p} call {n} rcx=0x1 rdx=0x2000 (r8, r9, xmm hidden: Steam ID)")
+            out.append(f"{p} return {n} rax=0x{0x2000 if same else 0x3000:x} xmm0 hidden (Steam ID)")
             if note:
                 out.append(f"{p} return {n} {note}")
         for n, (body, note) in enumerate(callbacks, 1):

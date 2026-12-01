@@ -6163,9 +6163,12 @@ Every `observe-*.log` in Reborn's data folder (2026-12-01):
   then overwrites (the text is not quoted).
 
 The shape is that of a hidden return pointer: Microsoft's x64 calling
-convention returns a value that does not fit into a register through an
-address the caller passes and gives that address back in `rax`
+convention describes returning a value through an address the caller
+passes and giving that address back in `rax`
 (<https://learn.microsoft.com/en-us/cpp/build/x64-calling-convention>).
+Why an 8-byte class would be returned this way is not taken from any
+source; the reading rests on the 554 recorded calls alone, and a wrong
+reading can only turn a match into a mismatch.
 
 ### Every function of the page against the recorded shape
 
@@ -6362,8 +6365,8 @@ another result.
 
 **What the proxy writes**, for a logged call `<n>` of position 2 on
 thread `<t>`: the call line `… ThreadId(<t>) SteamUser02x#2 call <n> …
-rdx=0x… … (texts hidden)`, the result line `… SteamUser02x#2 return <n>
-rax=0x… xmm0=0x…`, and later, from the worker, the shadow line `…
+rdx=0x… (r8, r9, xmm hidden: Steam ID)`, the result line `…
+SteamUser02x#2 return <n> rax=0x… xmm0 hidden (Steam ID)`, and later, from the worker, the shadow line `…
 SteamUser02x#2 return <n> <note>`. For a 0x44d delivered by
 `Steam_BGetCallback` call `<n>`: the step-4b/4d line `… Steam_BGetCallback
 return <n> wrote rdx->[…] … payload: size 24 sha256 … first […]` (as

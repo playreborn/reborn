@@ -41,7 +41,7 @@ counts, no register value):
 | `rdx` | an address on the game's stack (as `meanings.md` describes it), different between call sites, 8-byte aligned in all 554 calls |
 | `r8`, `r9` | not used by any candidate; values that vary between games |
 | Text at `rdx` before the call | in 3 calls (Pixel Puzzles) the proxy's ASCII rule found a printable text there: leftover stack bytes that the call then overwrites |
-| Hidden return pointer | the shape of one: the result is the caller's own stack address it passed in `rdx`. Microsoft's x64 calling convention returns a value that does not fit into a register through an address the caller passes and gives that address back in `rax` (<https://learn.microsoft.com/en-us/cpp/build/x64-calling-convention>, "Return values") |
+| Hidden return pointer | the shape of one: the result is the caller's own stack address it passed in `rdx`. Microsoft's x64 calling convention describes returning a value through an address the caller passes, given back in `rax` (<https://learn.microsoft.com/en-us/cpp/build/x64-calling-convention>, "Return values"). Which rule makes an 8-byte class go this way is **not** taken from a source; the hidden-pointer reading rests on the 554 recorded calls alone. A wrong reading gives a mismatch, never a false match |
 | Timing | the first call 53 to 105 ms after the proxy loaded, right after the game got the `SteamUser` object (the call before it is `SteamClient0xx` position 5, 30 or 32); later calls in some games (Dark Deception at about 1.3 s and later, Fallout Shelter 15 calls, Cave Crawlers 6) |
 
 The page has 32 functions. Only `GetSteamID` returns a class
@@ -128,9 +128,16 @@ The 8 bytes are hashed with SHA-256 at once; the copy is zeroed. Only the
 digest leaves the game's thread, to the proxy's shadow worker, and from
 there only over the read-only shadow session to `rebornd`
 (`CompareSteamId`). It is never logged, never written to a file and never
-sent anywhere else. The call line of position 2 shows no register texts
-(the leftover text at `rdx` before the call could be anything); the
-return line shows only `rax`, an address.
+sent anywhere else. The call line of position 2 shows only `rcx` and `rdx` (no
+`r8`, `r9`, `xmm` registers and no register texts: a leftover value
+could be the ID, and the leftover text at `rdx` before the call could be
+anything); the return line shows `rax`, an address, and hides `xmm0`,
+since the official function may copy the value through it (review of
+PR #70).
+
+The reads also happen when no app ID was given (`reborn-observe arm`
+without `--app`); the worker then drops the digest with `shadow: no app
+ID given` and sends nothing, as for the persona name (ADR 0056).
 
 ### What `rebornd` does
 
@@ -151,7 +158,11 @@ Per compared call, one shadow line: `shadow match`, `shadow mismatch`,
 `shadow mismatch (<why>)` (the result is not the address `rdx` held, no 8
 readable bytes, a payload shorter than 20 bytes), `shadow: no Reborn
 answer (<why>)`, `shadow: skipped, <why>`, `shadow: no app ID given` or
-`shadow: no worker thread`. Nothing else is added: bytes 4..8 and 20..24
+`shadow: no worker thread`. A 0x44d that answers a request for
+**another** user's stats (`RequestUserStats`) carries that user's ID and
+gives `shadow mismatch`; such a mismatch says nothing about the meaning
+of bytes 12..20 (the three games of experiment 38 ask only for their own
+stats). Nothing else is added: bytes 4..8 and 20..24
 of 0x44d are already in the local log (ADR 0050) and the experiment
 script reads them there.
 

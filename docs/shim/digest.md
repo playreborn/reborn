@@ -16,6 +16,12 @@ first, so the maintainer can read a day's work quickly and stop anything.
 
 ## Log
 
+- 2026-12-01: experiment 40 (PR #72): `SetWarningMessageHook` at
+  `SteamClient020` 34, `021` 32, `023` 30, match in Cave Crawlers, Bongo
+  Cat and Cartapli; confirmed under A1 and A2 (a false A2 is not
+  detectable here). The shim accepts the hook or NULL and never calls it
+  (Reborn's choice); no shadow entry (no result). 018/019 34 stay
+  candidates. 154 of 220 confirmed.
 - 2026-12-01: LOOP step 7 (PR pending, branch `shim/answers-batch-1`): the
   shim answers `RunFrame` (`SteamController007`/`008` 2, `SteamInput006`
   3, experiment 16; no result) and `SteamInput006` 0 `Init` (experiment

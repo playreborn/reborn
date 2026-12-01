@@ -41,6 +41,16 @@
 //! [`Session::version`] says 0.4 or later
 //! ([`Version::has_schema_positions`]).
 //!
+//! Version 0.5 adds the Steam ID comparison of ADR 0063
+//! ([`Request::CompareSteamId`], [`Response::SteamIdCompared`]), sent only
+//! after the daemon's [`Session::version`] says 0.5 or later
+//! ([`Version::has_steam_id_comparison`]): a shadow session sends the
+//! SHA-256 of 8 bytes the official client handed the game where a Steam ID
+//! is expected (the result of `SteamUser020`..`023` position 2, bytes
+//! 12..20 of callback 0x44d), and the daemon answers only whether they are
+//! the account's own Steam ID. A digest of a Steam ID is reversed by trying
+//! every account number, so it is treated like the ID ([`NameDigest`]).
+//!
 //! Persona name comparison (ADR 0056, decision 2): a shadow session may
 //! send [`Request::ComparePersonaName`] with the SHA-256 of the text the
 //! official client returned at `SteamFriends017` position 0
@@ -58,7 +68,7 @@ use serde::{Deserialize, Serialize};
 
 /// The protocol version in [`Request::Hello`]. A daemon refuses a shim
 /// with another major version.
-pub const PROTOCOL_VERSION: Version = Version { major: 0, minor: 4 };
+pub const PROTOCOL_VERSION: Version = Version { major: 0, minor: 5 };
 
 /// A protocol version.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -80,6 +90,12 @@ impl Version {
     /// in [`Event::StatsReceived`] (added in 0.4, ADR 0062).
     pub fn has_schema_positions(self) -> bool {
         self.major == 0 && self.minor >= 4
+    }
+
+    /// Whether a daemon of this version knows [`Request::CompareSteamId`]
+    /// (added in 0.5, ADR 0063).
+    pub fn has_steam_id_comparison(self) -> bool {
+        self.major == 0 && self.minor >= 5
     }
 }
 
@@ -176,10 +192,22 @@ pub enum Request {
         /// its NUL, without it).
         sha256: NameDigest,
     },
+    /// Whether 8 bytes the official client handed the game are the
+    /// account's own Steam ID (ADR 0063). Only on a shadow session; any
+    /// other connection gets [`UnavailableReason::NotAllowed`]. Answered
+    /// with [`Response::SteamIdCompared`], or [`Response::Unavailable`]
+    /// (`NotSignedIn` or `Offline` without a Valve session). Added in 0.5.
+    CompareSteamId {
+        /// SHA-256 of the 8 bytes as they were in the game's memory; the
+        /// daemon compares it with the SHA-256 of its Steam ID's 8 bytes in
+        /// little-endian order.
+        sha256: NameDigest,
+    },
 }
 
-/// A SHA-256 as 64 lowercase hex digits, of text that is account data
-/// (ADR 0056). `Debug` never shows it; there is no `Display`.
+/// A SHA-256 as 64 lowercase hex digits, of account data: a name (ADR
+/// 0056) or a Steam ID (ADR 0063). `Debug` never shows it; there is no
+/// `Display`.
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
 pub struct NameDigest(String);
@@ -234,7 +262,8 @@ impl Request {
             | Request::RegisterShadow { .. }
             | Request::CancelShadow
             | Request::ShadowHello { .. }
-            | Request::ComparePersonaName { .. } => false,
+            | Request::ComparePersonaName { .. }
+            | Request::CompareSteamId { .. } => false,
         }
     }
 }
@@ -343,6 +372,12 @@ pub enum Response {
     /// The answer to [`Request::ComparePersonaName`]: only whether the
     /// digest is the one of the account's persona name (ADR 0056).
     PersonaNameCompared {
+        /// Whether they are the same.
+        matches: bool,
+    },
+    /// The answer to [`Request::CompareSteamId`]: only whether the digest
+    /// is the one of the account's Steam ID (ADR 0063).
+    SteamIdCompared {
         /// Whether they are the same.
         matches: bool,
     },
@@ -583,7 +618,7 @@ mod tests {
         let line = encode(&message)?;
         assert_eq!(
             line,
-            "{\"id\":1,\"request\":{\"type\":\"hello\",\"version\":{\"major\":0,\"minor\":4},\"pid\":4242}}\n"
+            "{\"id\":1,\"request\":{\"type\":\"hello\",\"version\":{\"major\":0,\"minor\":5},\"pid\":4242}}\n"
         );
         assert_eq!(decode::<ShimMessage>(&line)?, message);
         Ok(())
@@ -605,7 +640,7 @@ mod tests {
         })?;
         assert_eq!(
             line,
-            "{\"id\":7,\"response\":{\"type\":\"session\",\"version\":{\"major\":0,\"minor\":4},\"app_id\":2143030}}\n"
+            "{\"id\":7,\"response\":{\"type\":\"session\",\"version\":{\"major\":0,\"minor\":5},\"app_id\":2143030}}\n"
         );
         Ok(())
     }
@@ -740,7 +775,7 @@ mod tests {
                     pid: 4242,
                     app_id: 332_950,
                 },
-                "{\"id\":6,\"request\":{\"type\":\"shadow_hello\",\"version\":{\"major\":0,\"minor\":4},\"pid\":4242,\"app_id\":332950}}\n",
+                "{\"id\":6,\"request\":{\"type\":\"shadow_hello\",\"version\":{\"major\":0,\"minor\":5},\"pid\":4242,\"app_id\":332950}}\n",
             ),
         ] {
             let message = ShimMessage { id: 6, request };
@@ -817,11 +852,62 @@ mod tests {
     }
 
     #[test]
+    fn steam_id_messages_round_trip_as_one_line() -> Result<(), FrameError> {
+        let sha256 = NameDigest::from_hex(DIGEST).unwrap_or_else(|| panic!("no digest"));
+        let message = ShimMessage {
+            id: 9,
+            request: Request::CompareSteamId { sha256 },
+        };
+        let line = encode(&message)?;
+        assert_eq!(
+            line,
+            format!(
+                "{{\"id\":9,\"request\":{{\"type\":\"compare_steam_id\",\"sha256\":\"{DIGEST}\"}}}}\n"
+            )
+        );
+        assert_eq!(decode::<ShimMessage>(&line)?, message);
+        let answer = DaemonMessage::Response {
+            id: 9,
+            response: Response::SteamIdCompared { matches: false },
+        };
+        let line = encode(&answer)?;
+        assert_eq!(
+            line,
+            "{\"id\":9,\"response\":{\"type\":\"steam_id_compared\",\"matches\":false}}\n"
+        );
+        assert_eq!(decode::<DaemonMessage>(&line)?, answer);
+        // Only a digest passes, never a Steam ID as a number or text.
+        assert!(
+            decode::<ShimMessage>(
+                "{\"id\":1,\"request\":{\"type\":\"compare_steam_id\",\"sha256\":\"123456\"}}"
+            )
+            .is_err()
+        );
+        assert!(
+            decode::<ShimMessage>(
+                "{\"id\":1,\"request\":{\"type\":\"compare_steam_id\",\"sha256\":123456}}"
+            )
+            .is_err()
+        );
+        let shown = format!("{:?}", message.request);
+        assert!(!shown.contains(&DIGEST[..8]), "{shown}");
+        Ok(())
+    }
+
+    #[test]
     fn only_0_4_daemons_send_schema_positions() {
         assert!(PROTOCOL_VERSION.has_schema_positions());
         assert!(!Version { major: 0, minor: 3 }.has_schema_positions());
         assert!(Version { major: 0, minor: 5 }.has_schema_positions());
         assert!(!Version { major: 1, minor: 4 }.has_schema_positions());
+    }
+
+    #[test]
+    fn only_0_5_daemons_compare_steam_ids() {
+        assert!(PROTOCOL_VERSION.has_steam_id_comparison());
+        assert!(!Version { major: 0, minor: 4 }.has_steam_id_comparison());
+        assert!(!Version { major: 1, minor: 5 }.has_steam_id_comparison());
+        assert!(Version { major: 0, minor: 6 }.has_steam_id_comparison());
     }
 
     #[test]
@@ -879,6 +965,9 @@ mod tests {
                 app_id: 1,
             },
             Request::ComparePersonaName {
+                sha256: NameDigest::from_hex(DIGEST).unwrap_or_else(|| panic!("no digest")),
+            },
+            Request::CompareSteamId {
                 sha256: NameDigest::from_hex(DIGEST).unwrap_or_else(|| panic!("no digest")),
             },
         ] {

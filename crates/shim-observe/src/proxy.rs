@@ -100,6 +100,18 @@
 //! this call), not in the return line (only the address) and not as a
 //! `READS` result text; the log says only match, mismatch or why.
 //!
+//! Steam ID (ADR 0063): for `SteamUser020` to `023` position 2 (candidate
+//! `GetSteamID`) the proxy checks, right after the official client
+//! returns and on the game's thread, that `rax` is the address `rdx` held
+//! when the call started (the recorded shape of a hidden return pointer),
+//! and only then reads the 8 bytes there; for callback 0x44d it reads
+//! payload bytes 12..20. The 8 bytes are hashed with SHA-256 at once and
+//! the copy zeroed; only the digest goes to `rebornd`, which says whether
+//! they are the account's own Steam ID. Never logged: the call line of
+//! position 2 shows only `rcx` and `rdx` (no `r8`, `r9`, `xmm` and no
+//! register texts), the return line shows `rax` (the address) and hides
+//! `xmm0`, and the shadow line says only match, mismatch or why.
+//!
 //! Achievement names (ADR 0059, decision 2): for
 //! `STEAMUSERSTATS_INTERFACE_VERSION011`/`012` positions 14
 //! (`GetNumAchievements`) and 15 (`GetAchievementName`) the proxy keeps
@@ -326,6 +338,15 @@ enum Shadow {
     /// SHA-256 the proxy sends (ADR 0056). The text is account data: never logged, and the call line
     /// shows no register texts.
     PersonaName,
+    /// `SteamUser020` to `023` position 2, candidate `GetSteamID` (ADR
+    /// 0063, `docs/shim/meanings.md`, experiment 38): whether the 8 bytes
+    /// at the address the call returned, which must be the address `rdx`
+    /// held, are the account's own Steam ID, as `rebornd` says from the
+    /// SHA-256 the proxy sends. A candidate, not a confirmed meaning: the
+    /// comparison is the experiment, as for the persona name (ADR 0056).
+    /// The bytes are account data: never logged, and the call line shows
+    /// no register texts.
+    SteamId,
     /// `GetFileSize(name)`: the size `rebornd` reads for the name in its
     /// shadow folder (ADR 0055, stage 1), compared with the low 32 bits of
     /// the result. Asked like [`Shadow::Subscribed`].
@@ -381,8 +402,9 @@ const HASH_CHUNK: usize = 64 * 1024;
 
 /// The calls ADR 0046 compares in shadow mode: interface version text,
 /// position, Reborn's answer. Only confirmed meanings
-/// (`docs/shim/meanings.md`); the game always gets the official client's
-/// result.
+/// (`docs/shim/meanings.md`), except where an ADR makes the comparison
+/// itself the experiment for a candidate (the Steam ID, ADR 0063); the
+/// game always gets the official client's result.
 const SHADOWS: &[(&str, usize, Shadow)] = &[
     // `docs/shim/meanings.md`: confirmed `GetAppID` (experiment 3).
     ("SteamUtils010", 9, Shadow::AppId),
@@ -402,6 +424,15 @@ const SHADOWS: &[(&str, usize, Shadow)] = &[
     // `GetPersonaName` (experiment 33, under A1), by this shadow
     // comparison (ADR 0056, decision 2).
     ("SteamFriends017", 0, Shadow::PersonaName),
+    // `docs/shim/meanings.md`, "`SteamUser020` to `023` position 2":
+    // candidate `GetSteamID`, the only function on the public `ISteamUser`
+    // page that returns a class through the caller's address (all 554
+    // recorded calls returned the `rdx` they got). ADR 0063 lets this
+    // shadow comparison be its experiment (experiment 38).
+    ("SteamUser020", 2, Shadow::SteamId),
+    ("SteamUser021", 2, Shadow::SteamId),
+    ("SteamUser022", 2, Shadow::SteamId),
+    ("SteamUser023", 2, Shadow::SteamId),
     // `docs/shim/meanings.md`: confirmed `GetFileSize` (position 15) and
     // `FileRead` (position 1), experiment 1; Reborn's answer from
     // `rebornd`'s shadow folder (ADR 0055, stage 1). `FileWrite` (position
@@ -485,10 +516,12 @@ fn answer_for(interface: &str, slot: usize) -> Option<usize> {
         Shadow::AppId => given_app_id().map(|_| answer_app_id as *const () as usize),
         // Not in ANSWERS yet: shadow mode first (ADR 0046).
         Shadow::BatteryPower => None,
-        // Ownership, the persona name, cloud files and achievements are
-        // never answered by the proxy (ADR 0046, 0055, 0056, 0059).
+        // Ownership, the persona name, the Steam ID, cloud files and
+        // achievements are never answered by the proxy (ADR 0046, 0055,
+        // 0056, 0059, 0063).
         Shadow::Subscribed
         | Shadow::PersonaName
+        | Shadow::SteamId
         | Shadow::FileSize
         | Shadow::FileRead
         | Shadow::AchievementCount
@@ -512,6 +545,11 @@ enum Official {
     /// `SteamFriends017` position 0: the SHA-256 of the text the result
     /// pointed to, or why there was none (ADR 0056). Never the text.
     PersonaName(Result<reborn_shim_protocol::NameDigest, &'static str>),
+    /// `SteamUser020`..`023` position 2, or bytes 12..20 of callback 0x44d:
+    /// the SHA-256 of the 8 bytes where the official client put what is
+    /// read as a Steam ID, or why there were none (ADR 0063). Never the
+    /// bytes.
+    SteamId(Result<reborn_shim_protocol::NameDigest, &'static str>),
     /// `GetFileSize`: the game's file name and the official result.
     FileSize { name: String, rax: u64 },
     /// `FileRead`: the game's file name, its buffer size and what the
@@ -676,8 +714,10 @@ fn achievement_digest_at(address: u64) -> Result<crate::daemon::NameDigests, &'s
 
 /// The worker: one shadow session with `rebornd` for this process, for the
 /// app given to `arm` only; one `AppOwnership` per `BIsSubscribed`, one
-/// `RequestStats` per 0x44d, one `ComparePersonaName` per
-/// `SteamFriends017` position 0, one `CloudFileSize` or `CloudRead` per
+/// `RequestStats` and one `CompareSteamId` per 0x44d, one
+/// `ComparePersonaName` per `SteamFriends017` position 0, one
+/// `CompareSteamId` per `SteamUser020`..`023` position 2, one
+/// `CloudFileSize` or `CloudRead` per
 /// cloud read, all on the same link and queue. For the achievement calls
 /// one `RequestStats` until its `StatsReceived` came (ADR 0059; `rebornd`
 /// answers every `RequestStats` of a run from one fetch), then every
@@ -685,7 +725,7 @@ fn achievement_digest_at(address: u64) -> Result<crate::daemon::NameDigests, &'s
 fn answer_asks(asks: std::sync::mpsc::Receiver<Ask>) {
     use crate::daemon::{
         compare_achievement, compare_file_read, compare_file_size, compare_persona_name,
-        compare_stats_received, compare_subscribed, connect_with_waits,
+        compare_stats_received, compare_steam_id, compare_subscribed, connect_with_waits,
     };
     let mut link = crate::daemon::ShadowLink::default();
     let pid = std::process::id();
@@ -738,6 +778,12 @@ fn answer_asks(asks: std::sync::mpsc::Receiver<Ask>) {
                     link.persona_name(pid, app_id, digest, connect_with_waits)
                 }),
                 Err(why) => compare_persona_name(Err(why), || Err("not asked".to_owned())),
+            },
+            (Some(app_id), Official::SteamId(digest)) => match digest {
+                Ok(digest) => compare_steam_id(Ok(()), || {
+                    link.steam_id(pid, app_id, digest, connect_with_waits)
+                }),
+                Err(why) => compare_steam_id(Err(why), || Err("not asked".to_owned())),
             },
             (Some(app_id), Official::FileSize { name, rax }) => {
                 compare_file_size(rax, link.file_size(pid, app_id, connect_with_waits, &name))
@@ -873,6 +919,16 @@ fn name_at(address: u64) -> Option<String> {
 /// comparison does not read bytes 12..20 (the Steam ID). The step-4b line
 /// still logs the 0x44d payload locally (ADR 0050, 0054).
 fn stats_received_at(rax: u64, rdx: u64) -> Option<crate::daemon::OfficialStats> {
+    let (address, size) = stats_payload(rax, rdx)?;
+    let first = bytes_in(address, size.min(crate::daemon::STATS_READ))?;
+    crate::daemon::OfficialStats::new(size, &first)
+}
+
+/// The payload address and size of callback 0x44d, if the callback
+/// `Steam_BGetCallback` wrote at `rdx` is one (`rax` 1) with a payload of 1
+/// to [`MAX_PAYLOAD`] bytes (step 4d, ADR 0050). Nothing of the payload is
+/// read here.
+fn stats_payload(rax: u64, rdx: u64) -> Option<(u64, usize)> {
     if rax & 0xff != 1 {
         return None;
     }
@@ -888,8 +944,71 @@ fn stats_received_at(rax: u64, rdx: u64) -> Option<crate::daemon::OfficialStats>
     if size == 0 || size > MAX_PAYLOAD {
         return None;
     }
-    let first = bytes_in(address, size.min(crate::daemon::STATS_READ))?;
-    crate::daemon::OfficialStats::new(size, &first)
+    Some((address, size))
+}
+
+/// Where callback 0x44d holds what experiment 21 reads as the user's
+/// Steam ID: payload bytes 12..20.
+const STATS_STEAM_ID: usize = 12;
+
+/// For callback 0x44d (`rax` 1, header as in [`stats_payload`]): the
+/// SHA-256 of payload bytes 12..20, or why there is none (ADR 0063).
+/// `None` for any other callback. Bytes 0..12 and 20..24 are not read
+/// here.
+fn callback_steam_id_at(
+    rax: u64,
+    rdx: u64,
+) -> Option<Result<reborn_shim_protocol::NameDigest, &'static str>> {
+    let (address, size) = stats_payload(rax, rdx)?;
+    if size < STATS_STEAM_ID + 8 {
+        return Some(Err("payload shorter than 20 bytes"));
+    }
+    Some(
+        address
+            .checked_add(STATS_STEAM_ID as u64)
+            .and_then(steam_id_digest_in)
+            .ok_or("bytes 12..20 not readable"),
+    )
+}
+
+/// For `SteamUser020`..`023` position 2 (ADR 0063): the SHA-256 of the 8
+/// bytes at the address the call returned, read in place, or why there is
+/// none. Only if `rax` equals `rdx` as the call started (`result_address`),
+/// the recorded shape of a hidden return pointer; otherwise nothing is
+/// read.
+fn steam_id_digest_at(
+    rax: u64,
+    result_address: Option<u64>,
+) -> Result<reborn_shim_protocol::NameDigest, &'static str> {
+    if result_address != Some(rax) {
+        return Err("result is not the address rdx held");
+    }
+    steam_id_digest_in(rax).ok_or("no 8 readable bytes at the result")
+}
+
+/// The SHA-256 of the 8 bytes at `address`, if they lie in one committed,
+/// readable region (as [`bytes_at`]). The copy is zeroed before this
+/// returns; only the digest is kept.
+fn steam_id_digest_in(address: u64) -> Option<reborn_shim_protocol::NameDigest> {
+    // As in `ascii_at`: the lowest 64 KiB are never mapped.
+    if address < 0x1_0000 {
+        return None;
+    }
+    let start = usize::try_from(address).ok()?;
+    let end = readable_end(start)?;
+    if start.checked_add(8)? > end {
+        return None;
+    }
+    // SAFETY: the 8 bytes lie inside a committed, readable region that
+    // `readable_end` just checked; no alignment is assumed and no
+    // reference to the game's memory is made. As in `bytes_at`, the memory
+    // is assumed not to be freed between the check and the copy.
+    let mut bytes = unsafe { std::ptr::read_unaligned(start as *const [u8; 8]) };
+    let digest = crate::daemon::steam_id_digest(&bytes);
+    bytes.fill(0);
+    // Keeps the zeroing from being optimised away as a dead store.
+    std::hint::black_box(&bytes);
+    Some(digest)
 }
 
 /// Longest result text hashed for the persona name and achievement name
@@ -962,10 +1081,14 @@ fn c_text_at(address: u64, max: usize) -> Option<Wiped> {
 /// name comparison a leftover register could point to the name (ADR 0056);
 /// for the account-data shadows (ownership, cloud reads, ADR 0055) the file
 /// name and old buffer contents; for the achievement comparisons (ADR
-/// 0059) a leftover register could point to an achievement name.
+/// 0059) a leftover register could point to an achievement name; for the
+/// Steam ID comparison (ADR 0063) `rdx` points to leftover stack bytes
+/// that the call then overwrites (recorded as a text in Pixel Puzzles).
 fn hides_texts(interface: &str, slot: usize) -> bool {
     shadow_for(interface, slot).is_some_and(|shadow| {
-        shadow == Shadow::PersonaName || shadow.is_account_data() || shadow.is_achievement()
+        matches!(shadow, Shadow::PersonaName | Shadow::SteamId)
+            || shadow.is_account_data()
+            || shadow.is_achievement()
     })
 }
 
@@ -977,6 +1100,17 @@ fn result_note(rax: u64, shadow: Option<Shadow>) -> String {
         "rax hidden (account data)".to_owned()
     } else {
         format!("rax=0x{rax:x}")
+    }
+}
+
+/// `xmm0` on a return line, except for the Steam ID comparison (ADR 0063):
+/// the official function may copy the 8-byte value through `xmm0`, so it
+/// is not logged there.
+fn xmm0_note(xmm0: u64, shadow: Option<Shadow>) -> String {
+    if shadow == Some(Shadow::SteamId) {
+        "xmm0 hidden (Steam ID)".to_owned()
+    } else {
+        format!("xmm0=0x{xmm0:x}")
     }
 }
 
@@ -1092,6 +1226,9 @@ struct Pending {
     /// For a shadowed `GetAchievementName`: the index the game passed, the
     /// low 32 bits of `rdx` as the call started (ADR 0059).
     index: Option<u32>,
+    /// For a shadowed `SteamUser020`..`023` position 2: `rdx` as the call
+    /// started, the address the result must equal (ADR 0063).
+    result_address: Option<u64>,
 }
 
 /// A read to do when a listed call returns (step 4c, ADR 0043).
@@ -1252,6 +1389,7 @@ extern "C" fn observe_call(
                 shadow: None,
                 cloud: None,
                 index: None,
+                result_address: None,
             });
         });
         targets()[index]
@@ -1278,9 +1416,10 @@ extern "C" fn observe_return(rax: u64, xmm0: u64, after_rsp: usize, rax_slot: *m
             // not logged (ADR 0055: only match or mismatch).
             let result = result_note(rax, call.shadow);
             log(&format!(
-                "{} ms {thread:?} {name} return {} {result} xmm0=0x{xmm0:x}",
+                "{} ms {thread:?} {name} return {} {result} {}",
                 elapsed_ms(),
-                call.call
+                call.call,
+                xmm0_note(xmm0, call.shadow)
             ));
         }
         // Step 4b: what the client wrote for the game, logged for every
@@ -1304,6 +1443,17 @@ extern "C" fn observe_return(rax: u64, xmm0: u64, after_rsp: usize, rax_slot: *m
                 );
                 ask(prefix, Official::StatsReceived(official));
             }
+            // ADR 0063: bytes 12..20 against the account's Steam ID, as a
+            // comparison of its own; the stats comparison above still
+            // never reads them.
+            if let Some(digest) = callback_steam_id_at(rax, outputs[0]) {
+                let prefix = format!(
+                    "{} ms {thread:?} {name} return {} callback 0x44d bytes 12..20",
+                    elapsed_ms(),
+                    call.call
+                );
+                ask(prefix, Official::SteamId(digest));
+            }
         }
         // Step 4c: listed calls, only when they are logged.
         if let Some(after) = call.after {
@@ -1326,6 +1476,14 @@ extern "C" fn observe_return(rax: u64, xmm0: u64, after_rsp: usize, rax_slot: *m
                 // game can change it; only the digest leaves this thread.
                 Shadow::PersonaName => {
                     ask(prefix, Official::PersonaName(text_digest_at(rax)));
+                }
+                // ADR 0063: the 8 bytes are read and hashed here, before
+                // the game can change them; only the digest leaves.
+                Shadow::SteamId => {
+                    ask(
+                        prefix,
+                        Official::SteamId(steam_id_digest_at(rax, call.result_address)),
+                    );
                 }
                 // ADR 0055, stage 1: the cloud reads, from `rebornd`'s
                 // shadow folder.
@@ -1457,6 +1615,9 @@ extern "C" fn observe_method(
             });
         // ADR 0059: `GetAchievementName`'s `uint32` index, before any swap.
         let index = (shadow == Some(Shadow::AchievementName)).then_some(saved.rdx as u32);
+        // ADR 0063: the address a hidden return pointer would be, before
+        // any swap.
+        let result_address = (shadow == Some(Shadow::SteamId)).then_some(saved.rdx);
         let swapped = swap_stand_ins(saved, false);
         if logged {
             let beyond = if slot >= info.counted {
@@ -1469,7 +1630,9 @@ extern "C" fn observe_method(
                 elapsed_ms(),
                 std::thread::current().id(),
                 kind_name(Kind::Method { object, slot }),
-                if hidden {
+                if shadow == Some(Shadow::SteamId) {
+                    describe_registers_steam_id(saved)
+                } else if hidden {
                     describe_registers_hidden(saved)
                 } else {
                     describe_registers(saved, !hide_texts)
@@ -1493,10 +1656,10 @@ extern "C" fn observe_method(
             .get_or_init(|| own_dir().is_some_and(|dir| dir.join(READ_ONLY_MARKER).exists()));
         let answered = (!read_only).then(|| answer_for(&info.name, slot)).flatten();
         let target = answered.unwrap_or(target);
-        let (shadow, cloud, index) = if answered.is_some() {
-            (None, None, None)
+        let (shadow, cloud, index, result_address) = if answered.is_some() {
+            (None, None, None, None)
         } else {
-            (shadow, cloud, index)
+            (shadow, cloud, index, result_address)
         };
         if answered.is_some() && logged {
             log(&format!(
@@ -1519,6 +1682,7 @@ extern "C" fn observe_method(
                 shadow,
                 cloud,
                 index,
+                result_address,
             });
         });
         target
@@ -1660,6 +1824,17 @@ fn describe_registers_hidden(saved: &Saved) -> String {
         let _ = write!(line, " xmm{number}=0x{:x}", xmm[0]);
     }
     line
+}
+
+/// The argument registers of a Steam ID comparison call (ADR 0063): only
+/// `rcx` (the object) and `rdx` (the stack address the result goes to).
+/// `r8`, `r9` and the `xmm` registers are not logged, since a value left
+/// over from an earlier call could be the Steam ID.
+fn describe_registers_steam_id(saved: &Saved) -> String {
+    format!(
+        "rcx=0x{:x} rdx=0x{:x} (r8, r9, xmm hidden: Steam ID)",
+        saved.rcx, saved.rdx
+    )
 }
 
 /// The argument registers as raw values, plus (with `texts`) text where an
@@ -1874,6 +2049,7 @@ fn describe_shadow(rax: u64, shadow: Shadow, app_id: Option<u32>) -> String {
         // (`ask`), never here.
         Shadow::Subscribed
         | Shadow::PersonaName
+        | Shadow::SteamId
         | Shadow::FileSize
         | Shadow::FileRead
         | Shadow::AchievementCount
@@ -2492,6 +2668,7 @@ mod tests {
             shadow: None,
             cloud: None,
             index: None,
+            result_address: None,
         }
     }
 
@@ -2813,6 +2990,140 @@ mod tests {
                 .all(|&(_, _, answer)| answer != Shadow::Subscribed)
         );
         assert_eq!(answer_for("STEAMAPPS_INTERFACE_VERSION008", 0), None);
+    }
+
+    /// A made-up Steam ID: the individual base plus account 123456.
+    const STEAM_ID: u64 = 0x0110_0001_0000_0000 + 123_456;
+
+    #[test]
+    fn the_steam_id_candidate_is_shadowed_never_read_as_text_and_never_answered() {
+        for version in [
+            "SteamUser020",
+            "SteamUser021",
+            "SteamUser022",
+            "SteamUser023",
+        ] {
+            assert_eq!(shadow_for(version, 2), Some(Shadow::SteamId));
+            assert!(hides_texts(version, 2));
+            assert_eq!(answer_for(version, 2), None);
+            // Other positions of the same interface are not compared.
+            assert_eq!(shadow_for(version, 1), None);
+            assert_eq!(shadow_for(version, 12), None);
+        }
+        assert_eq!(shadow_for("SteamUser019", 2), None);
+        assert!(
+            READS
+                .iter()
+                .all(|&(name, _, _)| !name.starts_with("SteamUser"))
+        );
+        assert!(
+            ANSWERS
+                .iter()
+                .all(|&(_, _, answer)| answer != Shadow::SteamId)
+        );
+        let registers = saved(0x1111_0000, 0, 0);
+        assert_eq!(after_for("SteamUser023", 2, &registers, 0), None);
+    }
+
+    #[test]
+    fn the_steam_id_is_read_only_at_the_address_rdx_held_and_hashed() {
+        let id = STEAM_ID.to_le_bytes();
+        let address = id.as_ptr() as u64;
+        let digest =
+            steam_id_digest_at(address, Some(address)).unwrap_or_else(|why| panic!("{why}"));
+        assert_eq!(digest, crate::daemon::steam_id_digest(&id));
+        // A result that is not the address the call got: nothing is read.
+        assert_eq!(
+            steam_id_digest_at(address, Some(address + 8)).map(|_| ()),
+            Err("result is not the address rdx held")
+        );
+        assert_eq!(
+            steam_id_digest_at(address, None).map(|_| ()),
+            Err("result is not the address rdx held")
+        );
+        assert_eq!(
+            steam_id_digest_at(0x7fff_ffff_0000, Some(0x7fff_ffff_0000)).map(|_| ()),
+            Err("no 8 readable bytes at the result")
+        );
+        assert_eq!(
+            steam_id_digest_at(0x10, Some(0x10)).map(|_| ()),
+            Err("no 8 readable bytes at the result")
+        );
+
+        // Every line the proxy writes for this call: none holds the ID,
+        // its account number or its digest.
+        let registers = saved(address, STEAM_ID, 0);
+        let lines = [
+            describe_registers_steam_id(&registers),
+            result_note(address, shadow_for("SteamUser020", 2)),
+            xmm0_note(STEAM_ID, shadow_for("SteamUser020", 2)),
+            describe_shadow(address, Shadow::SteamId, Some(332_950)),
+            crate::daemon::compare_steam_id(Ok(()), || Ok(true)),
+            crate::daemon::compare_steam_id(Ok(()), || Ok(false)),
+        ];
+        for line in &lines {
+            assert!(!line.contains(&STEAM_ID.to_string()), "{line}");
+            assert!(!line.contains(&format!("{STEAM_ID:x}")), "{line}");
+            assert!(!line.contains(&(STEAM_ID as u32).to_string()), "{line}");
+            assert!(!line.contains(&digest.as_hex()[..8]), "{line}");
+        }
+        assert!(
+            lines[0].contains("(r8, r9, xmm hidden: Steam ID)"),
+            "{}",
+            lines[0]
+        );
+        assert_eq!(lines[1], format!("rax=0x{address:x}"));
+        assert_eq!(lines[2], "xmm0 hidden (Steam ID)");
+        // Other calls keep xmm0 on their return line.
+        assert_eq!(xmm0_note(0x2a, None), "xmm0=0x2a");
+    }
+
+    #[test]
+    fn a_stats_callback_gives_the_digest_of_bytes_12_to_20_only() {
+        let mut payload = [0xee_u8; 24];
+        payload[..4].copy_from_slice(&2_143_030_u32.to_le_bytes());
+        payload[4..8].fill(0);
+        payload[8..12].copy_from_slice(&1_u32.to_le_bytes());
+        payload[12..20].copy_from_slice(&STEAM_ID.to_le_bytes());
+        let address = payload.as_ptr() as u64;
+        let at = |header: &[u8; CALLBACK_HEADER]| header.as_ptr() as u64;
+        let expected = crate::daemon::steam_id_digest(&STEAM_ID.to_le_bytes());
+        assert_eq!(
+            callback_steam_id_at(1, at(&header(0x44d, address, 24))),
+            Some(Ok(expected.clone()))
+        );
+        // Bytes 20..24 do not change it.
+        payload[20..24].fill(0);
+        assert_eq!(
+            callback_steam_id_at(1, at(&header(0x44d, address, 24))),
+            Some(Ok(expected.clone()))
+        );
+        assert_eq!(
+            callback_steam_id_at(1, at(&header(0x44d, address, 20))),
+            Some(Ok(expected))
+        );
+        assert_eq!(
+            callback_steam_id_at(1, at(&header(0x44d, address, 19))),
+            Some(Err("payload shorter than 20 bytes"))
+        );
+        assert_eq!(
+            callback_steam_id_at(1, at(&header(0x44d, 0x7fff_ffff_0000, 24))),
+            Some(Err("bytes 12..20 not readable"))
+        );
+        // Not a 0x44d, not delivered, or no readable header: no comparison.
+        assert_eq!(
+            callback_steam_id_at(1, at(&header(0x44e, address, 24))),
+            None
+        );
+        assert_eq!(
+            callback_steam_id_at(0, at(&header(0x44d, address, 24))),
+            None
+        );
+        assert_eq!(
+            callback_steam_id_at(1, at(&header(0x44d, address, 0))),
+            None
+        );
+        assert_eq!(callback_steam_id_at(1, 0x10), None);
     }
 
     /// A made-up persona name, non-ASCII on purpose.

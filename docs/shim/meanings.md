@@ -7341,11 +7341,23 @@ first** (a name at `rdx`; the list as for position 1 in experiment 39)
 | `GetAchievementAchievedPercent` | B2: bytes 0 to 4 are no `float` of 0 or 1e-7 to 100 |
 | `GetAchievement`, `GetAchievementAndUnlockTime` | B2: byte 0 is neither 0 nor 1 |
 | `GetStat` (`int32`, `float`) | B3 with W1 and B1: the value changed, but the user's own stat changes only through calls the run does not make (`SetStat` "Sets / updates the value of a given stat for the current user") |
-| `SetStat` (`float`), `SetAchievement`, `ClearAchievement`, `UpdateAvgRateStat`, `GetAchievementIcon` (nothing written at `r8`) | B3 with W1: the bytes at `r8` changed between two calls of 39 with no other call getting that address |
+| `SetStat` (`float`), `SetAchievement`, `ClearAchievement`, `UpdateAvgRateStat`, `GetAchievementIcon` (nothing written at `r8`) | B3, resting on W1: the bytes at `r8` changed between two calls of 39 with no other call getting that address. W1 is the load-bearing assumption for this row: nothing else rules these functions out |
 | `SetStat` (`int32`), `IndicateAchievementProgress` | B1: `r8` has non-zero upper 32 bits (no 32-bit value, A1) |
 | `GetAchievementDisplayAttribute`, `GetUserStat` (both), `GetUserAchievement`, `GetUserAchievementAndUnlockTime` | B1: no text at `r8`; `rdx` holds a name, not a Steam ID |
 | `FindLeaderboard`, `FindOrCreateLeaderboard` | B1: result 1, no call handle |
 | all functions without a name as their first argument | B1: a text at `rdx` |
+
+W1 (below) carries the row for `SetStat` (`float`), `SetAchievement`,
+`ClearAchievement`, `UpdateAvgRateStat` and `GetAchievementIcon`: these
+write nothing at `r8`, so B3 rules them out only if a change of the bytes
+at that stack address comes from 39. Failure mode: if 39 writes nothing,
+the game's own code can reuse that stack slot between two calls of 39
+(for its own locals or for calls that are not logged, which the proxy
+cannot see) and change the bytes there; B3 would then report "match" for
+a function that writes nothing, and the reading would confirm
+`GetGlobalStat` wrongly. The plan accepts W1 as for C6 of experiment 43;
+B2 (bytes that are neither a flag nor a percentage) does not depend on
+it, but B2 alone rules none of these five out.
 
 ### Experiment 44 (planned 2026-12-01, before the runs; loop iteration 27)
 
@@ -7371,6 +7383,11 @@ needed. Then `python tools/shim/experiments/044_global_stats_result.py
   a result code, no ticket, token or password. A 16-byte result of another
   call can stay in the local log; under ADR 0056 such values never go into
   `docs/shim/`, and the script prints only counts and match or mismatch.
+  R1 is permanent, not limited to this experiment: once merged, the proxy
+  reads the 16 bytes of every 16-byte `Steam_GetAPICallResult` result
+  with result 1, in every game it runs under (ADR 0056 decision 1). The
+  bytes stay in the local raw logs only; `docs/shim/` and fixtures get
+  only counts and verdicts.
 - **R2** (ADR 0053): `READS` entry
   `("STEAMUSERSTATS_INTERFACE_VERSION013", 39, Read::OutputBytes("r8"))`.
   Every function that fits the recorded shape (the table above) reads or
@@ -7442,6 +7459,8 @@ that holds the plan after review); it prints only counts, yes/no and
 match, not decided or MISMATCH, never a name, a byte, a handle or an
 address. `--self-check` runs every check on made-up logs in a temporary
 folder, among them a `LeaderboardUGCSet_t` layout, percentages, flags, an
-unchanged value, an address another call got, and the exact lines for a
-duplicate log, a wrong game, a log started too early and an unset plan
-time.
+unchanged value, an address another call got, a call result of 0 (R1
+"not read"), 50 logged calls of one `STEAMUSERSTATS` position and of
+`Steam_GetAPICallResult` (C0), a call of 39 with `r9` not 0 and one with
+a text at `r8` (B1), and the exact lines for a duplicate log, a wrong
+game, a log started too early and an unset plan time.

@@ -407,10 +407,11 @@ def main(paths):
 DIGEST = "ab" * 32
 
 
-def line_pair(ms, position, number, rdx, r8, r9, text=None, rax=1, after=None, interface=V13):
+def line_pair(ms, position, number, rdx, r8, r9, text=None, rax=1, after=None, interface=V13,
+              r8_text=None):
     """Made-up call and return lines of a method in the proxy's format."""
     p = f"{ms} ms ThreadId(1) {interface}#{position}"
-    texts = f' rdx->"{text}"' if text else ""
+    texts = (f' rdx->"{text}"' if text else "") + (f' r8->"{r8_text}"' if r8_text else "")
     out = [f"{p} call {number} rcx=0x1 rdx=0x{rdx:x} r8=0x{r8:x} r9=0x{r9:x}{texts}",
            f"{p} return {number} rax=0x{rax:x}"]
     if after is not None:
@@ -432,12 +433,15 @@ def completed(ms, number, handle, callback=1112, size=16, payload=16):
 
 
 def gar(ms, number, handle, raw, rax=1, size=16, with_after=True):
-    """A made-up Steam_GetAPICallResult call with its result and R1 line."""
+    """A made-up Steam_GetAPICallResult call with its result and R1 line
+    (the proxy's "not read" line when the result's lowest byte is not 1)."""
     p = f"{ms} ms ThreadId(1) {GAR}"
     out = [f"{p} call {number} rcx=0x1 rdx=0x{handle:x} r8=0x241534b7fb0 r9=0x{size:x}",
            f"{p} return {number} rax=0x{rax:x}"]
-    if with_after:
+    if with_after and rax & 0xFF == 1:
         out.append(f"{p} return {number} after r8->[{groups(raw)}]")
+    elif with_after:
+        out.append(f"{p} return {number} after r8: not read, result not 1")
     return out
 
 
@@ -452,8 +456,11 @@ def ugc_result(handle, code=1):
 BC_HANDLE = 0xFD66692F28F84F72
 
 
-def bc_log(rdx=1, raw=None, name_first=False, missing=False, callback=1112):
-    """A Bongo Cat-like log: 15, then 37 and its result, then 1, 3 and 9."""
+def bc_log(rdx=1, raw=None, name_first=False, missing=False, callback=1112, gar_rax=1,
+           more_stores=0, more_gar=0):
+    """A Bongo Cat-like log: 15, then 37 and its result, then 1, 3 and 9
+    (and `more_stores` further calls of 9, `more_gar` further
+    Steam_GetAPICallResult calls for another handle)."""
     out = []
     if name_first:
         out += line_pair(700, FIND, 1, 0x26482bcbdf0, 0x0, 0x0, "SomeBoard", rax=0x72113da23f0b1169)
@@ -461,11 +468,15 @@ def bc_log(rdx=1, raw=None, name_first=False, missing=False, callback=1112):
     out += line_pair(947, P, 1, rdx, 0x0, 0x1100001, rax=BC_HANDLE)
     if not missing:
         out += completed(1192, 811, BC_HANDLE, callback=callback)
-        out += gar(1192, 5, BC_HANDLE, raw if raw is not None else global_result(BC))
+        out += gar(1192, 5, BC_HANDLE, raw if raw is not None else global_result(BC), rax=gar_rax)
     out += line_pair(1209, 1, 1, 0x264a9d7d090, 0xfb3b17dd10, 0x7ffd53f5de25, "BongoTap",
                      after=bytes(16))
     out += line_pair(1210, 3, 1, 0x264a9d7d090, 0x54b, 0x0, "BongoTap")
     out += line_pair(1300, 9, 1, 0x1, 0x0, 0x0)
+    for i in range(more_stores):
+        out += line_pair(1301 + i, 9, 2 + i, 0x1, 0x0, 0x0)
+    for i in range(more_gar):
+        out += gar(1400 + i, 6 + i, 0x72113da23f0b1169, global_result(BC))
     # A second 37 call whose result has not arrived when the game closes.
     return out
 
@@ -475,10 +486,11 @@ CM_STACK = 0xD984BBE898
 
 
 def cm_log(values, rdx=0, extra_position=None, double_getter=False, open_last=False,
-           steal_address=False, raws=None, missing_after=None):
+           steal_address=False, raws=None, missing_after=None, getter_r9=None, getter_r8_text=None):
     """A Coin Maker-like log: 37, 22 and their results, then 39; then one
     37, its result and one 39 per cycle. `values`: the 8 bytes position
-    39 writes per cycle."""
+    39 writes per cycle. `getter_r9` and `getter_r8_text` change the
+    second call of 39 only."""
     out, number, gar_number = [], 0, 2
     for i, value in enumerate(values):
         ms = 718 + 15000 * i
@@ -501,8 +513,10 @@ def cm_log(values, rdx=0, extra_position=None, double_getter=False, open_last=Fa
         if extra_position is not None and i == 1:
             out += line_pair(ms + 266, extra_position, 1, 0x241534b7d50, 0x5, 0x0, "coins")
         written = value + bytes(8)
-        out += line_pair(ms + 265, GETTER, i + 1, 0x241534b7d50 + i, CM_STACK, 0x0,
-                         "community_coins_stamped", 1, written)
+        out += line_pair(ms + 265, GETTER, i + 1, 0x241534b7d50 + i, CM_STACK,
+                         getter_r9 if getter_r9 is not None and i == 1 else 0x0,
+                         "community_coins_stamped", 1, written,
+                         r8_text=getter_r8_text if i == 1 else None)
         if double_getter and i == 1:
             out += line_pair(ms + 266, GETTER, 50 + i, 0x241534b7d50, CM_STACK, 0x0,
                              "community_coins_stamped", 1, written)
@@ -694,6 +708,36 @@ def self_check():
                  "the same address: no",
                  f"{cm} B3: match"),
                 cm_b=cm_log(SAME))
+        variant("C1 mismatch: a call result of 0 (not read)", MISMATCH, 17,
+                ("observe-9171.log (Bongo Cat) C1: 1 calls of 37, 1 with a 64-bit result and no "
+                 "text, 0 complete results, 0 missing before the last call, 0 callback numbers "
+                 "-> MISMATCH",
+                 "observe-9171.log (Bongo Cat) C2: 0 of 0 results start with the app ID, 0 with "
+                 "a small non-zero result code after it -> MISMATCH",
+                 "AttachLeaderboardUGC ruled out: no"),
+                bc=bc_log(gar_rax=0))
+        variant("C0 mismatch: 50 logged calls of one STEAMUSERSTATS position", MISMATCH, 18,
+                ("observe-9181.log (Bongo Cat) C0: at most 50 logged calls of one STEAMUSERSTATS "
+                 "position, 1 of Steam_GetAPICallResult -> MISMATCH",
+                 "AttachLeaderboardUGC ruled out: no"),
+                bc=bc_log(more_stores=49))
+        variant("C0 mismatch: 50 logged calls of Steam_GetAPICallResult", MISMATCH, 19,
+                ("observe-9191.log (Bongo Cat) C0: at most 1 logged calls of one STEAMUSERSTATS "
+                 "position, 50 of Steam_GetAPICallResult -> MISMATCH",
+                 "AttachLeaderboardUGC ruled out: no"),
+                bc=bc_log(more_gar=49))
+        variant("B1 mismatch: r9 not 0 at a call of 39", MISMATCH, 20,
+                ("observe-9200.log (Coin Maker Simulator Demo) B1: 0 STEAMUSERSTATS calls of "
+                 "another position, 4 calls of 39, 3 with a name, an output address, r9 0, "
+                 "result 1 and bytes after, one name: True, 4 after a new result of 37 "
+                 "-> MISMATCH",),
+                cm_a=cm_log(GOOD_A, getter_r9=0x10))
+        variant("B1 mismatch: a text at r8 at a call of 39", MISMATCH, 21,
+                ("observe-9212.log (Coin Maker Simulator Demo) B1: 0 STEAMUSERSTATS calls of "
+                 "another position, 4 calls of 39, 3 with a name, an output address, r9 0, "
+                 "result 1 and bytes after, one name: True, 4 after a new result of 37 "
+                 "-> MISMATCH",),
+                cm_b=cm_log(GOOD_B, getter_r8_text="community_coins_stamped"))
 
         starts.append(f"2030-01-01 10:03:00 start {CM}")
         (folder / "starts.log").write_text("\n".join(starts) + "\n", encoding="utf-8")

@@ -8031,3 +8031,270 @@ of 0 or 1 fits handles and bit fields too.
   writes the file itself and asks again later in the same run (for 016).
   Both rows are skipped by the loop until such a recording exists
   (`LOOP.md` step 1).
+
+## `SteamClient018` and `019` warning hook and position 7 (experiment 45)
+
+The "What stays open" item of experiment 40. `docs/shim/coverage.md` and
+`tools/shim/games.json` (2026-12-01): Gravitas (1067310) asks for
+`SteamClient018`, Dark Deception (332950) for `SteamClient019`; both rows
+34 are "candidate `SetWarningMessageHook`" and both rows 7 "narrowed:
+`SetLocalIPBinding` or `SetWarningMessageHook(null)` (experiment 24)",
+each game the only recorded one of its version. Page read again on
+2026-12-01 (one fetch):
+<https://partner.steamgames.com/doc/api/ISteamClient>; it lists the same
+31 functions as for experiment 40, among them `void
+SetWarningMessageHook( SteamAPIWarningMessageHook_t pFunction )`
+("Function pointer to the callback function.", "Passing NULL will
+unhook.") and `void SetLocalIPBinding( uint32 unIP, uint16 usPort )`
+("Set the local IP and Port to bind to.", "This must be set before
+calling CreateLocalUser!"). Argument registers as in experiment 7.
+
+### What is recorded
+
+As in the table of experiment 40 (9 Gravitas logs, 14 Dark Deception
+logs): 34 is called exactly once per run, about 60 to 70 ms in, with
+`rdx` in the module range (upper bits 0x7ffd or 0x7ffe) and a wide `r8`
+(a heap address); `rax` 0; never with `rdx` 0. 7 is called once per run,
+about 15 ms after 34 and right before 3 (`CreateLocalUser`, experiment
+24), with `rdx` 0, `r8` 0x1e62 and `r9` a stack address; `rax` an address
+in `steamclient64` (a leftover). Re-checked on the last `run.sh` log of
+each game (`observe-51924` Gravitas, `observe-67144` Dark Deception, both
+2026-12-01) with the script below, plan time lifted (see "Already seen").
+
+### Every function of the page against the recorded shape of 34
+
+The elimination of experiment 40 holds unchanged for these versions; it
+needs no position confirmed elsewhere:
+
+| Function (page) | Ruled out for 34 by (experiment 45) |
+| --- | --- |
+| `SetWarningMessageHook` | fits W1 and W2 (a function) |
+| the 21 `GetISteam…` accessors with user, pipe, version text | W1 (no text at `r9`) |
+| `GetISteamUtils` (pipe, text) | W1 (no text at `r8`; `rdx` wide, not an `int32` pipe, A1) |
+| `BReleaseSteamPipe`, `ConnectToGlobalUser` (pipe), `ReleaseUser` (pipe, user), `SetLocalIPBinding` (`uint32`, `uint16`) | W1 under A1 (first `rdx` wide) |
+| `CreateLocalUser` (`HSteamPipe *`, `EAccountType`) | W3 under A1 (a wide `r8` is not an enum); also W2 (`HSteamPipe *` points to data, not code) |
+| `CreateSteamPipe`, `BShutdownIfAllPipesClosed`, `GetIPCCallCount` (no arguments) | W2 under A2 |
+
+So a full match confirms 34 under A1 and A2 only, as in experiment 40.
+The elimination holds only against the functions on the public page: the
+page names no interface versions, and 018 and 019 contain functions that
+are not on it (position 38 takes `SteamInput001` and returns an object,
+experiment 24), so a function missing from the page is not ruled out, for
+34 or for 7.
+
+### Position 7: what experiment 45 can and cannot say
+
+Nothing recorded at 7 separates `SetLocalIPBinding` from
+`SetWarningMessageHook` with a null pointer: both return nothing, `rdx`
+0 is a valid IP for the first and "Passing NULL will unhook" for the
+second, a set `r8` and `r9` may be leftovers for a one-argument function,
+and the order before 3 fits the page's note on `SetLocalIPBinding`
+without ruling out the other. Confirming 34 as `SetWarningMessageHook`
+leaves 7 with `SetLocalIPBinding` **only under two extra assumptions**:
+
+- A3: each function of the page holds at most one position of a version
+  (about the compiled interface, not from the page).
+- A4: a function with a `uint32` result writes it to `eax`, which clears
+  the upper 32 bits of `rax` (x64 zero-extends 32-bit register writes; an
+  assumption about the compiled code, not from the page). This is the
+  result assumption of experiment 24 (its table above, row
+  `GetIPCCallCount`: "(7) has non-zero upper 32 bits, which a `uint32`
+  result written to `eax` would clear").
+
+With A3 and 34 confirmed, two functions of the page still fit 7 by its
+arguments: `SetLocalIPBinding` and `GetIPCCallCount` (no arguments, so
+`rdx` 0 and the set `r8` and `r9` are leftovers; it holds no other
+position of 018 or 019, so A3 does not remove it). Only A4, with 7's
+`rax` wide, rules out `GetIPCCallCount`.
+
+Neither assumption is new in substance. Experiment 24 narrowed 7 to two
+through both: through A3 for the other functions that fit `rdx` 0 by
+shape but already hold other positions of 018 and 019 (for example
+`ReleaseUser`, confirmed at 4, would take pipe 0 and user 0x1e62;
+`CreateLocalUser`, confirmed at 3, a null pointer), which it did not
+state; and through A4 for `GetIPCCallCount`, which it stated. Experiment
+45 states both and applies A3 once more, to `SetWarningMessageHook`; W5
+checks the wide `rax` that A4 needs on the fresh logs. Experiment 45 does
+not test A3 or A4 and cannot.
+
+**Reading, fixed before the runs:**
+
+- W0 to W4 match in both games (every log check passing): `SteamClient018`
+  34 and `SteamClient019` 34 are confirmed as "`SetWarningMessageHook`
+  (experiment 45, under A1 and A2)".
+- In addition W5 matches in both games: `SteamClient018` 7 and
+  `SteamClient019` 7 are recorded as "`SetLocalIPBinding` (experiments 24
+  and 45, under A1, A2, A3 and A4)". `meanings.md`, `status.json` and any
+  shim comment must carry that wording, A3 and A4 included: it is a
+  confirmation that rests on A3 and A4, not on a separating observation.
+- W0 to W4 match but W5 does not (in either game): 34 is confirmed as
+  above; 7 stays "narrowed: `SetLocalIPBinding` or
+  `SetWarningMessageHook(null)` (experiment 24)", with the W5 mismatch
+  noted here.
+- Any of W0 to W4 mismatches: 34 stays a candidate and 7 stays narrowed,
+  the mismatch noted here; a mismatch of only W2 leaves 34 "narrowed:
+  `SetWarningMessageHook` or `GetIPCCallCount`" (as fixed for experiment
+  40; `CreateSteamPipe` and `BShutdownIfAllPipesClosed` are confirmed at 0
+  and 23 of these versions, which uses A3 as well).
+
+The script prints the reading of 7 as its last line, so it follows from
+the output and not from a later choice.
+
+### Experiment 45 (planned 2026-12-01, before the runs)
+
+**Needs READS** (`crates/shim-observe`, ADR 0053 and 0058), added on this
+plan's branch: `("SteamClient018", 34, Read::Executable("rdx"))` and
+`("SteamClient019", 34, Read::Executable("rdx"))`, with the test
+`experiment_45_reads` (34 read; 7 and the confirmed positions not; 3
+keeping its output bytes of experiment 24). As for experiment 40 only the
+page protection at `rdx` is asked for (`VirtualQuery`); no byte is read,
+no account data. No change to `reborn-shim-protocol`; no new ADR (the
+read kind exists since ADR 0058).
+
+**Assumptions:** A1 and A2 as in experiment 40; A3 and A4 above, only
+for the reading of 7.
+
+**Predictions** (`tools/shim/experiments/045_client_warning_hook_018_019.py`),
+per game, `V` its version (`SteamClient018` Gravitas, `SteamClient019`
+Dark Deception):
+
+- W0: the game asked for `V` (`observelog.first_steam_client`).
+- W1: `V` position 34 is called at least once; the first call's `rdx` is
+  wide; every call's `rdx` is 0 or wide; no call has a text at `rdx`,
+  `r8` or `r9`. (Every earlier run made exactly one call, never NULL; the
+  count is printed, not predicted, so a later NULL call would still fit.)
+- W2: the first call, and every call with a non-zero `rdx`, logged
+  exactly `after rdx: executable (outside steamclient64)`; every call with
+  `rdx` 0 logged exactly `after rdx: not executable`. With one call per
+  run the NULL branch is most likely not exercised; W2 does not need it.
+- W3: at least one call of 34 has a wide `r8`.
+- W4: every call of 34 returned (a result line); its value is not
+  predicted.
+- W5 (for the reading of 7 only): `V` position 7 is called exactly once,
+  with `rdx` 0 and `r8` at most 0xffff, returns with a wide `rax` (upper
+  32 bits non-zero, what A4 needs to rule out `GetIPCCallCount`), and is
+  on a log line before the first call of `V` position 3 (experiment 24's
+  B, on the fresh logs).
+
+The script rejects a log given twice, maps each log to its game through
+`starts.log` (`observelog.app_of`), needs one log of each of the two
+games and rejects a log whose start (`observelog.start_of`) is earlier
+than the plan commit (`PLAN_COMMITTED`, the local committer time of the
+final plan commit on `loop/plan-26-hook-018-019`, set in a follow-up
+commit: 2026-12-01 04:20:21, commit `fdad68c`, the plan after review). It
+prints only positions, counts, yes/no and match/MISMATCH, no address,
+register value or text. `--self-check` writes made-up logs and
+a made-up `starts.log` to a temporary folder (`LOCALAPPDATA` pointed
+there and restored after) and runs `main` on them: the plan time unset, a
+duplicate log, a wrong game, the same game twice, a start before the plan
+time, a log missing from `starts.log`, one game only, and one case for
+each way W0 to W5 can fail (W5 including a narrow `rax` at 7, after which
+7 stays narrowed), each with the exact lines it must print and
+no other MISMATCH line, plus both readings of 7.
+
+**Already seen** (plan time lifted, on `observe-51924` Gravitas and
+`observe-67144` Dark Deception): W0, W1, W3, W4 and W5 match in both (W5
+re-checked with its `rax` condition after review); W2
+mismatches in both ("1 calls without the expected 'after rdx' line"), as
+expected without the new reads; the last line is "position 7: stays
+narrowed …". The predictions were written from these logs, so they are
+not the test; only fresh runs after the plan commit are.
+
+**Runs** (proxy rebuilt from this branch first, `cargo build -p
+reborn-shim-observe`): `tools/shim/run.sh 1067310` (Gravitas) and
+`tools/shim/run.sh 332950` (Dark Deception), one run each with the
+default wait and the normal close request, at least one minute apart (ADR
+0045, 0052). The calls of 34, 7 and 3 happen in the first 150 ms, so no
+input and no longer wait are needed; no `rebornd` session is needed.
+
+**Conditions:**
+
+- Gravitas writes no `[S_API]` debug line (seen in experiment 15's runs,
+  above); `run.sh` then prints "no S_API line seen" and finds the log
+  through the game's processes. That is expected and not a failed run, as
+  long as `run.sh` writes the `log` line to `starts.log` (otherwise the
+  script rejects the log).
+- Dark Deception crashed once while closing (experiment 38,
+  `observe-12448`: Unreal crash reporter, access violation, no proxy or
+  `steamclient64` frame). A crash at close does not touch W0 to W5, which
+  read only the first 150 ms; the crash report is not sent, and a game
+  still running two minutes after the close request is handled under ADR
+  0060 as before. A run in which the game stopped before 34 returned would
+  show as a W4 mismatch and is reported, not silently replaced by a repeat.
+
+**What stays open:**
+
+- A3 and A4 themselves; no recording can show them, and the reading of 7
+  says so.
+- Whether the game ever receives a message through the hook (as for
+  experiment 40).
+- `SteamClient019` 38 (`SteamInput001` objects, no page function).
+
+**Result of experiment 45: match** (agent runs by the main session on
+2026-12-01 after the plan time 04:20:21, proxy built from the plan branch
+at `13441bd`; logs recorded by `run.sh` with the default wait:
+`observe-55572` Gravitas (about 04:21; no `[S_API]` line, as the
+conditions expected, and `run.sh` found the log through the game's
+processes), `observe-20376` Dark Deception (04:23); no `rebornd`; both
+games closed normally after the close request, Dark Deception without a
+crash; no input), checked by the script:
+
+```text
+observe-55572.log (Gravitas) W0: asked for SteamClient018, expected SteamClient018 -> match
+observe-55572.log (Gravitas) W1: 1 calls of position 34 (0 with rdx 0), first rdx wide: yes, 0 with a missing or 32-bit non-zero rdx, 0 with a text -> match
+observe-55572.log (Gravitas) W2: first call executable outside steamclient64: yes, 0 calls without the expected 'after rdx' line -> match
+observe-55572.log (Gravitas) W3: 1 calls with a wide r8 -> match
+observe-55572.log (Gravitas) W4: 0 calls without a result line -> match
+observe-55572.log (Gravitas) W5: 1 calls of position 7, rdx 0 and r8 at most 0xffff: yes, rax wide: yes, before the first call of position 3: yes -> match
+observe-55572.log (Gravitas) W0 to W4: match
+observe-20376.log (Dark Deception) W0: asked for SteamClient019, expected SteamClient019 -> match
+observe-20376.log (Dark Deception) W1: 1 calls of position 34 (0 with rdx 0), first rdx wide: yes, 0 with a missing or 32-bit non-zero rdx, 0 with a text -> match
+observe-20376.log (Dark Deception) W2: first call executable outside steamclient64: yes, 0 calls without the expected 'after rdx' line -> match
+observe-20376.log (Dark Deception) W3: 1 calls with a wide r8 -> match
+observe-20376.log (Dark Deception) W4: 0 calls without a result line -> match
+observe-20376.log (Dark Deception) W5: 1 calls of position 7, rdx 0 and r8 at most 0xffff: yes, rax wide: yes, before the first call of position 3: yes -> match
+observe-20376.log (Dark Deception) W0 to W4: match
+experiment 45: match
+position 7: SetLocalIPBinding (experiments 24 and 45, under A1, A2, A3 and A4)
+```
+
+As fixed beforehand:
+
+- W0 to W4 matched in both games, so `SteamClient018` 34 and
+  `SteamClient019` 34 are confirmed as "`SetWarningMessageHook`
+  (experiment 45, under A1 and A2)". As expected the NULL branch of W2
+  was not exercised (one call per run, never NULL), and, as in experiment
+  40, a false A2 (a stale code pointer left in `rdx` before a call
+  without arguments) is not detectable here.
+- W5 matched in both games as well, so `SteamClient018` 7 and
+  `SteamClient019` 7 are recorded as "`SetLocalIPBinding` (experiments 24
+  and 45, under A1, A2, A3 and A4)", each assumption doing this:
+  - A1 and A2: 34 is the hook (above);
+  - A3 (each function of the page holds at most one position of a
+    version): with the hook at 34, `SetWarningMessageHook(null)` no longer
+    fits 7, and neither do the functions confirmed at other positions of
+    018 and 019;
+  - A4 (a `uint32` result clears the upper 32 bits of `rax`): 7's wide
+    `rax`, checked again by W5 on the fresh logs, rules out
+    `GetIPCCallCount`.
+
+  It is a confirmation that rests on A3 and A4, not on a separating
+  observation; the script's last line says so.
+
+Valve's page, read once more on 2026-12-01 for the shim answer (one
+fetch), gives `void SetLocalIPBinding( uint32 unIP, uint16 usPort )` and
+`void SetWarningMessageHook( SteamAPIWarningMessageHook_t pFunction )`:
+neither has a result, so the wide `rax` at 7 is a leftover, as noted
+above.
+
+**In the shim since 2026-12-01** (`crates/shim/src/objects.rs`): 018 and
+019 position 34 use `client_set_warning_message_hook`, the function of
+experiment 40 (accepts the hook or NULL, returns nothing, never calls or
+stores it; Reborn's choice). Position 7 is `set_local_ip_binding`: it
+accepts the IP and port and returns nothing. Reborn does not bind sockets
+for the game, and the shim has no game server connection to bind, so
+ignoring the values is Reborn's choice, not a recorded behaviour (no
+recording shows what the official client does with them). The order
+before 3 (`CreateLocalUser`) is not checked: the page's "must be set
+before" is a rule for the caller. No proxy shadow entry for either: both
+return nothing, so there is no result to compare.

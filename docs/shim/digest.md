@@ -13,6 +13,12 @@ first, so the maintainer can read a day's work quickly and stop anything.
 
 ## Log
 
+- 2026-12-01: experiment 45 matched (PR #80, loop iteration 26):
+  `SteamClient018`/`019` 34 confirmed as `SetWarningMessageHook` (Gravitas,
+  Dark Deception; under A1 and A2); 7 recorded as `SetLocalIPBinding`
+  (experiments 24 and 45, under A1, A2, A3 and A4). The shim accepts the
+  hook (never called) and ignores the IP binding (Reborn's choice); no
+  shadow entry (no result). Now 161 of 220 (M4 alone: 151 of 205, 74 %).
 - 2026-12-01: LOOP step 7 (PR pending, branch `shim/steam-id-answer`):
   ADR 0068 (agent under ADR 0060, amends ADR 0055) hands the account's
   Steam ID to shim-mode runs (protocol 0.6, `SteamId`; launch session's

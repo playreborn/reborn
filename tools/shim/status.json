@@ -14,8 +14,8 @@
       "CreateLocalUser"
     ],
     "7": [
-      "candidate",
-      "narrowed: SetLocalIPBinding or SetWarningMessageHook(null) (experiment 24)"
+      "confirmed",
+      "SetLocalIPBinding (experiments 24 and 45, under A1, A2, A3 and A4)"
     ],
     "9": [
       "confirmed",
@@ -54,8 +54,8 @@
       "BShutdownIfAllPipesClosed"
     ],
     "34": [
-      "candidate",
-      "SetWarningMessageHook"
+      "confirmed",
+      "SetWarningMessageHook (experiment 45, under A1 and A2)"
     ]
   },
   "SteamClient019": {
@@ -72,8 +72,8 @@
       "CreateLocalUser"
     ],
     "7": [
-      "candidate",
-      "narrowed: SetLocalIPBinding or SetWarningMessageHook(null) (experiment 24)"
+      "confirmed",
+      "SetLocalIPBinding (experiments 24 and 45, under A1, A2, A3 and A4)"
     ],
     "9": [
       "confirmed",
@@ -112,8 +112,8 @@
       "BShutdownIfAllPipesClosed"
     ],
     "34": [
-      "candidate",
-      "SetWarningMessageHook"
+      "confirmed",
+      "SetWarningMessageHook (experiment 45, under A1 and A2)"
     ]
   },
   "SteamClient020": {

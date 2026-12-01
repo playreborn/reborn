@@ -20,7 +20,9 @@
 //!   (`ComparePersonaName`, [`ShadowLink::persona_name`]); `rebornd`
 //!   answers whether it is the account's persona name. Only to a `rebornd`
 //!   of protocol 0.3 or later.
-//! - For `SteamUser020` to `023` position 2 (candidate `GetSteamID`) and
+//! - For `SteamUser020` to `023` position 2 (`GetSteamID`: confirmed for
+//!   `020` and `023`, experiment 38, under A1; a candidate for `021` and
+//!   `022`) and
 //!   bytes 12..20 of callback 0x44d (ADR 0063) the proxy sends only the
 //!   SHA-256 of the 8 bytes the official client handed the game
 //!   ([`steam_id_digest`]; `CompareSteamId`, [`ShadowLink::steam_id`]);
@@ -1461,7 +1463,7 @@ mod tests {
         };
         assert_eq!(
             sent(client),
-            "{\"id\":1,\"request\":{\"type\":\"shadow_hello\",\"version\":{\"major\":0,\"minor\":5},\"pid\":4242,\"app_id\":332950}}\n\
+            "{\"id\":1,\"request\":{\"type\":\"shadow_hello\",\"version\":{\"major\":0,\"minor\":6},\"pid\":4242,\"app_id\":332950}}\n\
              {\"id\":2,\"request\":{\"type\":\"app_ownership\",\"app_id\":332950}}\n\
              {\"id\":3,\"request\":{\"type\":\"app_ownership\",\"app_id\":332950}}\n"
         );
@@ -1708,7 +1710,7 @@ mod tests {
         // session's own app only.
         assert_eq!(
             sent(client),
-            "{\"id\":1,\"request\":{\"type\":\"shadow_hello\",\"version\":{\"major\":0,\"minor\":5},\"pid\":4242,\"app_id\":332950}}\n\
+            "{\"id\":1,\"request\":{\"type\":\"shadow_hello\",\"version\":{\"major\":0,\"minor\":6},\"pid\":4242,\"app_id\":332950}}\n\
              {\"id\":2,\"request\":{\"type\":\"request_stats\"}}\n\
              {\"id\":3,\"request\":{\"type\":\"request_stats\"}}\n"
         );
@@ -2270,7 +2272,7 @@ mod tests {
         };
         assert_eq!(
             sent(client),
-            "{\"id\":1,\"request\":{\"type\":\"shadow_hello\",\"version\":{\"major\":0,\"minor\":5},\"pid\":4242,\"app_id\":332950}}\n\
+            "{\"id\":1,\"request\":{\"type\":\"shadow_hello\",\"version\":{\"major\":0,\"minor\":6},\"pid\":4242,\"app_id\":332950}}\n\
              {\"id\":2,\"request\":{\"type\":\"request_stats\"}}\n",
             "one RequestStats, no name sent"
         );

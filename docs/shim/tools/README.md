@@ -193,7 +193,8 @@ Scripts the shim loop (`docs/shim/LOOP.md`) uses instead of typed steps:
   plan names it under ADR 0072). It never brings a window forward.
 - `same_screen.py A.png B.png --region X,Y,W,H [--max-diff N]`: the
   screen guard before a key or click (experiment 59): "same" if the
-  region of a fresh screenshot B still matches the screenshot A the
-  agent looked at (mean absolute RGB difference at most 12 by default),
-  so a key never lands on a screen that changed meanwhile. `--self-check`.
+  regions (`--region` repeatable) of a fresh screenshot B still match the
+  screenshot A the agent looked at: mean absolute RGB difference at most
+  12 and at most 1 % of pixels changed by more than 40, B a newer file
+  than A and at most 5 s old (experiment 59's screen guard). `--self-check`.
 

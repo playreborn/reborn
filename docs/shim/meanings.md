@@ -14701,27 +14701,53 @@ recorded in the result.
 **Timing of every key and click** (amended before any run, after the
 plan time was first set: looking at a screenshot takes the agent longer
 than 3 s, so the 3 s rule could not be met as written). Every key press
-or click goes through a **screen guard**: the agent looks at a
-screenshot A that shows the expected screen and picks on it the region
-that decides what the screen is (for example the title screen's
-"Enter: start game" prompt bar, the launcher's Play button, a notice's
-text and its key hint), in A's half-size coordinates. Then, in one
-command with no pause in between: a fresh screenshot B
-(`tools/shim/shot.ps1`), `python tools/shim/same_screen.py A B --region
-X,Y,W,H` (mean absolute RGB difference of the region at most 12), and
-the key (`key.ps1`) or click (`click.ps1`) **only if** it prints
-`same`. B is looked at afterwards like every screenshot; the result
-records the region's kind (not its contents) and the printed difference.
-If it prints `different`, nothing is pressed and the agent starts again
-from a new screenshot A (each such retry counts towards the number of
-tries the step allows). Reason: `key.ps1` checks only which program is
-in front, not what it shows; an EULA or consent screen of the game
-belongs to the game's own process and would pass that check, but it
-would cover the decisive region and fail the guard. When `key.ps1`
-prints `not sent`, its line names the program in front; the result
-records only "not sent (another window in front)", never that
-program's name. Where the steps above say "within about 3 s" of a
-screenshot, the screen guard is meant.
+or click goes through a **screen guard**:
+
+1. The agent looks at a screenshot A (`tools/shim/shot.ps1`, a fresh
+   file name) that shows the expected screen and picks on it, in A's
+   half-size coordinates: a **prompt region** tight around the text
+   that names the key to be pressed (for example "Enter: start game")
+   or, for a click, the button's label (the click point divided by 2
+   must lie inside it); and, where the screen's background is static
+   (the launcher, a notice, a menu), a **centre region** covering the
+   middle of the screen, where a dialog would open. Where the
+   background is animated (Forza Horizon 5's title screen) a centre
+   region cannot be used; then only the prompt region is guarded, and
+   the remaining risk (a dialog that leaves the prompt visible) is
+   accepted here, covered by point 4.
+2. Then one command chained with `&&`, so that the exit codes decide:
+   `powershell ... shot.ps1 -Out B && python tools/shim/same_screen.py
+   A B --region <prompt> [--region <centre>] && powershell ...
+   key.ps1 -Image <exe>` (or `click.ps1 -X <x> -Y <y>`). B is a new file
+   name for every guard. `same_screen.py` passes only if B is a
+   different, newer file than A and at most 5 s old, and in every
+   region the mean absolute RGB difference is at most 12 **and** at most
+   1 % of the pixels changed by more than 40 in a colour channel (so
+   thin text that vanished fails). The gap between B and the key is
+   then about 1.5 to 2.5 s (Python and PowerShell start-up); it is
+   narrowed, not closed.
+3. If the guard fails (`different` or an error), nothing is pressed or
+   clicked. It does not use up one of a step's presses (3.3) but counts
+   as one of the "at most three tries" of 3.2 (together with `not
+   sent`); in 5.2 and 6.2 it counts as "this screenshot did not show
+   the launcher", and the next screenshot of the step's schedule
+   becomes the new A, within the step's L+90 s or 90 s bound. New A
+   screenshots taken for a retry are not added beyond a step's last
+   scheduled time (135 s in 3.2).
+4. B is looked at right after the command, like every screenshot. If B
+   or the next screenshot shows a screen of a stop kind (EULA,
+   agreement, consent, sign-in, purchase, invitation), the result
+   records that the key or click may have reached it, and it is a stop
+   for that game.
+
+The result records per guard the regions' kinds (not their contents)
+and the printed differences. Reason: `key.ps1` checks only which
+program is in front, not what it shows, and `click.ps1` checks nothing;
+an EULA or consent screen of the game belongs to the game's own
+process. When `key.ps1` prints `not sent`, its line names the program
+in front; the result records only "not sent (another window in
+front)", never that program's name. Where the steps above say "within
+about 3 s" of a screenshot, the screen guard is meant.
 
 **Stop rules** (ADR 0071 section 4, ADR 0072 section 3; ADR 0044 as
 amended by 0060 and 0070). A stop for a game means: nothing is entered

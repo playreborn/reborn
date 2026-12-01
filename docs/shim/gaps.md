@@ -40,7 +40,7 @@ Of these, called by the M4 games: 205; confirmed: 158; open: 47.
 | candidate | 3 | `STEAMUSERSTATS_INTERFACE_VERSION012` | 10 | narrowed: StoreStats, ResetAllStats or GetTrophySpaceRequiredBeforeInstall (experiment 13, corrected by the experiment 46 plan) |
 | candidate | 3 | `STEAMUSERSTATS_INTERFACE_VERSION013` | 3 | narrowed: SetStat (experiment 39) |
 | candidate | 3 | `STEAMUSERSTATS_INTERFACE_VERSION013` | 5 | narrowed: GetAchievement, GetStat or a function that writes nothing at r8 (experiment 43) |
-| candidate | 3 | `SteamInput006` | 6 | GetConnectedControllers |
+| candidate | 3 | `SteamInput006` | 6 | narrowed: GetConnectedControllers, BNewDataAvailable or GetSessionInputConfigurationSettings (experiment 42) |
 | candidate | 2 | `STEAMINVENTORY_INTERFACE_V003` | 6 | GetAllItems, GrantPromoItems, TriggerItemDrop or AddPromoItem (writes a result handle) (experiment 34: H3 mismatched in Cave Crawlers; experiment 47: H3 mismatched in Cave Crawlers, B2 and B3 in Bongo Cat; experiment 50: H1 to H3 mismatched in one Bongo Cat log without calls of 6) |
 | candidate | 2 | `STEAMREMOTESTORAGE_INTERFACE_VERSION016` | 13 | a function taking a file name (FileExists, FilePersisted, FileForget, FileDelete, GetFileSize and six others incl. FileReadAsync; FileWriteAsync likely ruled out; no separating experiment, loop iteration 25) |
 | candidate | 2 | `STEAMSCREENSHOTS_INTERFACE_VERSION003` | 3 | narrowed: HookScreenshots (experiment 27; no separating experiment, loop iteration 32) |

@@ -12855,7 +12855,9 @@ rebornd…)", which the `GameLanguage` shadow does not need, as planned):
 - **Step 2 (installs):** for each candidate the official client's store
   page showed "Free" or "Free To Play" and "Add to Library"; the agent
   clicked "Add to Library", the client confirmed that the game had been
-  added to the account, the agent clicked OK on that confirmation, then
+  added to the account, the agent clicked OK on that confirmation (a
+  third click that ADR 0044 does not name; the main session treated it
+  as part of the add flow, decided under ADR 0060), then
   `steam://install/<app id>`; the install dialog showed the size and the
   default drive and the agent clicked Install. No agreement, payment,
   account or Windows administrator dialog appeared. Clicks were only in

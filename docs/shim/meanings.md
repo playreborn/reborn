@@ -12843,3 +12843,85 @@ evidence.
 **Plan time** (`PLAN_COMMITTED`, local committer time of the plan after
 review, as `run.sh` writes `starts.log`): 2026-12-01 09:56:49 (commit
 `e4bcc0b`, the plan after review). A log started earlier is rejected.
+
+**Result of experiment 56: no third caller (stopped at Aperture Desk
+Job)** (agent runs by the main session on 2026-12-01 after the plan time
+09:56:49, proxy built from this plan's branch at `851e954`; no
+`rebornd`: the arm printed "No shadow session (cannot reach
+rebornd…)", which the `GameLanguage` shadow does not need, as planned):
+
+- **Step 1:** the official client ran signed in to the test account
+  (`check_account.py` ok); not armed.
+- **Step 2 (installs):** for each candidate the official client's store
+  page showed "Free" or "Free To Play" and "Add to Library"; the agent
+  clicked "Add to Library", the client confirmed that the game had been
+  added to the account, the agent clicked OK on that confirmation, then
+  `steam://install/<app id>`; the install dialog showed the size and the
+  default drive and the agent clicked Install. No agreement, payment,
+  account or Windows administrator dialog appeared. Clicks were only in
+  the store's add button, the add confirmation and the install dialog
+  (ADR 0044).
+  - Classic Marathon (2398450): 50.95 MB, `steam_api64.dll`,
+    `StateFlags` 4: kept.
+  - Battle for Wesnoth (599390): about 677 MB, `StateFlags` 4, but **no
+    `steam_api64.dll` or `steam_api.dll` anywhere in the game folder**:
+    dropped. The plan named only the 32-bit case (`steam_api.dll`
+    alone); a game without any Steam API library cannot load the proxy
+    and gives no recording, so it was dropped the same way.
+  - Aperture Desk Job (1902490): 4.33 GB, `steam_api64.dll`,
+    `StateFlags` 4: kept.
+  - Jigsaw Puzzle Dreams (1653970): 2.65 GB, `steam_api64.dll`,
+    `StateFlags` 4: kept.
+- **Step 3 (runs, no input):**
+  - Classic Marathon, `observe-27520` (10:07): the proxy loaded; the
+    game did not close within two minutes of the close request and was
+    ended under ADR 0060 (the process "Classic Marathon Launcher" with
+    `/F`, the process "Classic Marathon Steam" with a normal close
+    request). The screenshot afterwards showed no dialog. The log counts
+    (the plan's stop rule for a game ended under ADR 0060).
+  - Aperture Desk Job (10:10): at launch the **official client showed a
+    dialog "Grab your controller!"** (the game requires a controller;
+    buttons Cancel and OK). `run.sh` saw no `[S_API]` line and no game
+    process. A dialog of the official client at launch stops the whole
+    experiment (stop rules): nothing was clicked, the dialog was left
+    open, the run does not count.
+  - Jigsaw Puzzle Dreams: not run (stopped). vivid/stasis (step 5):
+    never added or installed, not run (stopped).
+- **Step 6:** not armed; the script was run on `observe-27520` only.
+
+Checked by the script (it prints only counts, kinds, interface names,
+positions and match or mismatch):
+
+```text
+observe-27520.log (Classic Marathon) R: 430 interface method lines
+observe-27520.log (Classic Marathon) S0: Apps calls {'STEAMAPPS_INTERFACE_VERSION008#18': 1}; does not call STEAMAPPS_INTERFACE_VERSION008 4
+observe-27520.log (Classic Marathon) S: other shadow notes: SteamUser023#2 {'no comparison': 2}
+observe-27520.log (Classic Marathon): not a caller
+Battle for Wesnoth: no log given, not run this round
+Aperture Desk Job: no log given, not run this round
+Jigsaw Puzzle Dreams: no log given, not run this round
+vivid/stasis: no log given, not run this round
+survey: run 1 of 5 games; callers of STEAMAPPS_INTERFACE_VERSION008 4: none; not callers: Classic Marathon; no interface method calls: none; not run: Battle for Wesnoth, Aperture Desk Job, Jigsaw Puzzle Dreams, vivid/stasis
+recorded (extra entries for games.json after the evaluation): Classic Marathon
+GameLanguage (STEAMAPPS_INTERFACE_VERSION008 4): 0 new callers, matched in 0, shadow mismatch in 0, no valid comparison in 0; with experiment 52 matched in 2 games
+GameLanguage: no third caller this round; three-game condition not met (2 games)
+experiment 56: no third caller
+```
+
+**Reading** (as fixed before the runs): **no new caller** among the
+games that ran. Classic Marathon calls `STEAMAPPS_INTERFACE_VERSION008`
+only at position 18, not at 4. The three-game condition of LOOP.md
+step 7 stays unmet at two games (Fallout Shelter and Linsips,
+experiment 52); the `GameLanguage` entry stays shadow-only, answer mode
+off. A later plan needs other games. Battle for Wesnoth, Aperture Desk
+Job, Jigsaw Puzzle Dreams and vivid/stasis are "not run" and do not
+change the reading. Aperture Desk Job needs a controller to start, so
+it is unsuitable for runs without input; later plans skip it. Jigsaw
+Puzzle Dreams is installed and was not run; a later plan may name it.
+
+**`games.json`:** Classic Marathon (the script's `recorded` line) is
+added as the extra entry `MA` with `observe-27520.log` as its reference
+log (ADR 0056 decision 3); `coverage.py` regenerated `coverage.md` and
+`gaps.md` (228 positions recorded with the games outside the M4 list,
+168 confirmed, 60 open; the M4 games alone unchanged at 205 and 158).
+No `status.json` change: no meaning is claimed.

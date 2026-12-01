@@ -41,9 +41,9 @@ E  (survey, yes/no per rule, no verdict) With map[i] = j from the map
    stably by that key (ties keep Reborn's order). Rules, in this order:
      R1 schema document order (Reborn's own order; control)
      R2 ascending stat, then bit
-     R3 descending stat, then bit
+     R3 descending stat, then bit (both descending: the full reversal of R2)
      R4 ascending bit, then stat
-     R5 ascending stat, then bit as text ("10" < "2")
+     R5 ascending stat, then bit as text ("10" < "2"; canonical decimal text)
      R6 stat as text, then bit as text
    Each prints "holds: yes" or "holds: no (k of N indices differ)".
 
@@ -107,7 +107,7 @@ SAME_ORDER = "same order (contradicts experiment 35)"
 RULES = (
     ("R1", "schema document order", lambda stat, bit: 0),
     ("R2", "ascending stat, then bit", lambda stat, bit: (stat, bit)),
-    ("R3", "descending stat, then bit", lambda stat, bit: (-stat, bit)),
+    ("R3", "descending stat, then bit", lambda stat, bit: (-stat, -bit)),
     ("R4", "ascending bit, then stat", lambda stat, bit: (bit, stat)),
     ("R5", "ascending stat, then bit as text", lambda stat, bit: (stat, str(bit))),
     ("R6", "stat as text, then bit as text", lambda stat, bit: (str(stat), str(bit))),
@@ -328,9 +328,13 @@ def self_check():
         ("bit as text", log(V012, by_text_bit, text_bits), V012, holding("R5", "R6"),
          {"R2": 2}),
         ("stat as text", log(V011, by_text_stat, text_stats), V011, holding("R6"),
-         {"R2": 4, "R3": 3, "R4": 4}),
+         {"R2": 4, "R3": 2, "R4": 4}),
         ("identity with full overlap", log(V011, identity, sorted_positions), V011,
          holding("R1", "R2", "R5", "R6"), {}),
+        # R3 is the full reversal (stat and bit both descending), not
+        # descending stat with ascending bit.
+        ("full reversal", log(V011, [(i, 3 - i) for i in range(4)], sorted_positions), V011,
+         holding("R3"), {"R1": 4, "R2": 4, "R4": 2}),
     ]
     contents_differ = log(
         V011, [(0, 0), (1, "none"), (2, 2), (3, 3)], sorted_positions,

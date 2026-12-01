@@ -775,6 +775,51 @@ mod tests {
         ));
     }
 
+    /// A schema for app 480 with one stat `stat_key` whose `bits` holds one
+    /// achievement under `bit_key`.
+    fn schema_with_keys(stat_key: &str, bit_key: &str) -> Vec<u8> {
+        use Kv::*;
+        let tree = Object(
+            "480",
+            vec![Object(
+                "stats",
+                vec![Object(
+                    stat_key,
+                    vec![Object(
+                        "bits",
+                        vec![Object(bit_key, vec![Str("name", "ACH_ONE")])],
+                    )],
+                )],
+            )],
+        );
+        let mut out = Vec::new();
+        encode(&[tree], &mut out);
+        out.push(8);
+        out
+    }
+
+    #[test]
+    fn stat_and_bit_keys_must_be_decimal_u32() {
+        let with = |stat: &str, bit: &str| {
+            let mut answer = response(Vec::new());
+            answer.schema = Some(schema_with_keys(stat, bit));
+            achievements_from(&answer, 480, "english")
+        };
+        let one = with("7", "31").unwrap();
+        assert_eq!((one[0].stat_id, one[0].bit), (7, 31));
+        for (stat, bit, what) in [
+            ("x", "0", "stat ID `x`"),
+            ("4294967296", "0", "stat ID `4294967296`"),
+            ("7", "one", "bit `one` of stat 7"),
+            ("7", "4294967296", "bit `4294967296` of stat 7"),
+        ] {
+            match with(stat, bit) {
+                Err(Error::StatsSchema(480, text)) => assert_eq!(text, what),
+                other => panic!("{stat}/{bit}: {other:?}"),
+            }
+        }
+    }
+
     #[test]
     fn request_and_response_carry_their_emsg() {
         assert_eq!(UserStatsRequest::KIND, EMsg::k_EMsgClientGetUserStats);

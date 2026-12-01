@@ -5579,8 +5579,9 @@ shadow. No game was run for this plan.
   of that entry in the schema; the second the number of distinct stats
   and whether Reborn's own (schema document) order is strictly ascending
   by stat, then bit. Or one line `shadow schema: not logged, <why>` (no
-  positions from `rebornd`, for example a daemon below 0.4; positions
-  that do not fit the list; a list longer than 50). The `j:stat/bit`
+  positions from `rebornd`, for example a daemon below 0.4; a list
+  longer than 50; and, as a guard that the code cannot reach today,
+  positions that do not fit the list). The `j:stat/bit`
   pairs stay local like the map; the summary may be quoted.
 - **Never logged:** a name or a digest.
 - **The pairs stay local** (ADR 0061, "Where each part may go"). The
@@ -5994,13 +5995,15 @@ Reborn's entries sorted by it):
 | --- | --- |
 | R1 "schema document order" | Reborn's own order (control; experiment 36 says no) |
 | R2 "ascending stat, then bit" | (stat ID, bit) as numbers |
-| R3 "descending stat, then bit" | (stat ID, bit) as numbers, reversed |
+| R3 "descending stat, then bit" | stat ID descending, then bit descending (the full reversal of R2) |
 | R4 "ascending bit, then stat" | (bit, stat ID) as numbers |
 | R5 "ascending stat, then bit as text" | stat ID as a number, bit as its decimal text (`"10"` before `"2"`) |
 | R6 "stat as text, then bit as text" | both as decimal text |
 
 R5 and R6 are there because the schema keys are text in the document;
-a client that sorts them as text would give such an order.
+a client that sorts them as text would give such an order. The script
+compares the canonical decimal text of the parsed numbers (`"2"`, never
+`"02"`), not the raw key text.
 
 **Predictions are open** (a survey of rules). The script
 (`tools/shim/experiments/037_achievement_order_rules.py`) checks per log:

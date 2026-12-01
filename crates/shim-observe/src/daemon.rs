@@ -2057,13 +2057,12 @@ mod tests {
                 },
                 WAIT,
             )
-            .map(|reborn| reborn.names.clone());
-        assert_eq!(reborn, Ok(three().names));
+            .cloned();
+        assert_from_a_0_2_daemon(reborn);
         let never = || -> io::Result<_> { panic!("connected again") };
-        assert_eq!(
+        assert_from_a_0_2_daemon(
             link.achievements(4242, DARK_DECEPTION, never, WAIT)
-                .map(|reborn| reborn.names.clone()),
-            Ok(three().names)
+                .cloned(),
         );
         let State::Ready(client, _) = &link.state else {
             panic!("no session");

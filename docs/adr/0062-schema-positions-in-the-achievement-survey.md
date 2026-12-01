@@ -51,8 +51,9 @@ Decided by the agent under the maintainer's delegation of 2026-11-23
      order is strictly ascending by stat ID, then bit.
 
    Or one line `shadow schema: not logged, <why>`: no positions from
-   `rebornd` (for example a daemon below 0.4), positions that do not fit
-   the list, or a list longer than 50.
+   `rebornd` (for example a daemon below 0.4), a list longer than 50, or,
+   as a guard the code cannot reach today, positions that do not fit the
+   list.
 
 No name and no digest is logged, as in ADR 0061.
 

@@ -6682,14 +6682,27 @@ changed. Then `python tools/shim/experiments/041_apps_language.py
 <log> <log>` with both logs.
 
 **Assumptions:** A1 as in experiment 34 (a `bool`, 8-, 16- or 32-bit
-result has the upper 32 bits of `rax` zero). A2: Fallout Shelter offers
-more than one language; checked once at evaluation from its store page's
-language table (one page, as experiment 8 read DLC pages), not by the
-script. A3: `UserConfig` -> `language` of the app manifest is the
-language the official client starts the game in.
+result has the upper 32 bits of `rax` zero). A2: each game offers more
+than one language, so its list would hold a comma; checked by the script
+(L0), no longer by hand. A3: `UserConfig` -> `language` of the app
+manifest is the language the official client starts the game in.
 
 **Predictions** (per game; `A` = `STEAMAPPS_INTERFACE_VERSION008`):
 
+- **L0.** The game's entry in the official client's local app info cache
+  (`appcache/appinfo.vdf`, `common` -> `supported_languages`, counting the
+  languages whose entry holds `supported` "true") lists at least two
+  languages, and the manifest's `UserConfig` -> `language` is one of
+  them. The script reads the cache itself (format 41, magic `0x07564429`,
+  also called "v29" after its low byte: header, string table, one binary
+  KeyValues entry per app; and the shard files of format 42, in case the
+  official client splits the cache before the runs). Sources, in the
+  script: SteamDatabase/SteamAppInfo `README.md` and
+  `SteamAppInfoParser/AppInfo.cs`, ValveResourceFormat/ValveKeyValue
+  `KV1BinaryReader.cs` (all MIT), and the value types of Reborn's
+  `crates/formats/src/binary.rs`. It prints yes/no and counts only;
+  `--l0` runs this check alone, without logs. On 2026-12-01, before the
+  plan time, `--l0` gave a match for both games.
 - **L1.** Position 4 is called at least once; every call returns a result
   with non-zero upper 32 bits and has exactly one READS note.
 - **L2.** Every note is a text of lower-case letters `a`-`z` only (one
@@ -6698,10 +6711,12 @@ language the official client starts the game in.
 - **L3** (both games). The two manifests name different languages, so no
   constant text can pass L2 in both.
 
-**Reading, fixed beforehand:** L1 to L3 match and A2 holds:
-`GetCurrentGameLanguage` is confirmed for position 4 (the list would hold
-a comma in Fallout Shelter; every other function on the page is ruled out
-above). A text with a comma whose items include the manifest language:
+**Reading, fixed beforehand:** L0 to L3 match: `GetCurrentGameLanguage`
+is confirmed for position 4 (L0 makes A2 a scripted check: the list would
+hold a comma in both games; every other function on the page is ruled out
+above). L1 to L3 match but L0 mismatches in a game: the result stays
+"narrowed" (to `GetCurrentGameLanguage`, or the list of a game with one
+language), not confirmed, and the script says so. A text with a comma whose items include the manifest language:
 `GetAvailableGameLanguages` (L2 mismatches; confirmed if it does so in
 both games). `result: no text` in a game: not decided (a list longer than
 64 characters); a narrower read would need its own plan. Anything else is

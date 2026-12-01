@@ -26,14 +26,23 @@ Assumptions (stated in the plan):
   A1  A bool, 8-, 16- or 32-bit result arrives with the upper 32 bits of
       rax zero (experiments 23, 24, 31, 32); a result with non-zero upper
       bits is a pointer or a 64-bit value.
-  A2  Fallout Shelter offers more than one language, so its list contains
-      a comma or is longer than one language name (checked once at
-      evaluation, not by this script; see meanings.md).
+  A2  Each game offers more than one language, so its list contains a
+      comma or is longer than one language name. Checked by L0 from the
+      official client's local app info cache.
   A3  `UserConfig` -> `language` in the app manifest is the language the
       official client starts the game in (the setting the page calls "the
       current language that the user has set").
 
+The supported languages of a game are the subkeys of `common` ->
+`supported_languages` in its entry of the official client's
+`appcache/appinfo.vdf` whose object holds `supported` "true" (a local
+file, read by this script at evaluation time, never sent anywhere; see
+read_appinfo() for the format and its sources).
+
 Predictions, per game (A = STEAMAPPS_INTERFACE_VERSION008):
+L0  The game's app info entry lists at least 2 supported languages, and
+    the manifest's `UserConfig` -> `language` is one of them (A2 by
+    script, not by hand).
 L1  A position 4 is called at least once; every call returned, with a
     result whose upper 32 bits are non-zero (A1), and has exactly one
     READS note (`result->"..."` or `result: no text`).
@@ -44,12 +53,13 @@ Across both games:
 L3  The two manifests name different languages (so one constant text
     cannot pass L2 in both games).
 
-All three hold: GetCurrentGameLanguage (with A2 checked; the other
-functions on the page that return a text or a pointer-sized value give no
-language name equal to the game's manifest setting). Any text with a comma
-whose items include the manifest language: GetAvailableGameLanguages.
-`result: no text` everywhere: not decided (a list longer than 64
-characters, or no text).
+L0 to L3 hold: GetCurrentGameLanguage (the other functions on the page
+that return a text or a pointer-sized value give no language name equal
+to the game's manifest setting). L1 to L3 hold but L0 does not in a game:
+only narrowed, not confirmed (with a single language the list would be
+that one name too). Any text with a comma whose items include the manifest
+language: GetAvailableGameLanguages. `result: no text` everywhere: not
+decided (a list longer than 64 characters, or no text).
 
 Each log must be a different file recorded by run.sh in starts.log
 (observelog.app_of) for one of the two games, one log per game.
@@ -63,11 +73,15 @@ Prints only counts, yes/no and match/MISMATCH: never the text, the
 language, addresses or account data.
 
 Usage: python tools/shim/experiments/041_apps_language.py <log> <log>
+       python tools/shim/experiments/041_apps_language.py --l0
        python tools/shim/experiments/041_apps_language.py --self-check
+(--l0 runs only L0 for both games, from the local files, without logs.)
 """
 import re
+import struct
 import sys
 import tempfile
+from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -82,6 +96,7 @@ GAMES = {
 PLAN_COMMITTED = None  # set to the plan commit's local committer time before any run
 STEAM_ROOT = Path(r"C:\Program Files (x86)\Steam")
 USAGE = ("usage: python tools/shim/experiments/041_apps_language.py <log> <log>\n"
+         "       python tools/shim/experiments/041_apps_language.py --l0\n"
          "       python tools/shim/experiments/041_apps_language.py --self-check")
 
 TEXT_NOTE = re.compile(r'^result->"(.*)"$')
@@ -122,6 +137,228 @@ def manifest_language(app):
         if path.is_file():
             return user_language(path.read_text(encoding="utf-8", errors="replace"))
     return None
+
+
+# The official client's app info cache (`appcache/appinfo.vdf`), read
+# only far enough to find one app's entry. Sources, read 2026-12-01 (all
+# MIT; written from their descriptions, not copied):
+#   - SteamDatabase/SteamAppInfo, README.md "appinfo.vdf" (commit
+#     7858626): header (magic, universe, from version 41 an int64 offset
+#     of the string table); app entries (app ID, size up to the end of the
+#     binary VDF, info state, last updated, PICS token, SHA-1, change
+#     number, from version 40 the binary SHA-1, then the binary VDF) until
+#     an app ID of 0; the string table (uint32 count, NUL-terminated
+#     strings); the magic numbers per version (0x07564428 = 40,
+#     0x07564429 = 41, 0x0756442A = 42; the local file on 2026-12-01 is
+#     41, whose low byte 0x29 is why it is also called "v29"); from
+#     version 42, 256 shard files `appinfo/appinfo_XX.vdf` (header, index,
+#     string table, data) and the shard index from the MurmurHash3
+#     finalizer of the app ID.
+#   - SteamDatabase/SteamAppInfo, SteamAppInfoParser/AppInfo.cs (same
+#     commit), `Read` and `ReadShard`: the order of the shard header and
+#     index entry fields, and that a shard data entry's size includes its
+#     20-byte binary SHA-1.
+#   - ValveResourceFormat/ValveKeyValue,
+#     ValveKeyValue/Deserialization/KeyValues1/KV1BinaryReader.cs
+#     (`ReadKeyForNextValue`, `ReadValue`) and KeyValues1/KV1BinaryNodeType.cs
+#     (commit cbabd33): with a string table every key is an int32 index
+#     into it; type 9 is a blob with a uint32 length.
+#   - Value types and byte order as in Reborn's crates/formats/src/binary.rs
+#     (SteamKit2 KeyValue.cs, TryReadAsBinaryCore); keys compared without
+#     case, as KeyValues keys are.
+APPINFO_MAGIC = 0x075644  # the magic without its version byte
+APPINFO_VERSIONS = (40, 41, 42)
+KV_MAX_DEPTH = 128  # as crates/formats/src/vdf.rs MAX_DEPTH
+
+
+class AppInfoError(Exception):
+    """The app info cache is not in a form this reader knows."""
+
+
+class _Bytes:
+    """A bounded little-endian reader over data[pos:end]."""
+
+    def __init__(self, data, pos=0, end=None):
+        self.data, self.pos = data, pos
+        self.end = len(data) if end is None else end
+        if not 0 <= pos <= self.end <= len(data):
+            raise AppInfoError("range outside the file")
+
+    def take(self, n):
+        if n < 0 or self.pos + n > self.end:
+            raise AppInfoError("unexpected end")
+        out = self.data[self.pos:self.pos + n]
+        self.pos += n
+        return out
+
+    def unpack(self, fmt):
+        return struct.unpack(fmt, self.take(struct.calcsize(fmt)))[0]
+
+    def cstring(self):
+        end = self.data.find(b"\0", self.pos, self.end)
+        if end < 0:
+            raise AppInfoError("unterminated string")
+        raw = self.data[self.pos:end]
+        self.pos = end + 1
+        return raw.decode("utf-8", errors="replace")
+
+
+def parse_binary_kv(reader, strings):
+    """Binary KeyValues from reader.pos up to the top-level end marker (or
+    reader.end) as nested dicts, keys lower-cased, the first of equal keys
+    kept, numbers as decimal text. `strings`: the string table, or None when
+    keys are inline NUL-terminated strings (version 40)."""
+    stack, current = [], {}
+    while True:
+        if reader.pos >= reader.end:
+            if stack:
+                raise AppInfoError("object not closed")
+            return current
+        kind = reader.unpack("<B")
+        if kind in (8, 11):  # end of object
+            if not stack:
+                return current
+            key, parent = stack.pop()
+            parent.setdefault(key, current)
+            current = parent
+            continue
+        if strings is None:
+            key = reader.cstring()
+        else:
+            index = reader.unpack("<i")
+            if not 0 <= index < len(strings):
+                raise AppInfoError("key outside the string table")
+            key = strings[index]
+        key = key.lower()
+        if kind == 0:
+            if len(stack) >= KV_MAX_DEPTH:
+                raise AppInfoError("objects nested too deep")
+            stack.append((key, current))
+            current = {}
+            continue
+        if kind == 1:
+            value = reader.cstring()
+        elif kind in (2, 4, 6):
+            value = str(reader.unpack("<i"))
+        elif kind == 3:
+            value = str(reader.unpack("<f"))
+        elif kind == 7:
+            value = str(reader.unpack("<Q"))
+        elif kind == 10:
+            value = str(reader.unpack("<q"))
+        elif kind == 9:
+            value = reader.take(reader.unpack("<I"))
+        else:  # 5 (wide string) is not supported, as in binary.rs
+            raise AppInfoError(f"value type {kind} not supported")
+        current.setdefault(key, value)
+
+
+def shard_of(app):
+    """The shard file index of an app (version 42): the low byte of the
+    MurmurHash3 finalizer of its app ID."""
+    h = app & 0xFFFFFFFF
+    h ^= h >> 16
+    h = (h * 0x85EBCA6B) & 0xFFFFFFFF
+    h ^= h >> 13
+    h = (h * 0xC2B2AE35) & 0xFFFFFFFF
+    h ^= h >> 16
+    return h & 0xFF
+
+
+def _string_table(reader, count):
+    return [reader.cstring() for _ in range(count)]
+
+
+def appinfo_entry(data, app):
+    """The binary KeyValues of `app` in one app info file (version 40 or 41,
+    or one version 42 shard), or None when the file does not list it."""
+    r = _Bytes(data)
+    magic = r.unpack("<I")
+    version = magic & 0xFF
+    if magic >> 8 != APPINFO_MAGIC or version not in APPINFO_VERSIONS:
+        raise AppInfoError("unknown app info format")
+    r.unpack("<I")  # universe
+    if version == 42:
+        (_shard, _count, apps, index_size, string_count, string_size, data_size,
+         _index_crc, _header_crc) = struct.unpack("<9I", r.take(36))
+        strings_at = r.pos + index_size
+        data_at = strings_at + string_size
+        if data_at + data_size > len(data):
+            raise AppInfoError("shard sizes exceed the file")
+        strings = _string_table(_Bytes(data, strings_at, data_at), string_count)
+        index = _Bytes(data, r.pos, strings_at)
+        for _ in range(apps):
+            app_id, offset, size, summary = struct.unpack("<4I", index.take(16))
+            index.take(summary)  # values derived from the binary VDF
+            if app_id != app:
+                continue
+            if offset + size > data_size:
+                raise AppInfoError("entry outside the data")
+            entry = _Bytes(data, data_at + offset, data_at + offset + size)
+            entry.take(20)  # binary SHA-1
+            kv = parse_binary_kv(entry, strings)
+            if entry.pos != entry.end:
+                raise AppInfoError("entry size does not match")
+            return kv
+        return None
+    strings = None
+    if version == 41:
+        table = _Bytes(data, r.unpack("<q"))
+        strings = _string_table(table, table.unpack("<I"))
+    while True:
+        app_id = r.unpack("<I")
+        if app_id == 0:
+            return None
+        size = r.unpack("<I")
+        entry = _Bytes(data, r.pos, r.pos + size)
+        r.pos = entry.end
+        if app_id != app:
+            continue
+        # info state, last updated, PICS token, SHA-1, change number, binary SHA-1
+        entry.take(4 + 4 + 8 + 20 + 4 + 20)
+        kv = parse_binary_kv(entry, strings)
+        if entry.pos != entry.end:
+            raise AppInfoError("entry size does not match")
+        return kv
+
+
+def read_appinfo(app, appcache=STEAM_ROOT / "appcache"):
+    """The app's entry from `appinfo.vdf`, or from its shard file once the
+    official client has split the cache (version 42), or None."""
+    single = appcache / "appinfo.vdf"
+    if single.is_file():
+        return appinfo_entry(single.read_bytes(), app)
+    shard = appcache / "appinfo" / f"appinfo_{shard_of(app):02x}.vdf"
+    return appinfo_entry(shard.read_bytes(), app)
+
+
+def supported_languages(app, appcache=STEAM_ROOT / "appcache"):
+    """The languages under `common` -> `supported_languages` of the app's
+    app info whose object holds `supported` "true", lower-case; None when
+    the cache cannot be read or the app or the key is missing."""
+    try:
+        node = read_appinfo(app, appcache)
+    except (OSError, AppInfoError):
+        return None
+    for key in ("appinfo", "common", "supported_languages"):
+        node = node.get(key) if isinstance(node, dict) else None
+    if not isinstance(node, dict):
+        return None
+    return {language for language, entry in node.items()
+            if isinstance(entry, dict) and isinstance(entry.get("supported"), str)
+            and entry["supported"].lower() == "true"}
+
+
+def check_l0(supported, language, label):
+    """L0 for one game; prints counts and yes/no only."""
+    found = supported is not None
+    count = len(supported) if found else 0
+    among = found and language is not None and language.lower() in supported
+    ok = count >= 2 and among
+    print(f"{label} L0: app info read: {found}, {count} supported languages, "
+          f"manifest language found: {language is not None}, among them: {among} "
+          f"-> {verdict(ok)}")
+    return ok
 
 
 def notes(call):
@@ -178,16 +415,24 @@ def check(path, language, label):
 
 
 def evaluate(entries):
-    """entries: [(path, app, language)] after the start checks. Returns ok."""
-    ok, languages = True, []
-    for path, app, language in entries:
+    """entries: [(path, app, language, supported languages)] after the start
+    checks. Returns ok (L0 to L3)."""
+    ok, l0, languages = True, True, []
+    for path, app, language, supported in entries:
         game, group = GAMES[app]
-        good, _ = check(path, language, f"{Path(path).name} ({game})")
+        label = f"{Path(path).name} ({game})"
+        l0 = check_l0(supported, language, label) and l0
+        good, _ = check(path, language, label)
         ok = ok and good
         languages.append(language)
     distinct = len(languages) == 2 and None not in languages and languages[0] != languages[1]
     print(f"L3: the two manifests name different languages: {distinct} -> {verdict(distinct)}")
-    return ok and distinct
+    ok = ok and distinct
+    if ok and l0:
+        print("reading: GetCurrentGameLanguage confirmed")
+    elif ok:
+        print("reading: narrowed only, not confirmed (L0 mismatch, A2 not shown)")
+    return ok and l0
 
 
 def self_check():
@@ -242,28 +487,183 @@ def self_check():
                       f"{want_reading!r} -> MISMATCH")
         fs = log(dir_, "fs.log", ['result->"german"'])
         ls = log(dir_, "ls.log", ['result->"english"'])
-        if not evaluate([(fs, 588430, "german"), (ls, 4301370, "english")]):
+        many = {"english", "german", "french"}
+        if not evaluate([(fs, 588430, "german", many), (ls, 4301370, "english", many)]):
             failed += 1
             print("self-check 'both games': expected match -> MISMATCH")
         ls_same = log(dir_, "ls-same.log", ['result->"german"'])
-        if evaluate([(fs, 588430, "german"), (ls_same, 4301370, "german")]):
+        if evaluate([(fs, 588430, "german", many), (ls_same, 4301370, "german", many)]):
             failed += 1
             print("self-check 'same language in both manifests': expected MISMATCH -> MISMATCH")
+        if evaluate([(fs, 588430, "german", many), (ls, 4301370, "english", {"english"})]):
+            failed += 1
+            print("self-check 'one game with one language': expected MISMATCH -> MISMATCH")
+
+        # L0 on made-up language sets: (name, supported, manifest language, expected).
+        for name, supported, language, want in [
+            ("two languages, manifest among them", {"english", "german"}, "german", True),
+            ("manifest language in upper case", {"english", "german"}, "German", True),
+            ("one language", {"english"}, "english", False),
+            ("manifest language not among them", {"english", "french"}, "german", False),
+            ("no supported language", set(), "german", False),
+            ("app info not read", None, "german", False),
+            ("no manifest language", {"english", "german"}, None, False),
+        ]:
+            if check_l0(supported, language, f"self-check L0 '{name}'") != want:
+                failed += 1
+                print(f"self-check L0 '{name}': expected {want} -> MISMATCH")
+
+        # The app info reader on made-up caches (versions 40, 41 and a 42 shard).
+        failed += appinfo_self_check(Path(dir_))
         manifest = '"AppState"\n{\n\t"UserConfig"\n\t{\n\t\t"language"\t\t"german"\n\t}\n' \
                    '\t"MountedConfig"\n\t{\n\t\t"language"\t\t"english"\n\t}\n}\n'
         if user_language(manifest) != "german" or user_language('"AppState"\n{\n}\n') is not None:
             failed += 1
             print("self-check 'manifest parser' -> MISMATCH")
-        # Start checks: a log given twice is rejected, PLAN_COMMITTED None rejects all.
+        # Start checks: PLAN_COMMITTED None rejects all.
         if main([fs, fs], quiet=True) or main([fs, ls], quiet=True):
             failed += 1
-            print("self-check 'start checks': expected MISMATCH -> MISMATCH")
+            print("self-check 'start checks, no plan time': expected MISMATCH -> MISMATCH")
+        failed += start_self_check(fs, ls)
     print("self-check:", "match" if failed == 0 else f"MISMATCH ({failed} cases)")
     return failed == 0
 
 
-def main(paths, quiet=False):
+def start_self_check(fs, ls):
+    """main()'s start checks with a plan time set and starts.log replaced by
+    made-up answers, so a duplicate log is rejected for being a duplicate."""
+    global PLAN_COMMITTED
+    failed = 0
+    saved = PLAN_COMMITTED, observelog.app_of, observelog.start_of
+    apps = {Path(fs).name: 588430, Path(ls).name: 4301370}
+    try:
+        PLAN_COMMITTED = datetime(2026, 1, 1, 12, 0, 0)
+        observelog.app_of = lambda path: apps.get(Path(path).name)
+        observelog.start_of = lambda path: datetime(2026, 1, 1, 12, 0, 1)
+        said = []
+        if not main([fs, ls], quiet=True, said=said):
+            failed += 1
+            print(f"self-check 'start checks pass': {len(said)} rejections -> MISMATCH")
+        said = []
+        twice = main([fs, fs], quiet=True, said=said)
+        if twice or "a log was given twice -> MISMATCH" not in said:
+            failed += 1
+            print("self-check 'log given twice': expected its rejection -> MISMATCH")
+        said = []
+        twice = main([fs, str(Path(fs).parent / "." / Path(fs).name)], quiet=True, said=said)
+        if twice or "a log was given twice -> MISMATCH" not in said:
+            failed += 1
+            print("self-check 'log given twice, other spelling': expected its rejection -> MISMATCH")
+        observelog.start_of = lambda path: datetime(2026, 1, 1, 11, 59, 59)
+        if main([fs, ls], quiet=True):
+            failed += 1
+            print("self-check 'log before the plan time': expected MISMATCH -> MISMATCH")
+    finally:
+        PLAN_COMMITTED, observelog.app_of, observelog.start_of = saved
+    return failed
+
+
+def appinfo_self_check(dir_):
+    """supported_languages() on made-up app info caches. Returns failures."""
+    tree = {"appinfo": {"appid": 588430, "common": {
+        "name": "Made Up", "supported_languages": {
+            "english": {"supported": "true", "subtitles": "true"},
+            "German": {"Supported": "TRUE"},
+            "french": {"subtitles": "true"},
+            "latam": {"supported": "false"}}}}}
+    other = {"appinfo": {"appid": 1, "common": {"name": "Other"}}}
+    want = {"english", "german"}
+
+    def kv(node, strings):
+        out = bytearray()
+        for key, value in node.items():
+            kind = 0 if isinstance(value, dict) else 2 if isinstance(value, int) else 1
+            out.append(kind)
+            if strings is None:
+                out += key.encode() + b"\0"
+            else:
+                if key not in strings:
+                    strings.append(key)
+                out += struct.pack("<i", strings.index(key))
+            if kind == 0:
+                out += kv(value, strings) + b"\x08"
+            elif kind == 2:
+                out += struct.pack("<i", value)
+            else:
+                out += value.encode() + b"\0"
+        return bytes(out)
+
+    def single(version, apps):
+        strings = None if version == 40 else []
+        body = b"".join(
+            struct.pack("<II", app, 60 + len(blob)) + bytes(60) + blob
+            for app, blob in ((app, kv(t, strings) + b"\x08") for app, t in apps))
+        body += struct.pack("<I", 0)
+        head = struct.pack("<II", (APPINFO_MAGIC << 8) | version, 1)
+        if version == 40:
+            return head + body
+        table = struct.pack("<I", len(strings)) + b"".join(s.encode() + b"\0" for s in strings)
+        return head + struct.pack("<q", len(head) + 8 + len(body)) + body + table
+
+    def shard(apps):
+        strings, index, data = [], b"", b""
+        for app, t in apps:
+            entry = bytes(20) + kv(t, strings) + b"\x08"
+            summary = bytes(7)
+            index += struct.pack("<4I", app, len(data), len(entry), len(summary)) + summary
+            data += entry
+        table = b"".join(s.encode() + b"\0" for s in strings)
+        head = struct.pack("<2I9I", (APPINFO_MAGIC << 8) | 42, 1, shard_of(588430), 256,
+                           len(apps), len(index), len(strings), len(table), len(data), 0, 0)
+        return head + index + table + data
+
+    def cache(name, files):
+        root = dir_ / name
+        for rel, content in files.items():
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / rel).write_bytes(content)
+        return root
+
+    v41 = single(41, [(1, other), (588430, tree)])
+    shard_name = f"appinfo/appinfo_{shard_of(588430):02x}.vdf"
+    cases = [
+        # (name, cache files, app, expected)
+        ("version 41", {"appinfo.vdf": v41}, 588430, want),
+        ("version 40", {"appinfo.vdf": single(40, [(588430, tree), (1, other)])}, 588430, want),
+        ("version 42 shard", {shard_name: shard([(1, other), (588430, tree)])}, 588430, want),
+        ("app not listed", {"appinfo.vdf": v41}, 4301370, None),
+        ("no supported_languages", {"appinfo.vdf": v41}, 1, None),
+        ("truncated", {"appinfo.vdf": v41[:len(v41) // 2]}, 588430, None),
+        ("unknown magic", {"appinfo.vdf": b"\x27\x44\x56\x07" + v41[4:]}, 588430, None),
+        ("no cache", {}, 588430, None),
+    ]
+    failed = 0
+    for n, (name, files, app, expected) in enumerate(cases):
+        got = supported_languages(app, cache(f"cache{n}", files))
+        if got != expected:
+            failed += 1
+            count = None if got is None else len(got)
+            print(f"self-check app info '{name}': got {count} languages, expected "
+                  f"{None if expected is None else len(expected)} -> MISMATCH")
+    if shard_of(0) != 0 or not all(0 <= shard_of(a) <= 255 for a in (588430, 4301370)):
+        failed += 1
+        print("self-check 'shard index' -> MISMATCH")
+    return failed
+
+
+def l0_only():
+    """L0 for both games from the local files, without logs."""
+    ok = True
+    for app, (game, _) in GAMES.items():
+        ok = check_l0(supported_languages(app), manifest_language(app), game) and ok
+    print("experiment 41 L0:", verdict(ok))
+    return ok
+
+
+def main(paths, quiet=False, said=None):
     def say(text):
+        if said is not None:
+            said.append(text)
         if not quiet:
             print(text)
 
@@ -292,14 +692,15 @@ def main(paths, quiet=False):
             ok = False
             continue
         seen.add(app)
-        entries.append((path, app, manifest_language(app)))
+        entries.append((path, app))
     if seen != set(GAMES):
         say(f"logs for {len(seen)} of {len(GAMES)} games -> MISMATCH")
         ok = False
     if quiet:
         return ok
     if entries:
-        ok = evaluate(entries) and ok
+        ok = evaluate([(path, app, manifest_language(app), supported_languages(app))
+                       for path, app in entries]) and ok
     print("experiment 41:", verdict(ok))
     return ok
 
@@ -308,6 +709,8 @@ if __name__ == "__main__":
     args = sys.argv[1:]
     if args == ["--self-check"]:
         sys.exit(0 if self_check() else 1)
+    if args == ["--l0"]:
+        sys.exit(0 if l0_only() else 1)
     if len(args) != 2 or any(a.startswith("--") for a in args):
         print(USAGE, file=sys.stderr)
         sys.exit(2)

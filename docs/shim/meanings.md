@@ -12841,4 +12841,5 @@ one call of 008 4 with A and B matching; that is a tool check, not
 evidence.
 
 **Plan time** (`PLAN_COMMITTED`, local committer time of the plan after
-review, as `run.sh` writes `starts.log`): not set yet.
+review, as `run.sh` writes `starts.log`): 2026-12-01 09:56:49 (commit
+`e4bcc0b`, the plan after review). A log started earlier is rejected.

@@ -105,7 +105,7 @@ GAMES = {  # table order of meanings.md, which is also the run order
     JD: "Jigsaw Puzzle Dreams",
     VS: "vivid/stasis",
 }
-PLAN_COMMITTED = None  # set to the plan commit's local committer time after review
+PLAN_COMMITTED = datetime(2026, 12, 1, 9, 56, 49)  # commit e4bcc0b on loop/plan-41-language-third-caller (plan after review, local committer time)
 MATCH, MISMATCH = "match", "MISMATCH"
 K_MATCH, K_MISMATCH, K_NONE, K_OTHER = "match", "mismatch", "no comparison", "other"
 LINE = re.compile(r"^(\d+) ms ThreadId\((\d+)\) (\S+?)#(\d+) (call|return) (\d+) (.*)$")

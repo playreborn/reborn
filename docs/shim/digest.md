@@ -10,11 +10,6 @@ first, so the maintainer can read a day's work quickly and stop anything.
   sign-in state.
 - Implementing `SetRichPresence`, `GetFriendCount`, `GetFriendByIndex` in
   the shim (account and friends data).
-- Please let the official client update The Thief, the Witch, the Toad,
-  and the Mushroom. (2233770); it has an update pending (`StateFlags` 6).
-  Then experiment 48's 022 part (`SteamUser022` position 2) and
-  experiment 51 (`SteamUtils010` 10, 18, 26) can run. The
-  agent starts no update, download or verification itself.
 - Please close the official client's dialog "Grab your controller!"
   for Aperture Desk Job (1902490); the agent left it open (experiment 56
   stopped there, nothing clicked).
@@ -25,6 +20,14 @@ first, so the maintainer can read a day's work quickly and stop anything.
 
 ## Log
 
+- 2026-12-01: second round for The Thief (PR #?, branch
+  `loop/round2-thief`; addendum committed 11:05:37, before the runs).
+  Experiment 51: match, `SteamUtils010` 18 confirmed as
+  `BOverlayNeedsPresent` (under A1 to A4), 10 and 26 narrowed, 17 loses
+  `BOverlayNeedsPresent`. Experiment 48's 022 part: not decided, the
+  updated game now calls `SteamUser023` position 2 (shadow match there,
+  already confirmed), so `SteamUser022` stays candidate; its only
+  recorded caller is The Thief's older reference run. No shim change.
 - 2026-12-01: experiment 56 (PR #99, branch
   `loop/plan-41-language-third-caller`): no third caller, stopped.
   Classic Marathon (added and installed, run once without input, ended

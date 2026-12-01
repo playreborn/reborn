@@ -23,7 +23,7 @@ first, so the maintainer can read a day's work quickly and stop anything.
   judgement only (the page gives no callback numbers and does not say a
   screenshot is taken before the game has a window). Only the screenshot
   hotkey would separate them (`ScreenshotRequested_t` is sent only with
-  hooking on); not planned here. Experiment 49 not used. The row stays
+  hooking on); not planned (main session's decision). Experiment 49 not used. The row stays
   "narrowed: `HookScreenshots`" and is skipped until a new recording.
 - 2026-12-01: loop iteration 31 (branch `loop/plan-31-voice-rate`):
   `SteamUser020` 12 and `SteamUser023` 12: no separating experiment. All

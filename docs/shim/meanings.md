@@ -9025,8 +9025,9 @@ Predictions for `HookScreenshots(true)`: after the key press a callback
 number outside the baseline is delivered, followed by a call of another
 position of the interface. This iteration was limited to observation
 without input, and either outcome writes a screenshot into the test
-account's library; whether to plan it under ADR 0049 is left to the main
-session.
+account's library. The main session decided not to plan it (it needs
+input and acts on the test account's screenshot library; the
+conservative choice under the maintainer's delegation, ADR 0060).
 
 ### Status
 

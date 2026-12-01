@@ -13,6 +13,13 @@ first, so the maintainer can read a day's work quickly and stop anything.
 
 ## Log
 
+- 2026-12-01: experiment 44 matched (PR #81, loop iteration 27): Coin
+  Maker runs A and B, Bongo Cat. `STEAMUSERSTATS_INTERFACE_VERSION013` 37
+  confirmed as `RequestGlobalStats`, callback 1112 as
+  `GlobalStatsReceived_t`, 39 as `GetGlobalStat` (overload not separated;
+  Coin Maker only), under A1 and W1 to W3. No shim answer: it needs a
+  `rebornd` global-stats request to Valve, a separate decision. Now 159
+  of 220 (M4 alone: 149 of 205, 73 %).
 - 2026-12-01: LOOP step 7 (PR pending, branch `shim/steam-id-answer`):
   ADR 0068 (agent under ADR 0060, amends ADR 0055) hands the account's
   Steam ID to shim-mode runs (protocol 0.6, `SteamId`; launch session's

@@ -466,8 +466,12 @@
       "UploadLeaderboardScore (experiment 32, under A2)"
     ],
     "37": [
-      "candidate",
-      "narrowed: RequestGlobalStats, RequestGlobalAchievementPercentages or AttachLeaderboardUGC (recorded call results; no experiment yet)"
+      "confirmed",
+      "RequestGlobalStats (experiment 44, under A1 and W1 to W3)"
+    ],
+    "39": [
+      "confirmed",
+      "GetGlobalStat (experiment 44, under A1 and W1 to W3; overload not separated)"
     ]
   },
   "SteamInput001": {

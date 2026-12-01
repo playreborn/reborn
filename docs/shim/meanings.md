@@ -7781,3 +7781,76 @@ unchanged value, an address another call got, a call result of 0 (R1
 `Steam_GetAPICallResult` (C0), a call of 39 with `r9` not 0 and one with
 a text at `r8` (B1), and the exact lines for a duplicate log, a wrong
 game, a log started too early and an unset plan time.
+
+**Result of experiment 44: match** (agent runs by the main session on
+2026-12-01 after the plan time 04:40:24, proxy built from the plan branch
+at `579d9df`; logs recorded by `run.sh` with its default wait, in the
+planned order: `observe-44984` Coin Maker Simulator Demo run A (04:42),
+`observe-71896` Bongo Cat (04:45), `observe-54892` Coin Maker run B
+(04:48); no `rebornd`; each game loaded the proxy and closed normally; no
+input). Checked by the script:
+
+```text
+observe-44984.log (Coin Maker Simulator Demo) C0: at most 7 logged calls of one STEAMUSERSTATS position, 11 of Steam_GetAPICallResult -> match
+observe-44984.log (Coin Maker Simulator Demo) C1: 7 calls of 37, 7 with a 64-bit result and no text, 7 complete results, 0 missing before the last call, 1 callback numbers -> match
+observe-44984.log (Coin Maker Simulator Demo) C2: 7 of 7 results start with the app ID, 7 with a small non-zero result code after it -> match
+observe-44984.log (Coin Maker Simulator Demo) C3: 0 STEAMUSERSTATS calls before the first call of 37, 0 with a text -> match
+observe-44984.log (Coin Maker Simulator Demo) C4: 7 of 7 calls of 37 with rdx at most 60 -> match
+observe-44984.log (Coin Maker Simulator Demo) B1: 0 STEAMUSERSTATS calls of another position, 7 calls of 39, 7 with a name, an output address, r9 0, result 1 and bytes after, one name: True, 7 after a new result of 37 -> match
+observe-44984.log (Coin Maker Simulator Demo) B2 (this run): 7 calls of 39 with no flag and no percentage -> yes
+observe-44984.log (Coin Maker Simulator Demo) B3 (this run): a changed value at the same address: yes
+observe-54892.log (Coin Maker Simulator Demo) C0: at most 7 logged calls of one STEAMUSERSTATS position, 11 of Steam_GetAPICallResult -> match
+observe-54892.log (Coin Maker Simulator Demo) C1: 7 calls of 37, 7 with a 64-bit result and no text, 7 complete results, 0 missing before the last call, 1 callback numbers -> match
+observe-54892.log (Coin Maker Simulator Demo) C2: 7 of 7 results start with the app ID, 7 with a small non-zero result code after it -> match
+observe-54892.log (Coin Maker Simulator Demo) C3: 0 STEAMUSERSTATS calls before the first call of 37, 0 with a text -> match
+observe-54892.log (Coin Maker Simulator Demo) C4: 7 of 7 calls of 37 with rdx at most 60 -> match
+observe-54892.log (Coin Maker Simulator Demo) B1: 0 STEAMUSERSTATS calls of another position, 7 calls of 39, 7 with a name, an output address, r9 0, result 1 and bytes after, one name: True, 7 after a new result of 37 -> match
+observe-54892.log (Coin Maker Simulator Demo) B2 (this run): 7 calls of 39 with no flag and no percentage -> yes
+observe-54892.log (Coin Maker Simulator Demo) B3 (this run): a changed value at the same address: yes
+Coin Maker Simulator Demo B2: match
+Coin Maker Simulator Demo B3: match
+Coin Maker Simulator Demo runs A and B C0: starts differ: yes, other starts between: 0 -> match
+observe-71896.log (Bongo Cat) C0: at most 8 logged calls of one STEAMUSERSTATS position, 6 of Steam_GetAPICallResult -> match
+observe-71896.log (Bongo Cat) C1: 1 calls of 37, 1 with a 64-bit result and no text, 1 complete results, 0 missing before the last call, 1 callback numbers -> match
+observe-71896.log (Bongo Cat) C2: 1 of 1 results start with the app ID, 1 with a small non-zero result code after it -> match
+observe-71896.log (Bongo Cat) C3: 1 STEAMUSERSTATS calls before the first call of 37, 0 with a text -> match
+observe-71896.log (Bongo Cat) C4: 1 of 1 calls of 37 with rdx at most 60 -> match
+callback number: 1 distinct in all logs -> match
+AttachLeaderboardUGC ruled out: yes
+reading: RequestGlobalStats confirmed
+experiment 44: match
+```
+
+As fixed beforehand: C0 to C4 matched in all three logs with one callback
+number, so `AttachLeaderboardUGC` is ruled out; B1 to B3 matched in both
+Coin Maker runs (B2 and B3 in each run), so
+`STEAMUSERSTATS_INTERFACE_VERSION013` position 37 is confirmed as
+`RequestGlobalStats` (experiment 44), callback 1112 as
+`GlobalStatsReceived_t`, and 013 position 39 as `GetGlobalStat`, the
+`int64` and `double` overloads not separated. All three rest on the
+plan's assumptions: A1 (a `bool`, 8-, 16- or 32-bit argument or result
+has the upper 32 bits of its register zero); W1 (the bytes at the stack
+address passed in `r8` to 39 change between two calls of 39 only through
+a write by 39 itself when no other logged call got that address); W2 (the
+game ID of a game started under its own app ID is that app ID as a 64-bit
+number); W3 (every `STEAMUSERSTATS` call goes through the proxy's
+stand-ins; C0 checked the logging limit). W1 carries more than one row:
+it alone rules out `SetStat` (`float`), `SetAchievement`,
+`ClearAchievement`, `UpdateAvgRateStat` and `GetAchievementIcon` at 39,
+and through 39 it also rules out `RequestGlobalAchievementPercentages`
+at 37 (39 is `GetGlobalStat`, which needs `RequestGlobalStats`), so the
+confirmation of 37 and of callback 1112 rests on W1 as well. Bongo Cat
+calls 37 once and never 39, so B1 to B3 come from Coin Maker only; the
+confirmation of 39 rests on one game. C4 fits the page's limit of 60
+history days for the argument of 37. What the game reads at 39 stays in
+the local logs (ADR 0056: `docs/shim/` gets counts and verdicts only).
+
+**Shim answer (LOOP step 7): not implemented.** Answering 37 and 39 needs
+the game's global stats from Valve, and `rebornd` has no global-stats
+request (none in `crates/cm` or in the shim protocol); adding one is a
+separate decision under red line 8 and the scope of ADR 0055, so the shim
+has no answer for 37 and 39. Future work only, not part of this pull
+request: a shadow entry in the proxy (ADR 0046) could compare, without
+any Valve request, bytes 0 to 8 of each 16-byte `GlobalStatsReceived_t`
+call result with the app ID Reborn knows for the run; the result code
+and the values at 39 would need the `rebornd` request first.

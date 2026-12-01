@@ -11754,7 +11754,7 @@ every `ANSWERS` entry unless the session is `--read-only`, which `run.sh`
 never passes. So the runs need a proxy whose `ANSWERS` lists
 `SteamInput006` 0. That proxy is on its own branch,
 `loop/run-54-input-init-answer` (commit `3b95789`, from `main` at
-`a90bdc5`, draft pull request, not merged before the result), with one
+`a90bdc5`, draft pull request #95, not merged before the result), with one
 commit in `crates/shim-observe/src/proxy.rs`:
 
 - `ANSWERS` gets `("SteamInput006", 0, Shadow::InputInit)`, answered by

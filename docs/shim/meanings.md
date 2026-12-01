@@ -6573,3 +6573,16 @@ accounts. After the maintainer signed the official client in to the
 test account (2026-12-01), the check printed "the test account, same as
 Reborn's -> ok". Experiments 37 and 38 are repeated with their plans;
 the runs above do not count, since their precondition failed.
+
+**Freshness cutoff moved (review of PR #70).** The review pass found that
+`observe-12448` (and experiment 37's `observe-57832`, `observe-50000`)
+started after the old `PLAN_COMMITTED` times and would still pass the
+scripts' freshness check, although their precondition failed. Both
+scripts (`037_achievement_order_rules.py`, `038_steam_id_shadow.py`) now
+hold `PLAN_COMMITTED` = 2026-12-01 02:38:39, the commit (a3d12e1) that
+makes `check_account.py` fail closed: it now also stops when Reborn's
+shadow cloud folder does not hold exactly one account, or `LOCALAPPDATA`
+is unset. The plans' predictions are unchanged; a later cutoff only
+rejects more logs. The `reborn_dev` prefix in `check_account.py` stays:
+it names the kind of account (a secondary test account, AGENTS.md
+section 6), not a person; decided by the agent under ADR 0060.

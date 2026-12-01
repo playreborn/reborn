@@ -88,7 +88,7 @@ GAMES = {
     1067310: ("Gravitas", "SteamUser020"),
     2610090: ("A Park Full of Cats", "SteamUser023"),
 }
-PLAN_COMMITTED = datetime(2026, 12, 1, 2, 15, 52)  # commit 994254c on loop/plan-19-getsteamid (plan after review, local committer time)
+PLAN_COMMITTED = datetime(2026, 12, 1, 2, 38, 39)  # commit a3d12e1 on loop/plan-19-getsteamid (account check fails closed; earlier runs had another account signed in), local committer time
 
 METHOD = re.compile(r"^(\d+) ms ThreadId\((\d+)\) (\S+?)#(\d+) (call|return) (\d+) (.*)$")
 EXPORT = re.compile(r"^(\d+) ms ThreadId\((\d+)\) Steam_BGetCallback return (\d+) (.*)$")

@@ -6058,3 +6058,70 @@ leaderboards is asked for, and nothing is unlocked (red line 4).
 S, A to D, the summary lines (stats K, ascending yes/no), the per-rule
 yes/no with counts, and the overall line. Never the `i:j` or
 `j:stat/bit` pairs (ADR 0061, 0062).
+
+**Result of experiment 37** (agent runs by the main session after the
+plan time 01:34:49 with binaries built from the plan branch, commit
+`0c0a2a1`; that commit only adds the `datetime` import the plan-time
+commit needed, the plan and predictions are those of `93dbe8f`.
+`rebornd` signed in with the stored login, no prompt; logs recorded by
+`run.sh`: `observe-57832` Outcore (the agent brought the launch-option
+window to the front, left the default option and clicked Play),
+`observe-50000` One's Own Exile; both arms said "shadow session
+registered", no `connection to Steam lost`, `signed out` or
+`reconnecting failed` line in `rebornd`'s log, `daemon status` signed in
+after each run, both games closed normally, no dialog on the
+screenshots, which were deleted at once): **survey complete**, checked
+by the script, output without `--local`:
+
+```text
+observe-57832.log (Outcore: Desktop Adventure) S: versions ['011'], calls {'011 #14': 30, '011 #15': 29}, per-call notes [011 #14 match: 30, 011 #15 match: 3, 011 #15 mismatch: 26], 0 notes without a call
+observe-57832.log (Outcore: Desktop Adventure) A: calls with a result line {'011 #14': 30, '011 #15': 29} -> match
+observe-57832.log (Outcore: Desktop Adventure) B: survey lines {'map': 1, 'normalised': 1, 'set': 1}, all after their call's result on its thread: True, official count from 14: 29, N in the set line: 29 -> match
+observe-57832.log (Outcore: Desktop Adventure) C: 29 indices with one per-call note checked against the map, 0 disagree -> match
+observe-57832.log (Outcore: Desktop Adventure) set: official 29 (distinct 29, no text 0), Reborn 29 (distinct 29); shared 29, official-only 0, Reborn-only 0
+observe-57832.log (Outcore: Desktop Adventure) reading: order differs
+observe-57832.log (Outcore: Desktop Adventure) finding: mapping pattern: 3 fixed points of 29, reversal: no, rotation: no, 5 cycles
+observe-57832.log (Outcore: Desktop Adventure) D: schema lines {'pairs': 1, 'summary': 1}, 0 without a prefix, set reading: order differs, M 29 -> match
+observe-57832.log (Outcore: Desktop Adventure) schema summary: stats 1, ascending by stat then bit: yes
+observe-57832.log (Outcore: Desktop Adventure) E R1 "schema document order": holds: no (26 of 29 indices differ)
+observe-57832.log (Outcore: Desktop Adventure) E R2 "ascending stat, then bit": holds: no (26 of 29 indices differ)
+observe-57832.log (Outcore: Desktop Adventure) E R3 "descending stat, then bit": holds: no (28 of 29 indices differ)
+observe-57832.log (Outcore: Desktop Adventure) E R4 "ascending bit, then stat": holds: no (26 of 29 indices differ)
+observe-57832.log (Outcore: Desktop Adventure) E R5 "ascending stat, then bit as text": holds: no (29 of 29 indices differ)
+observe-57832.log (Outcore: Desktop Adventure) E R6 "stat as text, then bit as text": holds: no (29 of 29 indices differ)
+observe-57832.log (Outcore: Desktop Adventure): match
+observe-50000.log (One's Own Exile) S: versions ['012'], calls {'012 #14': 1, '012 #15': 16}, per-call notes [012 #14 match: 1, 012 #15 match: 1, 012 #15 mismatch: 15], 0 notes without a call
+observe-50000.log (One's Own Exile) A: calls with a result line {'012 #14': 1, '012 #15': 16} -> match
+observe-50000.log (One's Own Exile) B: survey lines {'map': 1, 'normalised': 1, 'set': 1}, all after their call's result on its thread: True, official count from 14: 16, N in the set line: 16 -> match
+observe-50000.log (One's Own Exile) C: 16 indices with one per-call note checked against the map, 0 disagree -> match
+observe-50000.log (One's Own Exile) set: official 16 (distinct 16, no text 0), Reborn 16 (distinct 16); shared 16, official-only 0, Reborn-only 0
+observe-50000.log (One's Own Exile) reading: order differs
+observe-50000.log (One's Own Exile) finding: mapping pattern: 1 fixed points of 16, reversal: no, rotation: no, 3 cycles
+observe-50000.log (One's Own Exile) D: schema lines {'pairs': 1, 'summary': 1}, 0 without a prefix, set reading: order differs, M 16 -> match
+observe-50000.log (One's Own Exile) schema summary: stats 1, ascending by stat then bit: yes
+observe-50000.log (One's Own Exile) E R1 "schema document order": holds: no (15 of 16 indices differ)
+observe-50000.log (One's Own Exile) E R2 "ascending stat, then bit": holds: no (15 of 16 indices differ)
+observe-50000.log (One's Own Exile) E R3 "descending stat, then bit": holds: no (13 of 16 indices differ)
+observe-50000.log (One's Own Exile) E R4 "ascending bit, then stat": holds: no (15 of 16 indices differ)
+observe-50000.log (One's Own Exile) E R5 "ascending stat, then bit as text": holds: no (15 of 16 indices differ)
+observe-50000.log (One's Own Exile) E R6 "stat as text, then bit as text": holds: no (15 of 16 indices differ)
+observe-50000.log (One's Own Exile): match
+experiment 37: survey complete
+rules holding in both games: none
+```
+
+(The script's `set normalised` lines and its notes about held-back pair
+lines are left out above; the normalised counts are again 29 and 16
+shared, 0 and 0.) The survey of experiment 36 repeated unchanged: same
+counts and the same mapping pattern in both games.
+
+**Reading, as fixed beforehand: none holds.** In both games every
+achievement sits in one stat and Reborn's (schema document) order is
+already ascending by bit, so R1, R2, R4 and R5 or R6 coincide or nearly
+coincide, and none of them, nor the full reversal R3, gives the official
+order. No order built from the stat ID and bit alone explains it. What
+the official client sorts by is still unknown; as possibilities only,
+not tested: the names or display names, or the account's unlock state.
+Option 1 above (whether the order depends on the account) comes next;
+nothing in the shim, the proxy or `rebornd` changes because of this
+result.

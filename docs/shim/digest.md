@@ -17,7 +17,7 @@ first, so the maintainer can read a day's work quickly and stop anything.
   `observe-47032`, `observe-70060`, no input): not decided again, run A
   set none of the names run B reads. `…VERSION013` 1 and 3 stay
   "narrowed (experiment 39)"; group BC is not repeated without a new
-  plan (red line 4: no playing to provoke stat writes), PR TBD.
+  plan (red line 4: no playing to provoke stat writes), PR #86.
 - 2026-12-01: loop iteration 31 (branch `loop/plan-31-voice-rate`):
   `SteamUser020` 12 and `SteamUser023` 12: no separating experiment. All
   26 recorded calls (Cave Crawlers 17, Outcore 7, VPet-Simulator 2) return

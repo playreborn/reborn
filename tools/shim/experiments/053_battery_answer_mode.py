@@ -47,25 +47,48 @@ experiment 52 log (reference):
      close calls ReleaseUser, BReleaseSteamPipe, BShutdownIfAllPipesClosed
      of experiment 11), each with a result line, and the log ends with
      the result line of the last one.
+  D  the game reached its normal first screen: the main session's line
+     "<app id> first-screen yes" in the screens file (a screenshot about
+     30 s after the [S_API] line, looked at and deleted; meanings.md). A
+     line "no" is a mismatch; no line leaves the game not decided.
+  P  (condition, no prediction) power was still on AC after the run: the
+     line "<app id> power-after Online" in the screens file. Any other
+     value, or no line, leaves the game not decided whatever else it
+     shows (the on-battery branch was never compared).
   S  (survey, no verdict) positions called only in one of the two logs
      after the window.
 
+The screens file (--screens <file>, written by the main session, outside
+the repository) has one line per game and kind, nothing else:
+
+  <app id> first-screen yes|no
+  <app id> power-after <PowerLineStatus as PowerShell printed it>
+
+A missing file, a line of another form, an app ID not among the five or a
+second line of the same kind for a game rejects the file (nothing decided).
+
 Tolerance calibrated before the plan on recorded logs (meanings.md): with
 these rules every earlier normal log of the five games matched its
-experiment 52 log (14 pairs; B2 and B1 also at 5 and 30 s; strict first
-appearance order over the whole window failed in two Fallout Shelter
-pairs, which is why B3 stops at the first delivered callback).
+experiment 52 log (14 pairs). Largest difference seen in the 14 pairs, next
+to each rule: B1 (same set, 10 s window) 0 positions, also at 5 and 30 s;
+B2 (max(2, 10 %)) 0 calls per position with the cap at 50 (3 without the
+cap), also at 5 and 30 s; B3 (order before the first callback) no
+difference over 8 to 34 positions, while a strict order over the whole
+window first differed at entry 36 in two Fallout Shelter pairs, which is
+why B3 stops at the first delivered callback; C (last three calls) no
+difference.
 
 Reading (fixed in meanings.md before the runs): a game matched when A, B1,
-B2, B3 and C match. "experiment 53: match" needs at least three games
-matched and no game with a mismatch: battery answer mode stays. A mismatch
-in any accepted log: answer mode for SteamUtils010 14 is switched off again
-in a follow-up pull request and the difference is recorded. A log in which
-position 14 shows shadow lines and no answered line ran without answer
-mode (a setup error): that game is not decided. A reference log that is
-missing or was overwritten (its start in starts.log is not the pinned one)
-leaves that game not decided. Fewer than three games matched without a
-mismatch: not decided.
+B2, B3, C and D match and P holds. "experiment 53: match" needs at least
+three games matched and no game with a mismatch: battery answer mode
+stays. A mismatch in any accepted log: answer mode for SteamUtils010 14 is
+switched off again in a follow-up pull request and the difference is
+recorded. A log in which position 14 shows shadow lines and no answered
+line ran without answer mode (a setup error): that game is not decided. A
+reference log that is missing or was overwritten (its start in starts.log
+is not the pinned one) leaves that game not decided, as does P not
+holding or no D line. Fewer than three games matched without a mismatch:
+not decided.
 
 Log checks (LOOP.md step 4): each log a different file, not a reference
 log, recorded by run.sh in starts.log (observelog.app_of) for one of the
@@ -77,12 +100,12 @@ every log is rejected, and a rejected log means nothing is decided.
 Never prints a register value, an address, a text or a battery value; only
 counts, position labels (Interface#position) and match/MISMATCH.
 
-Usage: python tools/shim/experiments/053_battery_answer_mode.py <log> ... (up to five logs)
+Usage: python tools/shim/experiments/053_battery_answer_mode.py --screens <file> <log> ... (up to five logs)
        python tools/shim/experiments/053_battery_answer_mode.py --self-check
-(the second runs made-up logs, made-up reference logs and a made-up
-starts.log in a temporary folder, with LOCALAPPDATA pointed there, through
-every prediction and the log checks of main; no real log and no real
-starts.log is read)
+(the second runs made-up logs, made-up reference logs, made-up screens
+files and a made-up starts.log in a temporary folder, with LOCALAPPDATA
+pointed there, through every prediction and the log checks of main; no
+real log, screens file or starts.log is read)
 """
 import contextlib
 import io
@@ -128,6 +151,9 @@ LINE = re.compile(r"^(\d+) ms ThreadId\((\d+)\) (\S+?)#(\d+) (call|return) (\d+)
 CALLBACK = re.compile(r"^(\d+) ms ThreadId\(\d+\) Steam_BGetCallback return \d+ rax=0x1(?:\s|$)")
 RAX = re.compile(r"^rax=0x([0-9a-f]+)")
 ANSWER_NOTE = "answered by Reborn, not forwarded"
+SCREEN_LINE = re.compile(r"^(\d+) first-screen (yes|no)$")
+POWER_LINE = re.compile(r"^(\d+) power-after ?(\S*)$")
+AC_STATUS = "Online"
 
 
 def verdict(ok):
@@ -293,6 +319,34 @@ def check_close(new, ref):
             "ends": ends, "ok": ok}
 
 
+# --- D and P: the screens file ------------------------------------------------
+
+def read_screens(path):
+    """({app: "yes"|"no"}, {app: power status}) from the screens file, or
+    None and why it is rejected."""
+    if path is None:
+        return None, "no screens file given (--screens)"
+    if not Path(path).is_file():
+        return None, "screens file missing"
+    screens, power = {}, {}
+    with open(path, encoding="utf-8", errors="replace") as f:
+        for number, raw in enumerate(f, 1):
+            text = raw.strip()
+            if not text:
+                continue
+            s, p = SCREEN_LINE.match(text), POWER_LINE.match(text)
+            m, target = (s, screens) if s else (p, power)
+            if m is None:
+                return None, f"screens file line {number} is not of the planned form"
+            app = int(m.group(1))
+            if app not in GAMES:
+                return None, f"screens file line {number} names a game not in the plan"
+            if app in target:
+                return None, f"screens file line {number} repeats a line of that game"
+            target[app] = m.group(2)
+    return (screens, power), None
+
+
 # --- per game and main --------------------------------------------------------
 
 def reference_of(app):
@@ -306,9 +360,10 @@ def reference_of(app):
     return path, None
 
 
-def check_game(path, app):
-    """Prints A, B1, B2, B3, C and S for one game; returns "match",
-    "mismatch" or "not decided"."""
+def check_game(path, app, screen, power):
+    """Prints A, B1, B2, B3, C, D, P and S for one game (`screen` and
+    `power` from the screens file, None when it has no line); returns
+    "match", "mismatch" or "not decided"."""
     label = f"{Path(path).name} ({GAMES[app]})"
     ref_path, why = reference_of(app)
     if ref_path is None:
@@ -343,23 +398,44 @@ def check_game(path, app):
     print(f"{label} C: last three calls {'the same as' if c['same'] else 'not the same as'} the "
           f"reference's, {c['results']} of 3 with a result line, log "
           f"{'ends' if c['ends'] else 'does not end'} with the last result -> {verdict(c['ok'])}")
+    if screen is None:
+        print(f"{label} D: no first-screen line in the screens file -> not decided")
+    else:
+        print(f"{label} D: first screen reached: {screen} -> {verdict(screen == 'yes')}")
+    on_ac = power == AC_STATUS
+    if power is None:
+        print(f"{label} P: no power-after line in the screens file -> not decided")
+    elif on_ac:
+        print(f"{label} P: power after the run on AC")
+    else:
+        print(f"{label} P: power after the run not on AC -> not decided")
     late = []
     if b["late_only_new"]:
         late.append(f"only in the answer-mode run: {', '.join(b['late_only_new'])}")
     if b["late_only_ref"]:
         late.append(f"only in the reference: {', '.join(b['late_only_ref'])}")
     print(f"{label} S: positions after the window {'; '.join(late) if late else 'the same'}")
-    ok = a["ok"] and b["b1"] and b["b2"] and b["b3"] and c["ok"]
-    print(f"{label}: {'matched' if ok else 'did not match'}")
-    return "match" if ok else "mismatch"
+    if not on_ac:
+        print(f"{label}: not decided (power after the run)")
+        return "not decided"
+    differs = not (a["ok"] and b["b1"] and b["b2"] and b["b3"] and c["ok"]) or screen == "no"
+    if not differs and screen is None:
+        print(f"{label}: not decided (first screen)")
+        return "not decided"
+    print(f"{label}: {'did not match' if differs else 'matched'}")
+    return "mismatch" if differs else "match"
 
 
-def main(paths):
-    """Checks the logs; prints the verdicts and the reading; returns True
-    only for "experiment 53: match"."""
+def main(paths, screens_file=None):
+    """Checks the logs and the screens file; prints the verdicts and the
+    reading; returns True only for "experiment 53: match"."""
     rejected = False
     if PLAN_COMMITTED is None:
         print("plan time not set yet (PLAN_COMMITTED) -> MISMATCH")
+        rejected = True
+    seen_by_eye, why = read_screens(screens_file)
+    if seen_by_eye is None:
+        print(f"{why} -> MISMATCH")
         rejected = True
     references = {name for name, _ in REFERENCES.values()}
     accepted, seen = {app: [] for app in GAMES}, set()
@@ -395,9 +471,10 @@ def main(paths):
         return False
 
     outcome = {}
+    screens, power = seen_by_eye
     for app in GAMES:
         if accepted[app]:
-            outcome[app] = check_game(accepted[app][0], app)
+            outcome[app] = check_game(accepted[app][0], app, screens.get(app), power.get(app))
         else:
             print(f"{GAMES[app]}: no log given, not run this round")
     matched = [app for app in outcome if outcome[app] == "match"]
@@ -502,7 +579,7 @@ def self_check():
             folder = observelog.log_dir()
             folder.mkdir(parents=True)
             starts = []
-            counter = [0]
+            counter, screens_made = [0], [0]
 
             def record(app, lines, at=None, name=None):
                 """Writes a log and its start and log lines; returns its path."""
@@ -521,13 +598,30 @@ def self_check():
                     record(app, game_log(answer=False), at=pinned.strftime("%Y-%m-%d %H:%M:%S"),
                            name=name)
 
-            def expect(case, paths, final, exact, absent=()):
+            def screens_file(screen=None, power=None, extra=(), drop=()):
+                """A made-up screens file: every game "yes" and "Online",
+                except `screen`/`power` ({app: value}); `drop` leaves out
+                lines ((app, kind)); `extra` adds raw lines."""
+                screens_made[0] += 1
+                path = folder.parent / f"screens-{screens_made[0]}.txt"
+                lines = []
+                for app in GAMES:
+                    if (app, "first-screen") not in drop:
+                        lines.append(f"{app} first-screen {(screen or {}).get(app, 'yes')}")
+                    if (app, "power-after") not in drop:
+                        lines.append(f"{app} power-after {(power or {}).get(app, AC_STATUS)}")
+                path.write_text("\n".join(lines + list(extra)) + "\n", encoding="utf-8")
+                return str(path)
+
+            default_screens = screens_file()
+
+            def expect(case, paths, final, exact, absent=(), screens=default_screens):
                 """main's result must be `final`; every line of `exact` must
                 be printed, none of `absent`, and the MISMATCH lines printed
                 must be exactly the MISMATCH lines of `exact`."""
                 buffer = io.StringIO()
                 with contextlib.redirect_stdout(buffer):
-                    got = main(paths)
+                    got = main(paths, screens)
                 lines = buffer.getvalue().splitlines()
                 missing = [want for want in exact if want not in lines]
                 unwanted = [x for x in lines if x in absent]
@@ -592,6 +686,8 @@ def self_check():
                 f"over {len(STARTUP)} positions -> match",
                 f"{n[BB]} ({GAMES[BB]}) C: last three calls the same as the reference's, 3 of 3 "
                 "with a result line, log ends with the last result -> match",
+                f"{n[BB]} ({GAMES[BB]}) D: first screen reached: yes -> match",
+                f"{n[BB]} ({GAMES[BB]}) P: power after the run on AC",
                 f"{n[BB]} ({GAMES[BB]}) S: positions after the window the same",
                 matched_line(BB, True),
                 summary(5, 0, 0, 0),
@@ -636,7 +732,8 @@ def self_check():
                 "experiment 53: not decided (fewer than 3 games matched) -> MISMATCH"])
 
             # Each prediction in one log; the other logs good.
-            def variant(case, app, lines, final, exact, counts=None, absent=()):
+            def variant(case, app, lines, final, exact, counts=None, absent=(),
+                        screens=default_screens):
                 path = record(app, lines)
                 paths = [path if a == app else good[a] for a in GAMES]
                 log = Path(path).name
@@ -647,7 +744,7 @@ def self_check():
                     tail = ["experiment 53: match"] if final else ["experiment 53: MISMATCH"]
                 expect(case, paths, final,
                        [line.replace("LOG", log) for line in exact] + [summary(m, d, u, 0)] + tail,
-                       absent=absent)
+                       absent=absent, screens=screens)
 
             off = ["mismatch in HoloCure - Save the Fans!: answer mode for SteamUtils010 14 is "
                    "switched off again (follow-up pull request)"]
@@ -774,6 +871,56 @@ def self_check():
                      "the reference's, 3 of 3 with a result line, log ends with the last result "
                      "-> MISMATCH"])
 
+            # D and P: the screens file.
+            hc = "LOG (HoloCure - Save the Fans!)"
+            variant("first screen not reached", HC, game_log(), False,
+                    [f"{hc} D: first screen reached: no -> MISMATCH", f"{hc}: did not match"]
+                    + off, screens=screens_file(screen={HC: "no"}))
+            variant("no first-screen line", HC, game_log(), True,
+                    [f"{hc} D: no first-screen line in the screens file -> not decided",
+                     f"{hc}: not decided (first screen)"], counts=(4, 0, 1),
+                    absent=[f"{hc}: matched", f"{hc}: did not match"],
+                    screens=screens_file(drop=[(HC, "first-screen")]))
+            variant("no first-screen line and a mismatch", HC,
+                    game_log(battery=lambda i: method(1000 + 100 * i, ANSWERED_LABEL, i,
+                                                      rax="0x37", answered=True)
+                             if i == 4 else None), False,
+                    [a_line(HC, 60, 60, 60, 60, 59, 0, 0, 0, False, log="LOG"),
+                     f"{hc} D: no first-screen line in the screens file -> not decided",
+                     f"{hc}: did not match"] + off,
+                    screens=screens_file(drop=[(HC, "first-screen")]))
+            variant("power not on AC after the run", HC, game_log(), True,
+                    [f"{hc} P: power after the run not on AC -> not decided",
+                     f"{hc}: not decided (power after the run)"], counts=(4, 0, 1),
+                    absent=[f"{hc}: matched"], screens=screens_file(power={HC: "Offline"}))
+            variant("no power-after line", HC, game_log(), True,
+                    [f"{hc} P: no power-after line in the screens file -> not decided",
+                     f"{hc}: not decided (power after the run)"], counts=(4, 0, 1),
+                    screens=screens_file(drop=[(HC, "power-after")]))
+            variant("power check printed nothing", HC, game_log(), True,
+                    [f"{hc} P: power after the run not on AC -> not decided"], counts=(4, 0, 1),
+                    screens=screens_file(drop=[(HC, "power-after")],
+                                         extra=[f"{HC} power-after "]))
+            variant("power not on AC and first screen not reached", HC, game_log(), True,
+                    [f"{hc} D: first screen reached: no -> MISMATCH",
+                     f"{hc}: not decided (power after the run)"], counts=(4, 0, 1),
+                    absent=[f"{hc}: did not match"],
+                    screens=screens_file(screen={HC: "no"}, power={HC: "Unknown"}))
+            for case, screens, why in [
+                ("no screens file given", None, "no screens file given (--screens)"),
+                ("screens file missing", str(folder / "no-such-screens.txt"),
+                 "screens file missing"),
+                ("screens line of another form",
+                 screens_file(extra=[f"{LS} first-screen maybe"]),
+                 "screens file line 11 is not of the planned form"),
+                ("screens line of a game not in the plan",
+                 screens_file(extra=["332950 first-screen yes"]),
+                 "screens file line 11 names a game not in the plan"),
+                ("screens line repeated", screens_file(extra=[f"{CH} power-after Online"]),
+                 "screens file line 11 repeats a line of that game"),
+            ]:
+                expect(case, five, False, [f"{why} -> MISMATCH", rejected_line], screens=screens)
+
             # References.
             name, pinned = REFERENCES[CH]
             ref_text = (folder / name).read_text(encoding="utf-8")
@@ -815,8 +962,31 @@ def self_check():
             os.environ.pop("LOCALAPPDATA", None)
         else:
             os.environ["LOCALAPPDATA"] = saved_env
+    parsed = [parse(["--screens", "s.txt", "a.log", "b.log"]),
+              parse(["a.log", "--screens", "s.txt"]), parse(["a.log"]),
+parse(["--screens", "s.txt", "--screens", "t.txt", "a.log"]),
+              parse(["a.log", "--screens"])]
+    want = [(["a.log", "b.log"], "s.txt"), (["a.log"], "s.txt"), (["a.log"], None),
+            (["a.log"], None), (["a.log"], None)]
+    print(f"self-check 'command line': -> {verdict(parsed == want)}")
+    if parsed != want:
+        failed.append("command line")
     print("self-check:", "all cases as expected" if not failed else f"FAILED: {failed}")
     return not failed
+
+
+def parse(args):
+    """(logs, screens file) from the command line; the screens file is the
+    argument after --screens (None if --screens is not given once)."""
+    logs, screens, given = [], None, 0
+    rest = iter(args)
+    for arg in rest:
+        if arg == "--screens":
+            given += 1
+            screens = next(rest, None)
+        else:
+            logs.append(arg)
+    return logs, screens if given == 1 else None
 
 
 if __name__ == "__main__":
@@ -824,4 +994,4 @@ if __name__ == "__main__":
         sys.exit(0 if self_check() else 1)
     if not sys.argv[1:]:
         sys.exit(__doc__.split("\n\n")[0])
-    sys.exit(0 if main(sys.argv[1:]) else 1)
+    sys.exit(0 if main(*parse(sys.argv[1:])) else 1)

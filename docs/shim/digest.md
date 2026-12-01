@@ -16,6 +16,13 @@ first, so the maintainer can read a day's work quickly and stop anything.
 
 ## Log
 
+- 2026-12-01: LOOP step 7 (PR pending, branch `shim/steam-id-answer`):
+  ADR 0068 (agent under ADR 0060, amends ADR 0055) hands the account's
+  Steam ID to shim-mode runs (protocol 0.6, `SteamId`; launch session's
+  ID, refused when signed out or another account; never to shadow
+  sessions); the shim answers `GetSteamID` at `SteamUser020`/`023` 2
+  only (experiment 38 repeat matched in three games). 021/022 and the
+  0x44d callback not yet.
 - 2026-12-01: LOOP step 7 (PR pending, branch `shim/answers-batch-1`): the
   shim answers `RunFrame` (`SteamController007`/`008` 2, `SteamInput006`
   3, experiment 16; no result) and `SteamInput006` 0 `Init` (experiment

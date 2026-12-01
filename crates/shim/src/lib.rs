@@ -56,6 +56,17 @@
 //!   which hand out by text (recorded for this text: position 12 of 020,
 //!   15 of 021; the `SteamClient023` game asked for `…009`, which has no
 //!   object and stops).
+//! - `SteamUser020` and `SteamUser023` position 2, `GetSteamID`
+//!   (`meanings.md`, experiment 38 (repeat, 2026-12-01), confirmed under
+//!   A1; shadow mode matched in Dark Deception, Gravitas and A Park Full of
+//!   Cats): writes the account's Steam ID, `rebornd`'s `SteamId` answer
+//!   (ADR 0068), as 8 little-endian bytes to the address in `rdx` and
+//!   returns that address, as recorded. No answer from `rebornd` stops the
+//!   process. Every other position of these objects stops; `SteamUser021`
+//!   and `022` (not run in experiment 38) have no object. The ID is never
+//!   logged. The 0x44d callback (whose bytes 12..20 experiment 38 also
+//!   confirmed as the account's Steam ID) is still not built: nothing
+//!   turns `StatsReceived` into callbacks yet.
 //! - `Steam_GetAPICallResult` and `Steam_ReleaseThreadLocalMemory`: not
 //!   answered (no confirmed meaning).
 //!

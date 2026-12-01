@@ -533,6 +533,21 @@ experiment, and the open question is written down with it.
   identifier; that needs its own ADR first.
 - **Since 2026-12-01:** ADR 0063 lets a shadow comparison read it, by
   SHA-256 only; experiment 38 plans it (end of this file).
+- **Answer mode in the shim (2026-12-01, LOOP.md step 7):** experiment
+  38 (repeat, 2026-12-01) matched in three games (Dark Deception and
+  Gravitas on `SteamUser020`, A Park Full of Cats on `SteamUser023`;
+  its results section at the end of this file), which confirms `020`
+  and `023` position 2 as "`GetSteamID` (experiment 38, under A1)" and
+  meets step 7's "shadow mode matched in three games". ADR 0068 (decided
+  by the agent under ADR 0060, amending ADR 0055) hands the account's
+  Steam ID to a shim-mode run (protocol 0.6, `SteamId`), and the shim
+  answers position 2 of `SteamUser020` and `023` only
+  (`crates/shim/src/objects.rs`, `get_steam_id`): the 8 bytes of
+  `rebornd`'s answer, little-endian (the plan's A2), written to the
+  address in `rdx`, which is returned (the shape of all 554 recorded
+  calls). No answer stops the game. `SteamUser021` and `022` stay
+  candidates and have no object. Not built yet: callback 0x44d, whose
+  bytes 12..20 the same experiment confirmed as the account's Steam ID.
 
 ### Shadow mode for `GetAppID` (ADR 0046)
 

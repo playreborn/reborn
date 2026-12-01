@@ -1400,6 +1400,11 @@ impl Daemon {
         let pid = child.id();
         // The run's stats are fetched only on the game's first request.
         let stats = ownership.as_ref().map(|_| Arc::new(RunStats::default()));
+        // In shim mode the account's Steam ID of the Valve session the game
+        // is launched in (ADR 0068), set at logon: no request to Valve.
+        let steam_id = ownership
+            .as_ref()
+            .map(|_| reborn_shim_protocol::SteamId::new(session.steam_id()));
         lock(&self.launched).insert(
             pid,
             ShimRun {
@@ -1407,6 +1412,7 @@ impl Daemon {
                 ownership,
                 stats,
                 cloud,
+                steam_id,
                 shadow: false,
             },
         );

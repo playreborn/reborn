@@ -542,6 +542,97 @@ fn apps_008() -> &'static Built {
     })
 }
 
+// ---- SteamUser020 and SteamUser023 (meanings.md, experiment 38) ----
+
+/// The Steam ID `GetSteamID` writes, given the daemon's protocol version
+/// and a way to ask it: `Ok` only with `rebornd`'s `SteamId` answer (ADR
+/// 0068). A daemon older than 0.6 is not asked (it would close the
+/// connection on the unknown line); `Unavailable` (signed out, another
+/// account, not this session's business), any other response and a failed
+/// request are never turned into an ID (ADR 0055, "Honest failure"): the
+/// `Err` says why, for the stop line. Neither side ever holds the ID in
+/// the `Err`.
+pub(crate) fn steam_id_for(
+    version: reborn_shim_protocol::Version,
+    ask: impl FnOnce() -> Result<reborn_shim_protocol::Response, session::RequestError>,
+) -> Result<u64, String> {
+    use reborn_shim_protocol::Response;
+    if !version.has_steam_id() {
+        return Err(format!(
+            "rebornd speaks protocol {}.{}, the Steam ID needs 0.6",
+            version.major, version.minor
+        ));
+    }
+    match ask() {
+        Ok(Response::SteamId { steam_id }) => Ok(steam_id.get()),
+        Ok(Response::Unavailable { reason }) => Err(format!("rebornd has no answer ({reason:?})")),
+        Ok(_) => Err("rebornd answered something else".to_owned()),
+        Err(error) => Err(error.to_string()),
+    }
+}
+
+/// `GetSteamID`, `SteamUser020` and `SteamUser023` position 2, confirmed
+/// as "`GetSteamID` (experiment 38, under A1)" (`meanings.md`, experiment
+/// 38 (repeat, 2026-12-01): matched in Dark Deception and Gravitas on
+/// `020` and A Park Full of Cats on `023`). The meaning is from Valve's
+/// public `ISteamUser` page
+/// (<https://partner.steamgames.com/doc/api/ISteamUser>, as read for that
+/// experiment): "the Steam ID of the account currently logged into the
+/// Steam client", returned as a class.
+///
+/// The recorded shape (all 554 recorded calls, `meanings.md`, "The
+/// account's Steam ID: `SteamUser` position 2 and callback 0x44d"): `rcx`
+/// is the object, `rdx` an 8-byte aligned address on the game's stack, and
+/// the result is that same address. Experiment 38 found the account's
+/// Steam ID in the 8 bytes there right after the call, as a little-endian
+/// 64-bit number (its assumption A2). So the shim writes the 8 bytes of
+/// the ID to the address in `rdx` and returns that address; `r8` and `r9`
+/// were never used and are not taken.
+///
+/// The ID is `rebornd`'s `SteamId` answer (ADR 0068): the Steam ID of the
+/// Valve session the game was launched in, asked per call, never cached
+/// and never logged. No answer stops the game; so do a null address and a
+/// daemon older than protocol 0.6. `SteamUser021` and `022` position 2
+/// are the same candidate but were not run in experiment 38: no object.
+extern "C" fn get_steam_id(_this: *const Object, out: *mut u64) -> *mut u64 {
+    if out.is_null() {
+        not_implemented("SteamUser020/023 position 2 (GetSteamID) with a null result address");
+    }
+    let Some(version) = session::get().map(|session| session.version) else {
+        not_implemented("SteamUser020/023 position 2 (GetSteamID) without a session");
+    };
+    let steam_id = match steam_id_for(version, || {
+        session::request(reborn_shim_protocol::Request::SteamId)
+    }) {
+        Ok(steam_id) => steam_id,
+        Err(why) => not_implemented(&format!("SteamUser020/023 position 2 (GetSteamID): {why}")),
+    };
+    // SAFETY: `out` is not null; in every recorded call it was the address
+    // of 8 writable bytes on the caller's stack that the caller read the
+    // Steam ID from after the return (experiment 38). An unaligned write
+    // needs no alignment.
+    unsafe { out.write_unaligned(steam_id) };
+    out
+}
+
+fn user_020() -> &'static Built {
+    static OBJECT: OnceLock<Built> = OnceLock::new();
+    OBJECT.get_or_init(|| {
+        let mut table = stubs!("SteamUser020");
+        table[2] = get_steam_id as *const () as usize;
+        Built::new(table)
+    })
+}
+
+fn user_023() -> &'static Built {
+    static OBJECT: OnceLock<Built> = OnceLock::new();
+    OBJECT.get_or_init(|| {
+        let mut table = stubs!("SteamUser023");
+        table[2] = get_steam_id as *const () as usize;
+        Built::new(table)
+    })
+}
+
 /// The version texts the shim has an object for.
 pub fn known_interfaces() -> &'static [&'static str] {
     &[
@@ -556,6 +647,8 @@ pub fn known_interfaces() -> &'static [&'static str] {
         "SteamController007",
         "SteamController008",
         "SteamInput006",
+        "SteamUser020",
+        "SteamUser023",
     ]
 }
 
@@ -577,6 +670,8 @@ fn built_for(version: &str) -> Option<&'static Built> {
         "SteamController007" => controller_007(),
         "SteamController008" => controller_008(),
         "SteamInput006" => input_006(),
+        "SteamUser020" => user_020(),
+        "SteamUser023" => user_023(),
         _ => return None,
     };
     Some(built)
@@ -604,7 +699,12 @@ mod tests {
         }
         assert!(interface_for("SteamClient017").is_none());
         assert!(interface_for("SteamUtils008").is_none());
-        assert!(interface_for("SteamUser023").is_none());
+        for version in ["SteamUser021", "SteamUser022"] {
+            assert!(
+                interface_for(version).is_none(),
+                "{version} position 2 was not run in experiment 38"
+            );
+        }
         assert!(
             interface_for("STEAMAPPS_INTERFACE_VERSION009").is_none(),
             "009 (asked by the SteamClient023 game) has no confirmed meaning"
@@ -987,10 +1087,16 @@ mod tests {
         }
     }
 
+    /// The tests that replace the shim's one link to `rebornd` take turns.
+    static LINK_TESTS: Mutex<()> = Mutex::new(());
+
     #[test]
     fn is_subscribed_asks_rebornd_for_the_session_app() {
         use crate::session::fake::{Fake, Reply};
         use reborn_shim_protocol::{Request, Response};
+        let _turn = LINK_TESTS
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         // The same app as `get_app_id_answers_from_the_session`: the
         // session is set once per test process.
         session::set_for_test(Session {
@@ -1018,6 +1124,139 @@ mod tests {
                 "{\"id\":2,\"request\":{\"type\":\"app_ownership\",\"app_id\":2143030}}
 "
             ]]
+        );
+    }
+
+    /// A made-up Steam ID, not anyone's (not even of an individual
+    /// account's shape).
+    const FAKE_STEAM_ID: u64 = 0x0123_4567_89ab_cdef;
+
+    #[test]
+    fn user_objects_answer_only_position_2() {
+        let steam_id = get_steam_id as *const () as usize;
+        for version in ["SteamUser020", "SteamUser023"] {
+            assert_eq!(slot_of(version, 2), steam_id, "{version}");
+            for position in (0..SLOTS).filter(|&p| p != 2) {
+                let slot = slot_of(version, position);
+                assert_ne!(slot, steam_id, "{version} {position} must stay a stop");
+                assert_ne!(slot, 0, "{version} {position}");
+            }
+        }
+        assert_ne!(object("SteamUser020"), object("SteamUser023"));
+    }
+
+    /// The getters hand the user objects out by text, at the positions
+    /// `objects.md` recorded: 5 and 12 of `SteamClient020` and `023`. The
+    /// getters of 018 and 019 hand out by text too (experiment 24); which
+    /// of them Gravitas and Dark Deception use for `SteamUser020` is not
+    /// written down, so position 5 here only shows the by-text rule.
+    #[test]
+    fn getters_hand_out_the_user_objects() {
+        for (client, position, user) in [
+            ("SteamClient020", 5, c"SteamUser020"),
+            ("SteamClient020", 12, c"SteamUser020"),
+            ("SteamClient023", 5, c"SteamUser023"),
+            ("SteamClient023", 12, c"SteamUser023"),
+            ("SteamClient018", 5, c"SteamUser020"),
+            ("SteamClient019", 5, c"SteamUser020"),
+        ] {
+            // SAFETY: the position holds a per-interface getter with this
+            // signature (`client_table`, `client_two_pipes`).
+            let get: extern "C" fn(*const Object, i32, i32, *const c_char) -> *mut c_void =
+                unsafe { std::mem::transmute(slot_of(client, position)) };
+            let handed = get(object(client).cast(), 1, 1, user.as_ptr());
+            let text = user.to_str().unwrap_or_default();
+            assert_eq!(handed, object(text), "{client} {position}");
+        }
+    }
+
+    #[test]
+    fn steam_id_comes_only_from_rebornds_answer() {
+        use reborn_shim_protocol::{Response, SteamId, UnavailableReason, Version};
+        let answer = || {
+            Ok(Response::SteamId {
+                steam_id: SteamId::new(FAKE_STEAM_ID),
+            })
+        };
+        assert_eq!(steam_id_for(PROTOCOL_VERSION, answer), Ok(FAKE_STEAM_ID));
+        // A 0.5 daemon is not asked at all.
+        let older = Version { major: 0, minor: 5 };
+        let why = steam_id_for(older, || panic!("a 0.5 daemon must not be asked"));
+        assert_eq!(
+            why,
+            Err("rebornd speaks protocol 0.5, the Steam ID needs 0.6".to_owned())
+        );
+        for reason in [
+            UnavailableReason::NotSignedIn,
+            UnavailableReason::Offline,
+            UnavailableReason::NotAllowed,
+            UnavailableReason::TooLarge,
+            UnavailableReason::NotReceived,
+        ] {
+            assert!(
+                steam_id_for(PROTOCOL_VERSION, || Ok(Response::Unavailable { reason })).is_err(),
+                "{reason:?}"
+            );
+        }
+        for response in [
+            Response::Accepted,
+            Response::Ownership { owned: true },
+            Response::SteamIdCompared { matches: true },
+        ] {
+            assert!(steam_id_for(PROTOCOL_VERSION, || Ok(response.clone())).is_err());
+        }
+        for error in [
+            session::RequestError::TimedOut,
+            session::RequestError::NoSession,
+            session::RequestError::OutOfStep("test"),
+        ] {
+            let why = steam_id_for(PROTOCOL_VERSION, || Err(error));
+            assert!(why.is_err());
+        }
+    }
+
+    /// The recorded shape: `rdx` points to 8 bytes on the caller's stack,
+    /// the result is that address, and the bytes there are the ID as a
+    /// little-endian 64-bit number (experiment 38).
+    #[test]
+    fn get_steam_id_writes_rebornds_id_where_rdx_points_and_returns_it() {
+        use crate::session::fake::{Fake, Reply};
+        use reborn_shim_protocol::{Request, Response, SteamId};
+        let _turn = LINK_TESTS
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        // The same session as the other tests: it is set once per process.
+        session::set_for_test(Session {
+            version: PROTOCOL_VERSION,
+            app_id: 2_143_030,
+        });
+        let fake = Fake::new(|message| match message.request {
+            Request::SteamId => Some(Reply::Response(Response::SteamId {
+                steam_id: SteamId::new(FAKE_STEAM_ID),
+            })),
+            Request::Hello { .. } => None,
+            _ => Some(Reply::Broken),
+        });
+        let mut link = session::Link::new(fake.opener(), std::time::Duration::from_secs(30));
+        assert!(matches!(link.start(), Ok(Some(_))));
+        session::set_link_for_test(link);
+        for version in ["SteamUser020", "SteamUser023"] {
+            // SAFETY: position 2 holds `get_steam_id`, with this signature.
+            let get: extern "C" fn(*const Object, *mut u64) -> *mut u64 =
+                unsafe { std::mem::transmute(slot_of(version, 2)) };
+            let mut slot = 0xeeee_eeee_eeee_eeee_u64;
+            let out: *mut u64 = &mut slot;
+            let result = get(object(version).cast(), out);
+            assert_eq!(result, out, "{version}: the result is the address rdx held");
+            assert_eq!(slot.to_le_bytes(), FAKE_STEAM_ID.to_le_bytes(), "{version}");
+        }
+        assert_eq!(
+            fake.requests(),
+            [[
+                "{\"id\":2,\"request\":{\"type\":\"steam_id\"}}\n",
+                "{\"id\":3,\"request\":{\"type\":\"steam_id\"}}\n",
+            ]],
+            "asked per call, never cached"
         );
     }
 }

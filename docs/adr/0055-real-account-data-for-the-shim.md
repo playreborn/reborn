@@ -4,8 +4,9 @@
 - **Date:** 2026-11-22
 - **Amended by:** ADR 0059 (when the achievement list is fetched; achievement
   shadow comparisons), ADR 0061 (the survey lines of the achievement
-  shadow) and ADR 0063 (the stage-0 comparison of 0x44d bytes 12..20
-  with the account's Steam ID)
+  shadow), ADR 0063 (the stage-0 comparison of 0x44d bytes 12..20
+  with the account's Steam ID) and ADR 0068 (the account's Steam ID
+  handed to a shim-mode run for `GetSteamID`, protocol 0.6)
 - **Amends:** ADR 0046 (shadow answers for account data come from
   `rebornd`, not from values given to `reborn-observe arm`; writes are
   never shadowed) and ADR 0047 (a read-only shadow session for a process

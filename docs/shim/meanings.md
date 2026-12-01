@@ -6586,3 +6586,221 @@ is unset. The plans' predictions are unchanged; a later cutoff only
 rejects more logs. The `reborn_dev` prefix in `check_account.py` stays:
 it names the kind of account (a secondary test account, AGENTS.md
 section 6), not a person; decided by the agent under ADR 0060.
+
+## `…VERSION013` 1 and 3: a stat read and a stat write (loop iteration 20)
+
+The two top unknown rows of `gaps.md` (2026-12-01):
+`STEAMUSERSTATS_INTERFACE_VERSION013` position 3 (three games) and
+position 1 (two games). Loop iteration 16a looked at both and left them
+alone ("Rows looked at and not planned here"): every read-by-name
+function fits 1, and 3 is a write that seemed to need a look at the
+account to tell apart. The recordings show more than that note says: a
+name read at 1 and then written at 3 with a number in `r8`, and the
+number carried from one run to the next. That gives an experiment that
+only watches what the games do (red line 4).
+
+### What is recorded
+
+Logs of `games.json` and the further `run.sh` runs of the same games
+(`starts.log`). Values are left out here (a stat value of the test
+account is account data); only their behaviour is described.
+
+- **Position 3** (Bongo Cat 3419430, Pixel Puzzles 351030,
+  VPet-Simulator 1920960): `rdx` a name as text, `r8` a number with upper
+  32 bits zero (0 included), result 1 in every call. `r9` holds the
+  length of the name plus one, a small constant or an address: a
+  leftover by its look. Calls come in groups followed by position 9
+  (confirmed `StoreStats`, experiments 23 and 25). VPet-Simulator calls
+  it every 15 seconds with the same four names; the number given with
+  one of them grows by the same step each time.
+- **Position 1** (Bongo Cat, Pixel Puzzles): `rdx` a name as text, `r8`
+  an address (in Bongo Cat with non-zero upper 32 bits), `r9` a leftover
+  (in Pixel Puzzles small non-zero numbers), result 1 in every call. No
+  text at `r8`.
+- **The two together:**
+  - Pixel Puzzles, at about 0.4 s, before any other call of a
+    `STEAMUSERSTATS` interface: 1 with `players`, then 3 with `players`;
+    the same for `a_players_1_1_26`, which is also given to position 22
+    (`FindLeaderboard`). In the three earlier runs the number at 3 for
+    `players` rose by exactly one from run to run.
+  - Bongo Cat, in the maintainer's run (with input): again and again two
+    calls of 1 with `PP_PR_2611`, then 3 with `PP_PR_2611` and a number
+    one higher than at the 3 before, then 3 with `BongoTap`, `BongoBeat`
+    and `BongoMinus`. At start, 1 reads those three names. The agent's
+    last run set them once (at about 52 s) and called
+    position 9 after it.
+  - The `rdx` address of 1 and of the following 3 for the same name is
+    the same, and in Pixel Puzzles it is also the name address position
+    22 gets.
+
+### Candidates (page read 2026-12-01)
+
+Page: <https://partner.steamgames.com/doc/api/ISteamUserStats>, read on
+2026-12-01 for this iteration (its text up to character 100000 of
+106178; the function list and the descriptions used here lie in that
+part). Quotes from it:
+
+- `GetStat`: "Gets the current value of the a stat for the current
+  user." and "The type passed to this function must match the type
+  listed in the App Admin panel of the Steamworks website."
+- `SetStat`: "Sets / updates the value of a given stat for the current
+  user." and "This call only modifies Steam's in-memory state and is
+  very cheap"; `nData`: "This must be an absolute value, it will not
+  increment or decrement for you." Its return conditions also need the
+  type to match.
+- `GetGlobalStat`: "You must have called RequestGlobalStats and it needs
+  to return successfully via its callback prior to calling this." (the
+  same for `GetGlobalStatHistory`); `GetAchievementAchievedPercent`
+  needs `RequestGlobalAchievementPercentages` the same way.
+- `IndicateAchievementProgress`: "Calling this function will NOT set the
+  progress or unlock the achievement"; it returns true only if, among
+  others, `nCurProgress` is less than `nMaxProgress`.
+- `UpdateAvgRateStat`: "The type must be AVGRATE in the Steamworks
+  Partner backend."
+
+**Position 1** (a name in `rdx`, an address in `r8`, result 0 or 1):
+
+| Functions (page) | Ruled out by (experiment 39) |
+| --- | --- |
+| `GetStat( const char *pchName, int32 *pData )` | fits (C3) |
+| `GetStat( const char *pchName, float *pData )` | C3: the four bytes equal the integer N >= 2; a `float` holding N has bits of at least 0x3f800000 |
+| `GetAchievement( const char *pchName, bool *pbAchieved )` | C3: the lowest byte is N's lowest byte, at least 2, no flag of 0 or 1 |
+| `GetAchievementAndUnlockTime` | P2: a non-zero `r9` below 0x10000 is no pointer (A3) |
+| `GetGlobalStat` (`int64`, `double`), `GetGlobalStatHistory` (both), `GetAchievementAchievedPercent` | P1: no `STEAMUSERSTATS` call before the first call of 1, so no global request had returned (page) |
+| `SetStat` (`int32`), `IndicateAchievementProgress` | B1: `r8` has non-zero upper 32 bits (A1) |
+| `SetStat` (`float`), `SetAchievement`, `ClearAchievement`, `UpdateAvgRateStat`, `GetAchievementIcon` (nothing written at `r8`) | C3 with A8: what is at `r8` after the call is the value the previous run set |
+| `FindLeaderboard`, `FindOrCreateLeaderboard` | C1: result 0 or 1, no call handle (A6) |
+| `GetAchievementDisplayAttribute`, `GetUserStat` (both), `GetUserAchievement`, `GetUserAchievementAndUnlockTime` | C1: no text at `r8` (the first needs its key there, the others the name; `rdx` holds a name, not a Steam ID) |
+| all functions without a name as their first argument (`GetAchievementName`, the leaderboard-handle functions, `GetMostAchievedAchievementInfo`, `GetNextMostAchievedAchievementInfo`, `GetUserStatsData`, `SetUserStatsData`, `RequestGlobalStats`, `RequestUserStats`, `ResetAllStats`, the no-argument functions and the rest) | C1: `rdx` holds a name, in Pixel Puzzles the same address the game gives `FindLeaderboard` (confirmed 22) as its name; B1 for those taking a 32-bit value second (A1) |
+
+**Position 3** (a name in `rdx`, a number in `r8`, result 0 or 1):
+
+| Functions (page) | Ruled out by (experiment 39) |
+| --- | --- |
+| `SetStat( const char *pchName, int32 nData )` | fits (C2, C3) |
+| `SetStat( const char *pchName, float fData )`, `UpdateAvgRateStat` | C3 makes position 1 `GetStat(int32)` returning true for the same name, so the stat's type is `int32`; by the page's type rule both would return false, but 3 returns 1 |
+| `SetAchievement`, `ClearAchievement`, `GetAchievementIcon` | C2 and C3 with A7: the stat took exactly the number 3 got, and no other call got the name |
+| `IndicateAchievementProgress` | the page ("will NOT set the progress"), and C4: a call returning 1 with `r8` not below `r9` or a 64-bit `r9` (A1) |
+| `GetStat` (both), `GetAchievement`, `GetAchievementAndUnlockTime`, `GetGlobalStat` (both), `GetGlobalStatHistory` (both), `GetAchievementAchievedPercent` | C4: a non-zero `r8` below 0x10000 is no pointer (A3) |
+| `GetAchievementDisplayAttribute`, the `GetUser…` functions | C1: no text at `r8`; C4 (no pointer) |
+| `FindLeaderboard`, `FindOrCreateLeaderboard` | C1: result 0 or 1, no call handle (A6) |
+| all functions without a name as their first argument | C1: `rdx` holds a name, the same address as for position 1 with that name |
+
+### Experiment 39 (planned 2026-12-01, before the runs; loop iteration 20)
+
+**Idea:** what position 3 got in `r8` in one run must come back from
+position 1 for the same name in the next run of the same game, if 3 is
+`SetStat(int32)`, 1 is `GetStat(int32)` and the game stored the stats
+(position 9) in between. Both games read these names in their first two
+seconds, so no input is needed. The experiment changes nothing on the
+account; the games write their own stats as they always do (red line 4).
+
+**Needs READS** (`crates/shim-observe`, ADR 0043 and 0053), added on
+this plan's branch, one entry:
+
+- `("STEAMUSERSTATS_INTERFACE_VERSION013", 1, Read::OutputBytes("r8"))`:
+  the first 16 bytes at the address in `r8` after position 1 returns.
+
+Why no candidate can hand back a ticket, a token, a password or an
+account identifier: the candidates for position 1 write the account's
+value of a game stat (`GetStat`), an unlock flag (`GetAchievement`, with
+an unlock time for `GetAchievementAndUnlockTime`), a global total or
+history (`GetGlobalStat`, `GetGlobalStatHistory`) or a percentage
+(`GetAchievementAchievedPercent`); the rest of the 16 bytes is the
+game's own stack, as for `…VERSION011` position 6 (ADR 0043). The raw
+logs stay local. The script prints only counts and match or mismatch,
+never a value, a name or an address; `docs/shim/` quotes no stat value.
+
+**Games** (both in `games.json`, both recorded before, no input):
+Pixel Puzzles Ultimate Jigsaw Puzzles (351030, group PP) and Bongo Cat
+(3419430, group BC). One `run.sh` run each. VPet-Simulator is not run:
+it never calls position 1.
+
+**The previous run** of a game is found in `starts.log`: the game's last
+`log` line before the new run's `start` line, with no other start of the
+game between. Its log must still be in the proxy's folder. It is a
+reference, not a run of this experiment, so the freshness rule does not
+apply to it. Today these are the agent runs of 2026-11-23 (Pixel
+Puzzles at 01:42, Bongo Cat at 02:37).
+
+**Linked names:** a name X is linked when, in both logs, no call other
+than 013 positions 1 and 3 got X as a text, the previous log has a call
+of 3 with X and the new log a call of 1 with X. N is the low 32 bits of
+`r8` of the last call of 3 with X in the previous log. In today's logs
+these would be `players` in Pixel Puzzles (`a_players_1_1_26` also goes
+to position 22) and `BongoTap`, `BongoBeat` and `BongoMinus` in Bongo
+Cat (and `PP_PR_2611`, if it is still read in December).
+
+**Assumptions:**
+
+- A1: a `bool`, an enum or an 8- to 32-bit argument or result arrives
+  with the upper 32 bits of its register zero (experiments 23, 24, 31,
+  32).
+- A3: a pointer a function writes through is NULL or an address of at
+  least 0x10000 (experiment 34).
+- A6: a `SteamAPICall_t` result has non-zero upper 32 bits (experiment
+  23, C).
+- A7: a stat of the account changes between two consecutive `run.sh`
+  starts of a game only through calls that game makes in those runs (no
+  play outside `run.sh`, no change on the server's side), and a position
+  with fewer than 50 logged calls had all its calls logged.
+- A8: game memory at `r8` that position 1 did not write does not happen
+  to hold the value the previous run gave position 3 for that name.
+
+**Predictions** (`tools/shim/experiments/039_stat_read_back.py`), each
+group decided by its own game's new log and its previous run's log
+(S = `STEAMUSERSTATS_INTERFACE_VERSION013`):
+
+- C0: the previous run is found and its log is readable; every position
+  of every `STEAMUSERSTATS` interface has fewer than 50 logged calls in
+  it.
+- C1: S position 1 is called at least once; every call has an
+  `after r8` note, a text at `rdx`, none at `r8`, and returns 0 or 1.
+  Every call of S position 3 has a text at `rdx`, none at `r8`, `r8`
+  with upper 32 bits zero, and returns 0 or 1.
+- C2: at least one linked name. For each: the last call of 3 with X in
+  the previous log has `r8` with upper 32 bits zero and a call of S
+  position 9 after it; in the new log no call of 3 with X comes before
+  the first call of 1 with X.
+- C3: for every linked X, the first call of 1 with X in the new log
+  returns 1 and the first four bytes of its `after r8` note, as a
+  little-endian number, equal N. For at least one linked X,
+  2 <= N < 0x800000 and N's lowest byte is at least 2.
+- C4: at least one call of 3 returning 1 with 0 < `r8` < 0x10000 and
+  with either non-zero upper 32 bits in `r9` or `r8`'s low 32 bits not
+  below `r9`'s.
+- Group PP only: P1: the first call of any `STEAMUSERSTATS` interface in
+  the new log is a call of S position 1. P2: at least one call of S
+  position 1 with 0 < `r9` < 0x10000.
+- Group BC only: B1: at least one call of S position 1 with non-zero
+  upper 32 bits in `r8`.
+
+Each log must be a different file recorded by `run.sh` in `starts.log`
+for one of the two games, one log per game, and both must be given.
+Freshness (LOOP.md step 4): a log whose start is earlier than
+`PLAN_COMMITTED` (the committer time of the commit with the final plan
+text, set in a follow-up commit) is rejected; while it is `None`, every
+log is. `--self-check` runs made-up logs and a made-up `starts.log`
+through every check (16 cases and the unset plan time).
+
+**Reading, fixed now:**
+
+- Both groups match: position 1 is confirmed `GetStat( const char *,
+  int32 * )` and position 3 `SetStat( const char *, int32 )`, each the
+  `int32` overload (under A1, A3, A6, A7 and A8). Group PP rules out
+  every other function for both positions; group BC repeats C0 to C4 in
+  a second game and adds B1.
+- C0 or C2 fails in a group (no previous run, too many calls, nothing
+  linked, not stored): that group says nothing about the meanings; it
+  may be repeated after a run that sets and stores a linked name (Bongo
+  Cat set its tap names in one of its two agent runs only).
+- PP matches and BC fails only in C3: the positions become "narrowed:
+  GetStat / SetStat (experiment 39)", not confirmed. A7 may not hold for
+  Bongo Cat (an idle game that may have run outside `run.sh` since
+  2026-11-23); a later pair of Bongo Cat runs decides.
+- Any other mismatch: no status changes; the note of iteration 16a
+  stands.
+
+**Not planned:** `…VERSION013` 8 (Bongo Cat, a name and two stack
+addresses) and 39 (Coin Maker Simulator); the READS entry here does not
+cover them.

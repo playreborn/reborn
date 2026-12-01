@@ -137,7 +137,7 @@ GAMES = {
     TW: "The Thief, the Witch, the Toad, and the Mushroom.",
 }
 LOGS_PER_GAME = 2
-PLAN_COMMITTED = None  # set in a follow-up commit (local committer time of the final plan)
+PLAN_COMMITTED = datetime(2026, 12, 1, 6, 27, 23)  # commit 88ef8ee on loop/plan-35-utils-batch (plan after review, local committer time)
 MATCH, MISMATCH = "match", "MISMATCH"
 TWO, WORD, OTHER, NONE = "two letters", "word", "other text", "none"
 MIXED = "mixed or missing"  # no single kind in a log

@@ -10822,3 +10822,8 @@ value. `--self-check` runs `main` on made-up logs and a made-up
 made-up text or value is printed, and the exact lines for The Thief not
 run, Fallout Shelter not run, One's Own Exile not run, two games not run,
 no game run, and The Thief not run with a mismatch in Fallout Shelter).
+
+**Plan time** (`PLAN_COMMITTED`, local committer time of the plan after
+review, as `run.sh` writes `starts.log`): 2026-12-01 06:27:23 (commit
+`88ef8ee` on `loop/plan-35-utils-batch`). A log started earlier is
+rejected.

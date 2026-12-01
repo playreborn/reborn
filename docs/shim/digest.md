@@ -16,6 +16,12 @@ first, so the maintainer can read a day's work quickly and stop anything.
 
 ## Log
 
+- 2026-12-01: LOOP step 7 (PR pending, branch `shim/answers-batch-1`): the
+  shim answers `RunFrame` (`SteamController007`/`008` 2, `SteamInput006`
+  3, experiment 16; no result) and `SteamInput006` 0 `Init` (experiment
+  13; true); proxy shadow entry for `Init` (not run yet). Every other
+  confirmed position without a shim answer needs account data, Valve
+  requests, callbacks or objects the shim lacks.
 - 2026-12-01: experiment 37 (PR #61, ADR 0062, protocol 0.4): schema
   stat ID and bit per Reborn index in the survey. Outcore and One's Own
   Exile: one stat each, ascending; none of six schema-only order rules

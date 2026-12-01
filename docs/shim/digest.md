@@ -28,7 +28,7 @@ first, so the maintainer can read a day's work quickly and stop anything.
   page for both shapes (handle at `rdx` / no handle). One Cave Crawlers
   and three Bongo Cat runs; 13 is decided only if a run gives it (or the
   third result) a value other than the cleared one, else "not decided".
-  No new reads, no ADR. Plan time not set yet.
+  No new reads, no ADR. Plan time 2026-12-01 06:00:05 (`c8a6068`).
 - 2026-12-01: loop iteration 32 (branch `loop/plan-32-screenshots`):
   `STEAMSCREENSHOTS_INTERFACE_VERSION003` 3: no separating experiment
   without input. All 11 recorded runs (HoloCure 6, Pixel Puzzles 5) call

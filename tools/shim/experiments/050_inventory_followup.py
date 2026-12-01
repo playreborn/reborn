@@ -104,7 +104,7 @@ READY, FULL = 4700, 4701
 LATE = (17, 18)
 SOURCES = (6, 11, 13)
 SMALL = 0x10000
-PLAN_COMMITTED = None  # set in a follow-up commit (local committer time of the final plan)
+PLAN_COMMITTED = datetime(2026, 12, 1, 6, 0, 5)  # commit c8a6068 on loop/plan-33-inventory-followup (plan after review, local committer time)
 
 AROUND = re.compile(r"^after (rdx|r8|r9)->(\[[0-9a-f ]+\]|not readable) before (\[[0-9a-f ]+\]|not readable)$")
 MATCH, MISMATCH = "match", "MISMATCH"

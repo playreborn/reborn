@@ -10207,9 +10207,10 @@ and through the log checks, including the run order (Bongo Cat first,
 another Cave Crawlers start in between) and a run without log, each
 asserting the exact printed line.
 
-**Plan time** (`PLAN_COMMITTED`): not set yet; it is the local committer
-time of the plan after review, set in a follow-up commit. Until then
-every log is rejected.
+**Plan time** (`PLAN_COMMITTED`, local committer time of the plan after
+review, as `run.sh` writes `starts.log`): 2026-12-01 06:00:05 (commit
+`c8a6068` on `loop/plan-33-inventory-followup`). A log started earlier is
+rejected.
 
 **Runs** (proxy built from `main` at or after `e8a76a0`: `cargo build -p
 reborn-shim-observe`), started after the plan time, no input, default

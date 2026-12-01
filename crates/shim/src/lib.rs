@@ -24,8 +24,11 @@
 //!   `rdx`, returns user 1, account type 3 only) and the calls at close
 //!   4, 1 and 23, where 23 is false while a pipe is still open
 //!   (`meanings.md`, experiment 24). The shim has no objects for the
-//!   game server pipe, so getters on pipe 2 stop; 7, 34 and 38 stay
-//!   stops.
+//!   game server pipe, so getters on pipe 2 stop. 34
+//!   `SetWarningMessageHook` (experiment 45, under A1 and A2, confirmed):
+//!   the hook or NULL is accepted and never called; 7 `SetLocalIPBinding`
+//!   (experiments 24 and 45, under A1, A2, A3 and A4): the IP and port
+//!   are accepted and ignored (both Reborn's choice). 38 stays a stop.
 //! - `SteamUtils009` and `SteamUtils010` position 9, `GetAppID`
 //!   (`meanings.md`, experiments 3 to 5 and 15, confirmed), and position
 //!   14, `GetCurrentBatteryPower` (experiments 10 and 15, confirmed).

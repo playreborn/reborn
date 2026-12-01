@@ -18,6 +18,12 @@ first, so the maintainer can read a day's work quickly and stop anything.
   alone (no run) to "narrowed: StoreStats, ResetAllStats or
   GetTrophySpaceRequiredBeforeInstall"; the runs also wait for PR #78
   (READS entry for 012 6) and a proxy rebuilt from it.
+- 2026-12-01: experiment 45 matched (PR #80, loop iteration 26):
+  `SteamClient018`/`019` 34 confirmed as `SetWarningMessageHook` (Gravitas,
+  Dark Deception; under A1 and A2); 7 recorded as `SetLocalIPBinding`
+  (experiments 24 and 45, under A1, A2, A3 and A4). The shim accepts the
+  hook (never called) and ignores the IP binding (Reborn's choice); no
+  shadow entry (no result). Now 161 of 220 (M4 alone: 151 of 205, 74 %).
 - 2026-12-01: LOOP step 7 (PR pending, branch `shim/steam-id-answer`):
   ADR 0068 (agent under ADR 0060, amends ADR 0055) hands the account's
   Steam ID to shim-mode runs (protocol 0.6, `SteamId`; launch session's
@@ -25,6 +31,27 @@ first, so the maintainer can read a day's work quickly and stop anything.
   sessions); the shim answers `GetSteamID` at `SteamUser020`/`023` 2
   only (experiment 38 repeat matched in three games). 021/022 and the
   0x44d callback not yet.
+- 2026-12-01: loop iteration 25 (branch `loop/plan-25-remote-storage-13`):
+  `STEAMREMOTESTORAGE_INTERFACE_VERSION016` 13 and `…VERSION014` 13: no
+  separating experiment. Bongo Cat and Linsips ask for a file the official
+  client does not have (every candidate returns 0 or is not described for
+  that); Cave Crawlers' file exists locally and in the cloud (true for
+  `FileExists`, `FilePersisted` and `FileForget` alike). Separating them
+  needs a write to the account's cloud. Experiment 44 not used; 014 13
+  also gains three candidates the earlier note had not ruled out, 016 13
+  gains `FileReadAsync` (not ruled out) and `FileWriteAsync` (likely
+  ruled out, an inference; review of PR #79). Both rows ended with "no
+  separating experiment" and are skipped until a new recording
+  (`LOOP.md` step 1, extended for this case).
+- 2026-12-01: experiment 43 **not decided** (PR #78, loop iteration
+  24): no MISMATCH, C6 not decided in Cartapli and One's Own Exile, so
+  nothing confirmed. `STEAMUSERSTATS_INTERFACE_VERSION012` 6 narrowed to
+  `GetAchievement` or a function that writes nothing at r8 (C5 matched
+  in One's Own Exile, `GetStat` ruled out); `…VERSION013` 5 narrowed to
+  `GetAchievement`, `GetStat` or such a function (C5 not decided in
+  Cartapli). C6 can only change after normal play by the maintainer (the
+  agent never unlocks achievements). Still 157 of 220 (M4 alone: 147 of
+  205, 72 %).
 - 2026-12-01: experiment 39 (PR #74): not decided. Pixel Puzzles matched
   (a value set at `STEAMUSERSTATS_INTERFACE_VERSION013` 3 in run A read
   back at 1 in run B); Bongo Cat not decided (run A set none of the names

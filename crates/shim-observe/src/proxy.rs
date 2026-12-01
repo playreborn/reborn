@@ -268,6 +268,22 @@ const READS: &[(&str, usize, Read)] = &[
         6,
         Read::OutputBytes("r8"),
     ),
+    // `docs/shim/meanings.md`, experiment 43 (ADR 0053): the same kind of
+    // call in the next two versions. The candidates write an unlock flag
+    // (`GetAchievement`), a stat value (`GetStat`), a global total
+    // (`GetGlobalStat`) or a percentage (`GetAchievementAchievedPercent`)
+    // at the address in `r8`; none is a ticket, a token, a password or an
+    // account identifier.
+    (
+        "STEAMUSERSTATS_INTERFACE_VERSION012",
+        6,
+        Read::OutputBytes("r8"),
+    ),
+    (
+        "STEAMUSERSTATS_INTERFACE_VERSION013",
+        5,
+        Read::OutputBytes("r8"),
+    ),
     // `docs/shim/meanings.md`, experiment 14: candidate `GetAllItems`
     // writes a result handle at the address in `rdx`.
     ("STEAMINVENTORY_INTERFACE_V003", 6, Read::OutputBytes("rdx")),
@@ -303,6 +319,12 @@ const READS: &[(&str, usize, Read)] = &[
     ("SteamClient020", 34, Read::Executable("rdx")),
     ("SteamClient021", 32, Read::Executable("rdx")),
     ("SteamClient023", 30, Read::Executable("rdx")),
+    // `docs/shim/meanings.md`, experiment 45: the same candidate and read
+    // for `SteamClient018` and `019` 34 (Gravitas, Dark Deception; one
+    // call each, never NULL so far; no byte is read, no account data;
+    // ADR 0058).
+    ("SteamClient018", 34, Read::Executable("rdx")),
+    ("SteamClient019", 34, Read::Executable("rdx")),
     // `docs/shim/meanings.md`, experiment 31: candidate `InitGameServer`
     // takes the game's app ID and a version text as its sixth and
     // seventh arguments, counting the object; only the app ID's low 32
@@ -2868,6 +2890,39 @@ mod tests {
     }
 
     #[test]
+    fn experiment_43_reads() {
+        let registers = saved(0x1111_0000, 0x2222_0000, 0x3333_0000);
+        // The 16 bytes at `r8` after the call returns, for exactly these
+        // two positions.
+        for (interface, position) in [
+            ("STEAMUSERSTATS_INTERFACE_VERSION012", 6),
+            ("STEAMUSERSTATS_INTERFACE_VERSION013", 5),
+        ] {
+            assert_eq!(
+                after_for(interface, position, &registers, 0),
+                Some(After::Bytes {
+                    register: "r8",
+                    address: 0x2222_0000
+                }),
+                "{interface} {position}"
+            );
+        }
+        // Not the neighbouring positions, nor the other version's number.
+        for (interface, position) in [
+            ("STEAMUSERSTATS_INTERFACE_VERSION012", 5),
+            ("STEAMUSERSTATS_INTERFACE_VERSION012", 7),
+            ("STEAMUSERSTATS_INTERFACE_VERSION013", 6),
+            ("STEAMUSERSTATS_INTERFACE_VERSION013", 8),
+        ] {
+            assert_eq!(
+                after_for(interface, position, &registers, 0),
+                None,
+                "{interface} {position}"
+            );
+        }
+    }
+
+    #[test]
     fn experiment_32_reads() {
         let registers = saved(0x1111_0000, 0x2222_0000, 0x3333_0000);
         assert_eq!(
@@ -2946,12 +3001,46 @@ mod tests {
         assert_eq!(after_for("SteamClient020", 32, &registers, 0), None);
         assert_eq!(after_for("SteamClient021", 34, &registers, 0), None);
         assert_eq!(after_for("SteamClient023", 34, &registers, 0), None);
-        assert_eq!(after_for("SteamClient018", 34, &registers, 0), None);
-        assert_eq!(after_for("SteamClient019", 34, &registers, 0), None);
+        // `SteamClient018` and `019` 34 are read since experiment 45
+        // (`experiment_45_reads`).
         // The NULL the candidate also takes ("Passing NULL unhooks") is
         // logged as not executable, never read.
         let null = saved(0, 0x2222_0000, 0x3333_0000);
         let after = after_for("SteamClient020", 34, &null, 0).unwrap();
+        assert_eq!(describe_after(1, after), "after rdx: not executable");
+    }
+
+    #[test]
+    fn experiment_45_reads() {
+        let registers = saved(0x1111_0000, 0x2222_0000, 0x3333_0000);
+        for interface in ["SteamClient018", "SteamClient019"] {
+            assert_eq!(
+                after_for(interface, 34, &registers, 0),
+                Some(After::Executable {
+                    register: "rdx",
+                    address: 0x1111_0000
+                }),
+                "{interface}"
+            );
+            // Only position 34: position 7 (narrowed, experiment 24) and
+            // the confirmed positions are logged as before; 3 keeps its
+            // output bytes of experiment 24.
+            for position in [0, 1, 2, 4, 5, 6, 7, 9, 12, 23, 26, 38] {
+                assert_eq!(
+                    after_for(interface, position, &registers, 0),
+                    None,
+                    "{interface} {position}"
+                );
+            }
+            assert!(matches!(
+                after_for(interface, 3, &registers, 0),
+                Some(After::Bytes { .. })
+            ));
+        }
+        // The NULL the candidate also takes ("Passing NULL will unhook")
+        // is logged as not executable, never read.
+        let null = saved(0, 0x2222_0000, 0x3333_0000);
+        let after = after_for("SteamClient019", 34, &null, 0).unwrap();
         assert_eq!(describe_after(1, after), "after rdx: not executable");
     }
 

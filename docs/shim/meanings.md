@@ -7560,6 +7560,745 @@ protocol has no language request. Shadow entry in the proxy
 result points to; the log says only match, mismatch or why not); not
 run yet.
 
+## `…VERSION013` 5 and `…VERSION012` 6: what the call writes (loop iteration 24)
+
+Two candidate rows of `gaps.md` (2026-12-01):
+`STEAMUSERSTATS_INTERFACE_VERSION013` position 5 (three games) and
+`STEAMUSERSTATS_INTERFACE_VERSION012` position 6 (two games), both with
+the candidate of loop iteration 7 ("UserStats: reading a value by name"):
+`GetAchievement`, `GetStat`, `GetGlobalStat` or
+`GetAchievementAchievedPercent` (or a name-only write). That note ends
+with "telling them apart needs the bytes written at `r8`". This plan adds
+that read. It does not touch `…VERSION013` 1 and 3 (experiment 39, pull
+request #74).
+
+### What is recorded
+
+Logs of `games.json` and the further `run.sh` runs of the same games
+(`starts.log`). Names below are public achievement or stat API names of
+the games (as in experiment 32); no value of the test account is given.
+
+- **`…VERSION013` 5, Cartapli : Fold Quest (4314560)**, three runs
+  (2026-11-22): 19 calls within about 4 ms at about 1.2 s, each with a
+  different name as text in `rdx` (`CLEAR_TUTORIAL_ACHIEVEMENT`,
+  `DECKED_OUT_ACHIEVEMENT`, ...), the same stack address in `r8` (non-zero
+  upper 32 bits), `r9` the length of the name plus one; 12 results 1, 7
+  results 0, the same names each time. The only `STEAMUSERSTATS` call
+  before them is 013 15 (confirmed `RequestUserStats`); no other call
+  gets these names.
+- **`…VERSION013` 5, Bongo Cat (3419430)**: once with `PET_1`, result 1,
+  directly followed by 013 8 with `PET_1` and two stack addresses in `r8`
+  and `r9`. 013 37 (narrowed: `RequestGlobalStats`,
+  `RequestGlobalAchievementPercentages` or `AttachLeaderboardUGC`) comes
+  before it.
+- **`…VERSION013` 5, Pixel Puzzles Ultimate Jigsaw Puzzles (351030)**: 13
+  calls at about 9 to 11 s with names like
+  `complete_pack_51_puzzle_2`, 7 results 1; `r8` is the same address that
+  013 1 gets for its stat names between them.
+- **`…VERSION012` 6, One's Own Exile (3086720)**, six runs: 16 calls at
+  about 65 ms, after 012 0 (`RequestCurrentStats`) and 14
+  (`GetNumAchievements`, result 16), each directly after a call of 012 15
+  (`GetAchievementName`) with index 0 to 15. In a run before the
+  achievement-name shadow (`observe-56900`, 2026-11-22), whose log still
+  shows 15's result text, every one of the 16 names at 6 is the text 15
+  had just returned for that index (`Adornments` and so on). `r8` is the
+  same stack address in all 16 calls; `r9` is a heap address. Results:
+  all 1, except in `observe-50000` (experiment 37, the official client
+  signed in to another account), where all 16 were 0.
+- **`…VERSION012` 6, Fallout Shelter (588430)**, four runs: 35 calls at
+  about 0.4 s, all result 0, 27 with a stat-like name as text
+  (`TotalNumberOfRoomsRushed` and so on), `r9` the length of the name
+  plus one in those 27 calls and an address in the other 8. Each named
+  call is directly followed by 012 2 with the same name, result 1.
+
+### Candidates (page read 2026-12-01)
+
+Page: <https://partner.steamgames.com/doc/api/ISteamUserStats>, read once
+for this iteration. Its functions: `AttachLeaderboardUGC`,
+`ClearAchievement`, `DownloadLeaderboardEntries`,
+`DownloadLeaderboardEntriesForUsers`, `FindLeaderboard`,
+`FindOrCreateLeaderboard`, `GetAchievement`,
+`GetAchievementAchievedPercent`, `GetAchievementAndUnlockTime`,
+`GetAchievementDisplayAttribute`, `GetAchievementIcon`,
+`GetAchievementName`, `GetDownloadedLeaderboardEntry`, `GetGlobalStat`
+(`int64`, `double`), `GetGlobalStatHistory` (`int64`, `double`),
+`GetLeaderboardDisplayType`, `GetLeaderboardEntryCount`,
+`GetLeaderboardName`, `GetLeaderboardSortMethod`,
+`GetMostAchievedAchievementInfo`, `GetNextMostAchievedAchievementInfo`,
+`GetNumAchievements`, `GetNumberOfCurrentPlayers`, `GetStat` (`int32`,
+`float`), `GetTrophySpaceRequiredBeforeInstall`, `GetUserAchievement`,
+`GetUserAchievementAndUnlockTime`, `GetUserStat` (`int32`, `float`),
+`GetUserStatsData`, `IndicateAchievementProgress`, `RequestCurrentStats`,
+`RequestGlobalAchievementPercentages`, `RequestGlobalStats`,
+`RequestUserStats`, `ResetAllStats`, `SetAchievement`, `SetStat`
+(`int32`, `float`), `SetUserStatsData`, `StoreStats`,
+`UpdateAvgRateStat`, `UploadLeaderboardScore`. Quotes used here:
+
+- `GetAchievement( const char *pchName, bool *pbAchieved )`: "Returns the
+  unlock status of the achievement." and "If the call is successful then
+  the unlock status is returned via the pbAchieved parameter."
+- `GetStat( const char *pchName, int32 *pData )` and
+  `GetStat( const char *pchName, float *pData )`: "The variable to return
+  the stat value into."
+- `GetGlobalStat`: "You must have called RequestGlobalStats and it needs
+  to return successfully via its callback prior to calling this." (the
+  same for `GetGlobalStatHistory`); `GetAchievementAchievedPercent`:
+  "Returns true upon success; otherwise false if
+  RequestGlobalAchievementPercentages has not been called"; the same
+  request is needed before `GetMostAchievedAchievementInfo`, which
+  "Returns -1 if RequestGlobalAchievementPercentages has not been
+  called".
+- `GetAchievementAndUnlockTime( const char *pchName, bool *pbAchieved,
+  uint32 *punUnlockTime )`: the same flag as its second argument, an
+  unlock time at its third.
+
+Both positions have the same recorded shape (a name in `rdx`, an address
+in `r8`, result 0 or 1), so one table serves both. C0 to C7 are the
+checks of experiment 43 below.
+
+| Functions (page) | Ruled out by (experiment 43) |
+| --- | --- |
+| `GetAchievement( const char *pchName, bool *pbAchieved )` | fits (C1 to C7) |
+| `GetAchievementAndUnlockTime` | C7: a non-zero `r9` below 0x10000 is no pointer (A3); Cartapli for 013, Fallout Shelter for 012 |
+| `GetStat` (`int32`, `float`) | C5: bytes 1..3 at `r8` differ between two runs for a name whose stat could not change in between (A7); a stored `int32` or `float` would be the same four bytes in both runs |
+| `GetGlobalStat` (both), `GetGlobalStatHistory` (both), `GetAchievementAchievedPercent` | C2 (A11): result 1 although no `STEAMUSERSTATS` call before the first call of the position can have been `RequestGlobalStats` or `RequestGlobalAchievementPercentages` (all are confirmed other functions); the page requires that request first |
+| `GetMostAchievedAchievementInfo`, `GetNextMostAchievedAchievementInfo` | C1: `r8` (the first's `uint32` buffer length) and `rdx` (the second's `int` iterator) have non-zero upper 32 bits (A1); and C2 (the same request, A11) |
+| every other function on the page; none writes at the address in `r8` (`ClearAchievement`, `SetAchievement`, `GetAchievementIcon` and `FindLeaderboard` take only a name, so `r8` holds leftover data; `SetStat` (`float`) and `UpdateAvgRateStat` get their numbers in `xmm2` (and `xmm3`) under the Microsoft x64 calling convention, so `r8` holds leftover data there too, not a value; `SetStat` (`int32`) and `IndicateAchievementProgress` take a number in `r8`; `GetAchievementDisplayAttribute`, `GetUserAchievement`, `GetUserAchievementAndUnlockTime`, `GetUserStat` (both) and `DownloadLeaderboardEntriesForUsers` only read there; the rest take no argument there or a number) | C6: a 0 and later a 1 at the same address, with no other call between that got it, so a call of this position wrote the 1 (A10) |
+
+### Experiment 43 (planned 2026-12-01, before the runs; loop iteration 24)
+
+**Idea:** `GetAchievement` writes one byte, the unlock flag, 0 or 1, at
+`r8` and leaves the next bytes alone; `GetStat` writes a four-byte value
+that stays the same from one run to the next while the game does not set
+it; the global readers fail without their request. Reading the 16 bytes
+at `r8` after each call, in two runs of the same game, separates them.
+Nothing on the account is changed; the games only start and close as
+`run.sh` runs them (red line 4).
+
+**Needs READS** (`crates/shim-observe`, ADR 0043 and 0053), added on this
+plan's branch, two entries:
+
+- `("STEAMUSERSTATS_INTERFACE_VERSION012", 6, Read::OutputBytes("r8"))`;
+- `("STEAMUSERSTATS_INTERFACE_VERSION013", 5, Read::OutputBytes("r8"))`:
+  the first 16 bytes at the address in `r8` after the call returns.
+
+Why no candidate can hand back a ticket, a token, a password or an
+account identifier: the candidates write the unlock flag of one of the
+game's achievements (`GetAchievement`; `GetAchievementAndUnlockTime`
+also an unlock time, elsewhere), the value of a game stat (`GetStat`), a
+global total or history (`GetGlobalStat`, `GetGlobalStatHistory`) or a
+percentage (`GetAchievementAchievedPercent`); the rest of the 16 bytes
+is the game's own memory, as for `…VERSION011` 6 (ADR 0043, experiment
+2). The raw logs stay local; the script prints only counts, yes/no and
+match, not decided or MISMATCH, never a byte, a name or an address. An
+unlock flag is account data: `docs/shim/` quotes none and no count of
+set flags. One thing does follow from a quoted result: a C6 match means
+that, at the time of that run, at least one of the achievements the game
+asked about was locked and at least one unlocked for the test account
+(a 0 and a 1 were read). Nothing beyond that follows from the quoted
+output.
+
+**Games and runs** (all in `games.json`, recorded before, no input
+needed; the calls come in the first 0.1 to 1.3 s):
+
+- Cartapli : Fold Quest (4314560), 013 position 5: two runs, A and B.
+- One's Own Exile (3086720), 012 position 6: two runs, A and B.
+- Fallout Shelter (588430), 012 position 6: one run (only C0, C1 and
+  C7; its calls return 0, so it shows no flag).
+
+Order: Cartapli A, One's Own Exile A, Fallout Shelter, Cartapli B, One's
+Own Exile B (`run.sh` keeps at least 1 minute between starts, and its
+account check, `check_account.py`, runs before each). Runs A and B of a
+game must be consecutive starts of that game in `starts.log`. Bongo Cat
+is not run (013 37 comes first, so C2 cannot hold), nor Pixel Puzzles
+(013 1 gets the same address between the calls; at most three games).
+
+**Assumptions:**
+
+- A1: a `bool`, an enum or an 8- to 32-bit argument arrives with the
+  upper 32 bits of its register zero (experiments 23, 24, 31, 32).
+- A3: a pointer a function writes through is NULL or an address of at
+  least 0x10000 (experiment 34).
+- A7: between two consecutive `run.sh` starts of a game, the account's
+  stats and achievements change only through calls that game makes in
+  those runs, and only through a call that gets the stat's or
+  achievement's name as text; a position with fewer than 50 logged calls
+  had all its calls logged (`LOG_FIRST` in `proxy.rs`).
+- A10: game code does not write the value 1 into the byte at the address
+  it passes in `r8` between calls of the position (a caller may clear an
+  output variable before a call, not set it); another call writes there
+  only if it got that address in `rdx`, `r8` or `r9`.
+- A11: the request the page requires before `GetGlobalStat`,
+  `GetGlobalStatHistory`, `GetAchievementAchievedPercent` and
+  `GetMostAchievedAchievementInfo` (`RequestGlobalStats` or
+  `RequestGlobalAchievementPercentages`) is needed again in each game
+  process: the official client keeps no global stats or percentages
+  from an earlier process (or from its own window) that would let these
+  functions succeed without a request in this process. The page does
+  not say so either way; this is an assumption. If it is wrong, C2 rules
+  out none of them: `GetGlobalStat` (`int64`) or
+  `GetAchievementAchievedPercent` (`float`) could return 1 without a
+  request here and write a total or a percentage at `r8`. C3 then holds
+  only if the lowest byte of every such value happens to be 0 or 1
+  (unlikely over 12 or 16 calls, not excluded), C5 can match because a
+  global total changes between runs, and C6 can match on two names'
+  values; a confirmation would then be wrong.
+
+**Predictions** (`tools/shim/experiments/043_achievement_flag_reads.py`;
+P is the game's position, CA Cartapli, OE One's Own Exile, FS Fallout
+Shelter):
+
+- C0 (every log): every position of every `STEAMUSERSTATS` interface has
+  fewer than 50 logged calls. For runs A and B of a game: different start
+  times and no other start of that game between them.
+- C1 (CA, OE): P is called; every call has a text at `rdx` and an `rdx`
+  with non-zero upper 32 bits, no text at `r8`, an `r8` of at least
+  0x10000 with non-zero upper 32 bits, and returns 0 or 1; every call
+  returning 1 has an `after r8` line with 16 bytes. (FS): P is called; at
+  least one call has a text at `rdx`; every call has no text at `r8`, an
+  `r8` as above, and returns 0 or 1.
+- C2 (CA, OE; A11): every `STEAMUSERSTATS` call before the first call of
+  P is 013 15 (CA), or 012 0, 14 or 15 (OE); at least one call of P
+  returns 1.
+- C3 (CA, OE): byte 0 after every call of P returning 1 is 0 or 1.
+- C5 (CA, OE; runs A and B): a linked name is a name given to P in both
+  runs and to no other logged call in either, whose first call of P
+  returns 1 in both runs with 16 bytes after. At least one linked name;
+  byte 0 equal in both runs for every linked name (else MISMATCH);
+  **match** when, for at least one linked name, bytes 1..3 differ between
+  the runs, **not decided** when they are equal for all.
+- C6 (CA, OE; either run): **match** when, at one address in `r8`, a call
+  of P returning 1 left byte 0 = 0 and a later call returning 1 left
+  byte 0 = 1, with no call of another position or interface between them
+  that got that address in `rdx`, `r8` or `r9`; else **not decided**.
+- C7 (CA, FS): at least one call of P with 0 < `r9` < 0x10000.
+
+Each log must be a different file recorded by `run.sh` in `starts.log`
+for one of the three games, two logs each for CA and OE, one for FS.
+Freshness (LOOP.md step 4): a log whose start is earlier than
+`PLAN_COMMITTED` (the local committer time of the commit with the final
+plan text, set in a follow-up commit after the review) is rejected;
+while it is `None`, every log is. `--self-check` runs made-up logs and a
+made-up `starts.log` in a temporary folder through every check and
+through the log checks (the unset plan time, a log given twice, a log of
+another game, a log started before the plan time, a missing game,
+another start between runs A and B), each with its exact message line;
+each case that changes one check asserts the exact lines of the checks
+that fail or are not decided, and that no other check line does.
+
+**Plan time** (`PLAN_COMMITTED`, local committer time of the plan
+after review, as `run.sh` writes `starts.log`): 2026-12-01 03:45:13
+(commit `b6a34c1` on `loop/plan-24-userstats-reads`). A log started
+earlier is rejected.
+
+**Reading, fixed now:**
+
+- Every check of an interface's games matches: that position is
+  confirmed `GetAchievement( const char *, bool * )` (under A1, A3, A7,
+  A10 and A11): 013 5 by Cartapli, 012 6 by One's Own Exile and Fallout
+  Shelter.
+- Nothing is a MISMATCH but C5 is not decided: the position becomes
+  "narrowed: GetAchievement or GetStat (experiment 43)" (if C6 matched).
+- Nothing is a MISMATCH but C6 is not decided (for example when none of
+  the game's achievements that the test account has unlocked comes after
+  a locked one in the game's order): the position becomes "narrowed:
+  GetAchievement or a function that writes nothing at r8 (experiment
+  43)"; among those taking a name first, `SetAchievement`,
+  `ClearAchievement`, `GetAchievementIcon`, `SetStat` (`float`),
+  `UpdateAvgRateStat` and `FindLeaderboard( const char
+  *pchLeaderboardName )` remain. `FindLeaderboard` returns a
+  `SteamAPICall_t` handle; C1 accepts results 0 and 1, and nothing
+  recorded or quoted from the page says which values a handle can take,
+  so its result type does not rule it out. If C5 is not decided either,
+  `GetStat` stays in that list too. A later pair of runs, after the test account
+  has unlocked an achievement by normal play, can decide C6.
+- C0 fails (a start between, too many calls): that game says nothing; it
+  may be repeated with a new pair of runs.
+- Any other MISMATCH: no status changes; the result is recorded with the
+  checks that failed. A C3 MISMATCH (byte 0 neither 0 nor 1 after a call
+  returning 1, with C1 matching) rules out `GetAchievement` for that
+  position.
+
+**What may be quoted** (ADR 0043, 0063): the script's output (counts,
+yes/no, match / not decided / MISMATCH), with what a C6 match implies
+(at least one locked and one unlocked achievement, see above). Never a
+byte at `r8`, an unlock flag or how many are set, a stat value, an
+address or a register value.
+
+**Result of experiment 43: not decided** (agent runs by the main session
+on 2026-12-01 after the plan time 03:45:13, proxy built from the plan
+branch at 755db51; logs recorded by `run.sh` with its default wait, in
+the plan's order: `observe-71196` Cartapli : Fold Quest A at 03:56,
+`observe-70744` One's Own Exile A at 03:59, `observe-54624` Fallout
+Shelter at 04:02, `observe-12384` Cartapli B at 04:05, `observe-56064`
+One's Own Exile B at about 04:08; `run.sh`'s account check ran before
+each start; no `rebornd` needed; all five loaded the proxy and closed
+normally; no input). Checked by the script
+(`043_achievement_flag_reads.py`, the five logs):
+
+```text
+observe-71196.log (Cartapli : Fold Quest) C0: at most 19 logged calls of one STEAMUSERSTATS position -> match
+observe-71196.log (Cartapli : Fold Quest) C1: 19 of 19 calls of 013 #5 with a name, an output address and result 0 or 1; 12 of 12 returning 1 with 16 bytes after -> match
+observe-71196.log (Cartapli : Fold Quest) C2: 1 STEAMUSERSTATS calls before the first, 0 of another position; 12 calls returning 1 -> match
+observe-71196.log (Cartapli : Fold Quest) C3: byte 0 is 0 or 1 after 12 of 12 calls returning 1 -> match
+observe-71196.log (Cartapli : Fold Quest) C6 (this run): a 0 and later a 1 at the same address: no
+observe-71196.log (Cartapli : Fold Quest) C7: 19 calls with a small non-zero r9 (no pointer) -> match
+observe-12384.log (Cartapli : Fold Quest) C0: at most 19 logged calls of one STEAMUSERSTATS position -> match
+observe-12384.log (Cartapli : Fold Quest) C1: 19 of 19 calls of 013 #5 with a name, an output address and result 0 or 1; 12 of 12 returning 1 with 16 bytes after -> match
+observe-12384.log (Cartapli : Fold Quest) C2: 1 STEAMUSERSTATS calls before the first, 0 of another position; 12 calls returning 1 -> match
+observe-12384.log (Cartapli : Fold Quest) C3: byte 0 is 0 or 1 after 12 of 12 calls returning 1 -> match
+observe-12384.log (Cartapli : Fold Quest) C6 (this run): a 0 and later a 1 at the same address: no
+observe-12384.log (Cartapli : Fold Quest) C7: 19 calls with a small non-zero r9 (no pointer) -> match
+Cartapli : Fold Quest runs A and B C0: starts differ: yes, other starts between: 0 -> match
+Cartapli : Fold Quest runs A and B C5: 12 linked names, byte 0 differs between the runs for 0, bytes 1..3 differ (byte 0 equal) for 0 -> not decided
+Cartapli : Fold Quest runs A and B C6: not decided
+observe-70744.log (One's Own Exile) C0: at most 16 logged calls of one STEAMUSERSTATS position -> match
+observe-70744.log (One's Own Exile) C1: 16 of 16 calls of 012 #6 with a name, an output address and result 0 or 1; 16 of 16 returning 1 with 16 bytes after -> match
+observe-70744.log (One's Own Exile) C2: 3 STEAMUSERSTATS calls before the first, 0 of another position; 16 calls returning 1 -> match
+observe-70744.log (One's Own Exile) C3: byte 0 is 0 or 1 after 16 of 16 calls returning 1 -> match
+observe-70744.log (One's Own Exile) C6 (this run): a 0 and later a 1 at the same address: no
+observe-56064.log (One's Own Exile) C0: at most 16 logged calls of one STEAMUSERSTATS position -> match
+observe-56064.log (One's Own Exile) C1: 16 of 16 calls of 012 #6 with a name, an output address and result 0 or 1; 16 of 16 returning 1 with 16 bytes after -> match
+observe-56064.log (One's Own Exile) C2: 3 STEAMUSERSTATS calls before the first, 0 of another position; 16 calls returning 1 -> match
+observe-56064.log (One's Own Exile) C3: byte 0 is 0 or 1 after 16 of 16 calls returning 1 -> match
+observe-56064.log (One's Own Exile) C6 (this run): a 0 and later a 1 at the same address: no
+One's Own Exile runs A and B C0: starts differ: yes, other starts between: 0 -> match
+One's Own Exile runs A and B C5: 16 linked names, byte 0 differs between the runs for 0, bytes 1..3 differ (byte 0 equal) for 16 -> match
+One's Own Exile runs A and B C6: not decided
+observe-54624.log (Fallout Shelter) C0: at most 35 logged calls of one STEAMUSERSTATS position -> match
+observe-54624.log (Fallout Shelter) C1: 35 calls of 012 #6, 27 with a name, 35 with an output address and result 0 or 1 -> match
+observe-54624.log (Fallout Shelter) C7: 27 calls with a small non-zero r9 (no pointer) -> match
+STEAMUSERSTATS_INTERFACE_VERSION013 position 5: not decided
+STEAMUSERSTATS_INTERFACE_VERSION012 position 6: not decided
+experiment 43: not decided
+```
+
+**Reading, as fixed beforehand.** Nothing is a MISMATCH: C0 to C3 and C7
+matched in every log they apply to, C0 also for both pairs of runs. C6
+is not decided in either game, so neither position is confirmed. By the
+plan's rule for an undecided C6:
+
+- **`STEAMUSERSTATS_INTERFACE_VERSION012` 6** (One's Own Exile, Fallout
+  Shelter): C5 matched for One's Own Exile (bytes 1..3 differed between
+  the runs for 16 linked names, byte 0 equal), which rules out `GetStat`
+  (`int32`, `float`) under A7. The position becomes "narrowed:
+  GetAchievement or a function that writes nothing at r8 (experiment
+  43)": `GetAchievement`, or among the functions taking a name first,
+  `SetAchievement`, `ClearAchievement`, `GetAchievementIcon`, `SetStat`
+  (`float`), `UpdateAvgRateStat` and `FindLeaderboard`.
+- **`STEAMUSERSTATS_INTERFACE_VERSION013` 5** (Cartapli : Fold Quest): C5
+  is not decided as well (bytes 1..3 equal for all 12 linked names), so
+  `GetStat` stays in that list: "narrowed: GetAchievement, GetStat or a
+  function that writes nothing at r8 (experiment 43)".
+- For both positions, as the table above fixes:
+  `GetAchievementAndUnlockTime` is ruled out by C7 (Cartapli for 013,
+  Fallout Shelter for 012); the global readers (`GetGlobalStat`,
+  `GetGlobalStatHistory`, `GetAchievementAchievedPercent`) by C2 under
+  A11; `GetMostAchievedAchievementInfo` and
+  `GetNextMostAchievedAchievementInfo` by C1 and C2.
+
+Nothing is confirmed, and no status says `GetAchievement` alone. Since
+C6 did not match, nothing about the test account's achievements follows
+from this output. C6 can only match once the test account has an
+achievement unlocked that comes after a locked one in the game's order;
+the agent never unlocks achievements (red line 4), so this changes only
+if the maintainer plays one of these games normally. A later pair of
+runs could then decide C6, as the plan says.
+
+## `STEAMREMOTESTORAGE_INTERFACE_VERSION014` and `016` position 13: no separating experiment (loop iteration 25)
+
+Gap rows `STEAMREMOTESTORAGE_INTERFACE_VERSION016` 13 (2 games) and
+`STEAMREMOTESTORAGE_INTERFACE_VERSION014` 13 (1 game). Page re-read
+2026-12-01: <https://partner.steamgames.com/doc/api/ISteamRemoteStorage>
+(one read; the text up to the callbacks). Experiment number 44 was
+reserved for this row and is **not used**: no experiment that only
+observes the game's own calls can rule out the other candidates (below).
+No game was run for this iteration.
+
+### What is recorded
+
+Every log of the recorder's data folder that has the position
+(`tools/shim/observelog.py`; argument registers as in experiment 7):
+
+- **Version 014, Cave Crawlers (2143030), 17 logs:** one call at about
+  1 s, the first remote storage call of the run. `rdx` is the text
+  `MainPlayerData.json`, `r8` an address on the game's stack (the same
+  low bits in every log, the upper bits differ), `r9` a leftover
+  (`0x8101010101010100` in 16 logs, 0x13 in one). The result is 1 in all
+  17. Then, in the same millisecond or the next: 21, 22, 15 (`GetFileSize`)
+  and 1 (`FileRead`) with the same name; in the 14 logs where the proxy
+  shows their results, both return the file's size (in the other 3 it
+  hides them as account data, ADR 0055); position 0 (`FileWrite`) with the
+  same name about 1.3 s later.
+- **Version 016, Bongo Cat (3419430), 8 logs, and Linsips (4301370), 10
+  logs:** one call at 0.7 to 1.6 s with the text `presets.json` (Bongo
+  Cat) or `progress.dat` (Linsips) in `rdx`; Bongo Cat's `r8` holds the
+  first eight bytes of the name as a number and `r9` is 0, Linsips' `r8`
+  is a heap address and `r9` is 0x40. The result is 0 in all 18. It is the
+  only remote storage call in each of these 18 logs: neither game calls
+  `GetFileSize`, `FileRead`, `FileWrite` or anything else of the
+  interface afterwards.
+- **The official client's cloud folders** (checked once at planning time,
+  yes/no only, ADR 0043): it has a cloud folder for Cave Crawlers, holding
+  `MainPlayerData.json`; it has **no folder at all** for Bongo Cat or
+  Linsips (no `remote` folder, no file of either name).
+
+### Every function on the page with the recorded shape
+
+A file name as text in `rdx`. If `r8` is an argument, also the functions
+with a file name and one more value. Three arguments need `r9` as a size
+or offset: Cave Crawlers' leftover `0x8101010101010100` and Bongo Cat's
+`r8` (text bytes, not an address) do not look like one, but Linsips' `r8`
+(a heap address) and `r9` = 0x40 do: a data pointer and a 64-byte size.
+So `FileWriteAsync( pchFile, pvData, cubData )` and
+`FileReadAsync( pchFile, nOffset, cubToRead )` fit 016's shape too (the
+last two rows; review of PR #79). `FileWrite` and `FileRead` are
+positions 0 and 1 of both versions. For each, what the page says for a
+file that exists and for one that does not:
+
+| Function (page) | Exists | Missing | 014 (result 1, file exists) | 016 (result 0, no file) |
+| --- | --- | --- | --- | --- |
+| `FileExists` | true | false | fits | fits |
+| `FilePersisted` | true if also in the cloud | false | fits | fits |
+| `FileForget` | true if forgotten | false | fits | fits |
+| `FileDelete` | true if deleted | false ("if the file did not exist") | ruled out: the game reads the file right after (`GetFileSize` and `FileRead` return its size in all 14 logs that show them) | fits |
+| `GetFileSize` | the size | 0 ("Returns 0 if the file does not exist") | ruled out: position 15 of 014 | fits |
+| `GetFileTimestamp` | Unix time of the last change | not said | ruled out: 1 is 1970, the file was written in 2026 (experiment 1) | not ruled out |
+| `GetSyncPlatforms` | bit field; the page calls "all" (0xffffffff) the default | not said | not ruled out: 1 is the Windows bit, which needs an earlier `SetSyncPlatforms` that no recording shows (a hint, not a rule) | not ruled out |
+| `FileShare` | a `SteamAPICall_t` | not said (the invalid value is not on this page) | ruled out: upper 32 bits zero, while every recorded call handle used them (experiment 23, C) | not ruled out |
+| `FileWriteStreamOpen` | a stream handle; `k_UGCFileStreamHandleInvalid` (all bits set) only for an invalid name or a full quota | a new stream handle | not ruled out: a handle 1 (no write chunk or close follows, which the page does not forbid) | not ruled out: a handle 0 is not the invalid value |
+| `SetSyncPlatforms( file, platforms )` (only if `r8` is an argument) | true ("if the file exists") | false | not ruled out | not ruled out |
+| `FileWriteAsync( pchFile, pvData, cubData )` (only if `r8` and `r9` are arguments) | a `SteamAPICall_t`; "If the target file already exists, it is overwritten" | a `SteamAPICall_t`; it "Creates a new file and asynchronously writes the raw byte data to the Steam Cloud"; `k_uAPICallInvalid` only for a file over 100 MiB, `cubData` below 0, `pvData` NULL, an invalid path or name, or a full quota | ruled out: a call handle 1 has the upper 32 bits zero (as for `FileShare`) | likely ruled out, an inference: if the call had succeeded, the file would exist afterwards, and the official client has no folder for Linsips. This assumes a successful write leaves the file in that folder; the page does not say where the official client keeps it, and it does not give the value of `k_uAPICallInvalid`, so the recorded 0 cannot be compared with it |
+| `FileReadAsync( pchFile, nOffset, cubToRead )` (only if `r8` and `r9` are arguments) | a `SteamAPICall_t` | `k_uAPICallInvalid` ("The file doesn't exist"); also for an invalid name, a size of 0 or less, a read past the end or a read already in progress | ruled out: a call handle 1 has the upper 32 bits zero (as for `FileShare`) | not ruled out: the file is missing, so the page predicts `k_uAPICallInvalid`; the page does not give its value (it only links to the steam_api page, not read here), so whether the recorded 0 is that value stays open |
+
+The earlier notes on this position ("Position 13: candidates …" for 014,
+loop iteration 7 for 016) listed only the functions that take a file name
+alone and, for 014, only those returning true or false; the last six
+rows above were not considered there. Lesson for the loop, again: a result
+of 0 or 1 fits handles and bit fields too.
+
+### Why no experiment separates them
+
+- **016:** for a file that does not exist, every function above returns
+  0 or false, `k_uAPICallInvalid` (`FileReadAsync`), or the page does
+  not say what it returns; `FileWriteAsync` would create the file, which
+  the official client does not have (the inference in the table). Both games ask
+  for a file that the official client does not have, and neither ever
+  writes it through the interface, so no run produces a file that
+  exists. Only an existing file separates `FileExists`, `FilePersisted`,
+  `FileForget`, `FileDelete` and `GetFileSize`; making one would mean
+  writing to the account's cloud, which the experiment must not do (only
+  the game's own calls are observed).
+- **014:** the file exists both locally and in the cloud, so `FileExists`,
+  `FilePersisted` and `FileForget` all return true. They differ only for a
+  file that is local but not in the cloud: that needs a forgotten file or
+  the cloud switched off for the account or the app, both changes of the
+  account's state. A `FileForget` at every start would leave no trace a
+  read could see: the page says the file "remains accessible from the
+  API" (the reads after it succeed either way) and that `FileWrite` "will
+  resynchronize it in the Cloud", which the game does 1.3 s later and at
+  exit, so the cloud listing after a run is the same for all three.
+  `GetSyncPlatforms`, `FileWriteStreamOpen` and `SetSyncPlatforms` would
+  need an output or a later call to tell them apart; position 13 has
+  none.
+- **Cloud shadow (ADR 0055, 0056):** the proxy compares `GetFileSize` and
+  `FileRead` with `rebornd`'s shadow folder; nothing compares existence. A
+  new shadow entry for position 13 ("is the name in the shadow folder")
+  would be cheap, but every candidate predicts the same answer (1 for
+  Cave Crawlers' saved file, 0 for a name the cloud does not list), so it
+  separates nothing. A READS note does not help either: no candidate
+  writes through an argument.
+- **The official client's own bookkeeping** of which files are kept in
+  the cloud is not read: no public source describes its format, and
+  reading it would be account data beyond yes/no.
+
+### Status
+
+- `STEAMREMOTESTORAGE_INTERFACE_VERSION014` 13 stays a **candidate**:
+  `FileExists`, `FilePersisted` or `FileForget`; also not ruled out by
+  the page: `GetSyncPlatforms`, `FileWriteStreamOpen`, `SetSyncPlatforms`.
+- `STEAMREMOTESTORAGE_INTERFACE_VERSION016` 13 stays a **candidate**:
+  any of the twelve functions in the table except `FileWriteAsync`
+  (likely ruled out, an inference); the recordings alone rule none of
+  them out.
+- Not in the shim: no meaning is confirmed, and several candidates change
+  what is stored or synced. An answer of 0 for a file Reborn's cloud does
+  not list would match every candidate's result in Bongo Cat and Linsips,
+  but the shim implements only confirmed meanings (ADR 0012), so it stays
+  a stop.
+- What would decide it, if it ever comes: a recorded game that calls the
+  position with a file that is local but not in the cloud, or a game that
+  writes the file itself and asks again later in the same run (for 016).
+  Both rows are skipped by the loop until such a recording exists
+  (`LOOP.md` step 1).
+
+## `SteamClient018` and `019` warning hook and position 7 (experiment 45)
+
+The "What stays open" item of experiment 40. `docs/shim/coverage.md` and
+`tools/shim/games.json` (2026-12-01): Gravitas (1067310) asks for
+`SteamClient018`, Dark Deception (332950) for `SteamClient019`; both rows
+34 are "candidate `SetWarningMessageHook`" and both rows 7 "narrowed:
+`SetLocalIPBinding` or `SetWarningMessageHook(null)` (experiment 24)",
+each game the only recorded one of its version. Page read again on
+2026-12-01 (one fetch):
+<https://partner.steamgames.com/doc/api/ISteamClient>; it lists the same
+31 functions as for experiment 40, among them `void
+SetWarningMessageHook( SteamAPIWarningMessageHook_t pFunction )`
+("Function pointer to the callback function.", "Passing NULL will
+unhook.") and `void SetLocalIPBinding( uint32 unIP, uint16 usPort )`
+("Set the local IP and Port to bind to.", "This must be set before
+calling CreateLocalUser!"). Argument registers as in experiment 7.
+
+### What is recorded
+
+As in the table of experiment 40 (9 Gravitas logs, 14 Dark Deception
+logs): 34 is called exactly once per run, about 60 to 70 ms in, with
+`rdx` in the module range (upper bits 0x7ffd or 0x7ffe) and a wide `r8`
+(a heap address); `rax` 0; never with `rdx` 0. 7 is called once per run,
+about 15 ms after 34 and right before 3 (`CreateLocalUser`, experiment
+24), with `rdx` 0, `r8` 0x1e62 and `r9` a stack address; `rax` an address
+in `steamclient64` (a leftover). Re-checked on the last `run.sh` log of
+each game (`observe-51924` Gravitas, `observe-67144` Dark Deception, both
+2026-12-01) with the script below, plan time lifted (see "Already seen").
+
+### Every function of the page against the recorded shape of 34
+
+The elimination of experiment 40 holds unchanged for these versions; it
+needs no position confirmed elsewhere:
+
+| Function (page) | Ruled out for 34 by (experiment 45) |
+| --- | --- |
+| `SetWarningMessageHook` | fits W1 and W2 (a function) |
+| the 21 `GetISteam…` accessors with user, pipe, version text | W1 (no text at `r9`) |
+| `GetISteamUtils` (pipe, text) | W1 (no text at `r8`; `rdx` wide, not an `int32` pipe, A1) |
+| `BReleaseSteamPipe`, `ConnectToGlobalUser` (pipe), `ReleaseUser` (pipe, user), `SetLocalIPBinding` (`uint32`, `uint16`) | W1 under A1 (first `rdx` wide) |
+| `CreateLocalUser` (`HSteamPipe *`, `EAccountType`) | W3 under A1 (a wide `r8` is not an enum); also W2 (`HSteamPipe *` points to data, not code) |
+| `CreateSteamPipe`, `BShutdownIfAllPipesClosed`, `GetIPCCallCount` (no arguments) | W2 under A2 |
+
+So a full match confirms 34 under A1 and A2 only, as in experiment 40.
+The elimination holds only against the functions on the public page: the
+page names no interface versions, and 018 and 019 contain functions that
+are not on it (position 38 takes `SteamInput001` and returns an object,
+experiment 24), so a function missing from the page is not ruled out, for
+34 or for 7.
+
+### Position 7: what experiment 45 can and cannot say
+
+Nothing recorded at 7 separates `SetLocalIPBinding` from
+`SetWarningMessageHook` with a null pointer: both return nothing, `rdx`
+0 is a valid IP for the first and "Passing NULL will unhook" for the
+second, a set `r8` and `r9` may be leftovers for a one-argument function,
+and the order before 3 fits the page's note on `SetLocalIPBinding`
+without ruling out the other. Confirming 34 as `SetWarningMessageHook`
+leaves 7 with `SetLocalIPBinding` **only under two extra assumptions**:
+
+- A3: each function of the page holds at most one position of a version
+  (about the compiled interface, not from the page).
+- A4: a function with a `uint32` result writes it to `eax`, which clears
+  the upper 32 bits of `rax` (x64 zero-extends 32-bit register writes; an
+  assumption about the compiled code, not from the page). This is the
+  result assumption of experiment 24 (its table above, row
+  `GetIPCCallCount`: "(7) has non-zero upper 32 bits, which a `uint32`
+  result written to `eax` would clear").
+
+With A3 and 34 confirmed, two functions of the page still fit 7 by its
+arguments: `SetLocalIPBinding` and `GetIPCCallCount` (no arguments, so
+`rdx` 0 and the set `r8` and `r9` are leftovers; it holds no other
+position of 018 or 019, so A3 does not remove it). Only A4, with 7's
+`rax` wide, rules out `GetIPCCallCount`.
+
+Neither assumption is new in substance. Experiment 24 narrowed 7 to two
+through both: through A3 for the other functions that fit `rdx` 0 by
+shape but already hold other positions of 018 and 019 (for example
+`ReleaseUser`, confirmed at 4, would take pipe 0 and user 0x1e62;
+`CreateLocalUser`, confirmed at 3, a null pointer), which it did not
+state; and through A4 for `GetIPCCallCount`, which it stated. Experiment
+45 states both and applies A3 once more, to `SetWarningMessageHook`; W5
+checks the wide `rax` that A4 needs on the fresh logs. Experiment 45 does
+not test A3 or A4 and cannot.
+
+**Reading, fixed before the runs:**
+
+- W0 to W4 match in both games (every log check passing): `SteamClient018`
+  34 and `SteamClient019` 34 are confirmed as "`SetWarningMessageHook`
+  (experiment 45, under A1 and A2)".
+- In addition W5 matches in both games: `SteamClient018` 7 and
+  `SteamClient019` 7 are recorded as "`SetLocalIPBinding` (experiments 24
+  and 45, under A1, A2, A3 and A4)". `meanings.md`, `status.json` and any
+  shim comment must carry that wording, A3 and A4 included: it is a
+  confirmation that rests on A3 and A4, not on a separating observation.
+- W0 to W4 match but W5 does not (in either game): 34 is confirmed as
+  above; 7 stays "narrowed: `SetLocalIPBinding` or
+  `SetWarningMessageHook(null)` (experiment 24)", with the W5 mismatch
+  noted here.
+- Any of W0 to W4 mismatches: 34 stays a candidate and 7 stays narrowed,
+  the mismatch noted here; a mismatch of only W2 leaves 34 "narrowed:
+  `SetWarningMessageHook` or `GetIPCCallCount`" (as fixed for experiment
+  40; `CreateSteamPipe` and `BShutdownIfAllPipesClosed` are confirmed at 0
+  and 23 of these versions, which uses A3 as well).
+
+The script prints the reading of 7 as its last line, so it follows from
+the output and not from a later choice.
+
+### Experiment 45 (planned 2026-12-01, before the runs)
+
+**Needs READS** (`crates/shim-observe`, ADR 0053 and 0058), added on this
+plan's branch: `("SteamClient018", 34, Read::Executable("rdx"))` and
+`("SteamClient019", 34, Read::Executable("rdx"))`, with the test
+`experiment_45_reads` (34 read; 7 and the confirmed positions not; 3
+keeping its output bytes of experiment 24). As for experiment 40 only the
+page protection at `rdx` is asked for (`VirtualQuery`); no byte is read,
+no account data. No change to `reborn-shim-protocol`; no new ADR (the
+read kind exists since ADR 0058).
+
+**Assumptions:** A1 and A2 as in experiment 40; A3 and A4 above, only
+for the reading of 7.
+
+**Predictions** (`tools/shim/experiments/045_client_warning_hook_018_019.py`),
+per game, `V` its version (`SteamClient018` Gravitas, `SteamClient019`
+Dark Deception):
+
+- W0: the game asked for `V` (`observelog.first_steam_client`).
+- W1: `V` position 34 is called at least once; the first call's `rdx` is
+  wide; every call's `rdx` is 0 or wide; no call has a text at `rdx`,
+  `r8` or `r9`. (Every earlier run made exactly one call, never NULL; the
+  count is printed, not predicted, so a later NULL call would still fit.)
+- W2: the first call, and every call with a non-zero `rdx`, logged
+  exactly `after rdx: executable (outside steamclient64)`; every call with
+  `rdx` 0 logged exactly `after rdx: not executable`. With one call per
+  run the NULL branch is most likely not exercised; W2 does not need it.
+- W3: at least one call of 34 has a wide `r8`.
+- W4: every call of 34 returned (a result line); its value is not
+  predicted.
+- W5 (for the reading of 7 only): `V` position 7 is called exactly once,
+  with `rdx` 0 and `r8` at most 0xffff, returns with a wide `rax` (upper
+  32 bits non-zero, what A4 needs to rule out `GetIPCCallCount`), and is
+  on a log line before the first call of `V` position 3 (experiment 24's
+  B, on the fresh logs).
+
+The script rejects a log given twice, maps each log to its game through
+`starts.log` (`observelog.app_of`), needs one log of each of the two
+games and rejects a log whose start (`observelog.start_of`) is earlier
+than the plan commit (`PLAN_COMMITTED`, the local committer time of the
+final plan commit on `loop/plan-26-hook-018-019`, set in a follow-up
+commit: 2026-12-01 04:20:21, commit `fdad68c`, the plan after review). It
+prints only positions, counts, yes/no and match/MISMATCH, no address,
+register value or text. `--self-check` writes made-up logs and
+a made-up `starts.log` to a temporary folder (`LOCALAPPDATA` pointed
+there and restored after) and runs `main` on them: the plan time unset, a
+duplicate log, a wrong game, the same game twice, a start before the plan
+time, a log missing from `starts.log`, one game only, and one case for
+each way W0 to W5 can fail (W5 including a narrow `rax` at 7, after which
+7 stays narrowed), each with the exact lines it must print and
+no other MISMATCH line, plus both readings of 7.
+
+**Already seen** (plan time lifted, on `observe-51924` Gravitas and
+`observe-67144` Dark Deception): W0, W1, W3, W4 and W5 match in both (W5
+re-checked with its `rax` condition after review); W2
+mismatches in both ("1 calls without the expected 'after rdx' line"), as
+expected without the new reads; the last line is "position 7: stays
+narrowed …". The predictions were written from these logs, so they are
+not the test; only fresh runs after the plan commit are.
+
+**Runs** (proxy rebuilt from this branch first, `cargo build -p
+reborn-shim-observe`): `tools/shim/run.sh 1067310` (Gravitas) and
+`tools/shim/run.sh 332950` (Dark Deception), one run each with the
+default wait and the normal close request, at least one minute apart (ADR
+0045, 0052). The calls of 34, 7 and 3 happen in the first 150 ms, so no
+input and no longer wait are needed; no `rebornd` session is needed.
+
+**Conditions:**
+
+- Gravitas writes no `[S_API]` debug line (seen in experiment 15's runs,
+  above); `run.sh` then prints "no S_API line seen" and finds the log
+  through the game's processes. That is expected and not a failed run, as
+  long as `run.sh` writes the `log` line to `starts.log` (otherwise the
+  script rejects the log).
+- Dark Deception crashed once while closing (experiment 38,
+  `observe-12448`: Unreal crash reporter, access violation, no proxy or
+  `steamclient64` frame). A crash at close does not touch W0 to W5, which
+  read only the first 150 ms; the crash report is not sent, and a game
+  still running two minutes after the close request is handled under ADR
+  0060 as before. A run in which the game stopped before 34 returned would
+  show as a W4 mismatch and is reported, not silently replaced by a repeat.
+
+**What stays open:**
+
+- A3 and A4 themselves; no recording can show them, and the reading of 7
+  says so.
+- Whether the game ever receives a message through the hook (as for
+  experiment 40).
+- `SteamClient019` 38 (`SteamInput001` objects, no page function).
+
+**Result of experiment 45: match** (agent runs by the main session on
+2026-12-01 after the plan time 04:20:21, proxy built from the plan branch
+at `13441bd`; logs recorded by `run.sh` with the default wait:
+`observe-55572` Gravitas (about 04:21; no `[S_API]` line, as the
+conditions expected, and `run.sh` found the log through the game's
+processes), `observe-20376` Dark Deception (04:23); no `rebornd`; both
+games closed normally after the close request, Dark Deception without a
+crash; no input), checked by the script:
+
+```text
+observe-55572.log (Gravitas) W0: asked for SteamClient018, expected SteamClient018 -> match
+observe-55572.log (Gravitas) W1: 1 calls of position 34 (0 with rdx 0), first rdx wide: yes, 0 with a missing or 32-bit non-zero rdx, 0 with a text -> match
+observe-55572.log (Gravitas) W2: first call executable outside steamclient64: yes, 0 calls without the expected 'after rdx' line -> match
+observe-55572.log (Gravitas) W3: 1 calls with a wide r8 -> match
+observe-55572.log (Gravitas) W4: 0 calls without a result line -> match
+observe-55572.log (Gravitas) W5: 1 calls of position 7, rdx 0 and r8 at most 0xffff: yes, rax wide: yes, before the first call of position 3: yes -> match
+observe-55572.log (Gravitas) W0 to W4: match
+observe-20376.log (Dark Deception) W0: asked for SteamClient019, expected SteamClient019 -> match
+observe-20376.log (Dark Deception) W1: 1 calls of position 34 (0 with rdx 0), first rdx wide: yes, 0 with a missing or 32-bit non-zero rdx, 0 with a text -> match
+observe-20376.log (Dark Deception) W2: first call executable outside steamclient64: yes, 0 calls without the expected 'after rdx' line -> match
+observe-20376.log (Dark Deception) W3: 1 calls with a wide r8 -> match
+observe-20376.log (Dark Deception) W4: 0 calls without a result line -> match
+observe-20376.log (Dark Deception) W5: 1 calls of position 7, rdx 0 and r8 at most 0xffff: yes, rax wide: yes, before the first call of position 3: yes -> match
+observe-20376.log (Dark Deception) W0 to W4: match
+experiment 45: match
+position 7: SetLocalIPBinding (experiments 24 and 45, under A1, A2, A3 and A4)
+```
+
+As fixed beforehand:
+
+- W0 to W4 matched in both games, so `SteamClient018` 34 and
+  `SteamClient019` 34 are confirmed as "`SetWarningMessageHook`
+  (experiment 45, under A1 and A2)". As expected the NULL branch of W2
+  was not exercised (one call per run, never NULL), and, as in experiment
+  40, a false A2 (a stale code pointer left in `rdx` before a call
+  without arguments) is not detectable here.
+- W5 matched in both games as well, so `SteamClient018` 7 and
+  `SteamClient019` 7 are recorded as "`SetLocalIPBinding` (experiments 24
+  and 45, under A1, A2, A3 and A4)", each assumption doing this:
+  - A1 and A2: 34 is the hook (above);
+  - A3 (each function of the page holds at most one position of a
+    version): with the hook at 34, `SetWarningMessageHook(null)` no longer
+    fits 7, and neither do the functions confirmed at other positions of
+    018 and 019;
+  - A4 (a `uint32` result clears the upper 32 bits of `rax`): 7's wide
+    `rax`, checked again by W5 on the fresh logs, rules out
+    `GetIPCCallCount`.
+
+  It is a confirmation that rests on A3 and A4, not on a separating
+  observation; the script's last line says so.
+
+Valve's page, read once more on 2026-12-01 for the shim answer (one
+fetch), gives `void SetLocalIPBinding( uint32 unIP, uint16 usPort )` and
+`void SetWarningMessageHook( SteamAPIWarningMessageHook_t pFunction )`:
+neither has a result, so the wide `rax` at 7 is a leftover, as noted
+above.
+
+**In the shim since 2026-12-01** (`crates/shim/src/objects.rs`): 018 and
+019 position 34 use `client_set_warning_message_hook`, the function of
+experiment 40 (accepts the hook or NULL, returns nothing, never calls or
+stores it; Reborn's choice). Position 7 is `set_local_ip_binding`: it
+accepts the IP and port and returns nothing. Reborn does not bind sockets
+for the game, and the shim has no game server connection to bind, so
+ignoring the values is Reborn's choice, not a recorded behaviour (no
+recording shows what the official client does with them). The order
+before 3 (`CreateLocalUser`) is not checked: the page's "must be set
+before" is a rule for the caller. No proxy shadow entry for either: both
+return nothing, so there is no result to compare.
+
 ## `STEAMUSERSTATS_INTERFACE_VERSION012` position 10: `StoreStats` or `ResetAllStats` (loop iteration 28)
 
 Row of `gaps.md`: position 10, 3 games, "narrowed: StoreStats or

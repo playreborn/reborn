@@ -6,7 +6,7 @@ saves on a computer where the official Steam client was never
 installed. Written for people, not for tools; the detailed records are
 linked at the end.
 
-**Last updated:** 2026-12-01 (proxy answer mode for `GetCurrentBatteryPower` and `SteamInput006` `Init` after experiment 52; experiment 51: `GetIPCountry` and `GetSteamUILanguage` confirmed for `SteamUtils010` 4 and 23, 17 narrowed with no separating experiment, 10, 18 and 26 not run while The Thief waits for an update; no shim answer, the country is location data from Valve and Reborn has no UI language setting yet; experiment 48: `GetSteamID` confirmed for `SteamUser021` position 2 in Baldi's Basics and HoloCure, and answered by the shim like `020` and `023`; `SteamUser022` not run, the game waits for an update; experiment 47: `GetResultItems` and `GetItemDefinitionIDs` confirmed for `STEAMINVENTORY_INTERFACE_V003` 1 and 21; 6, 11, 13 and the callbacks 4700 and 4701 mismatched and stay open; no shim answer, both need an inventory request to Valve; experiment 44: `RequestGlobalStats` and `GetGlobalStat` confirmed for `STEAMUSERSTATS_INTERFACE_VERSION013` 37 and 39, and callback 1112 as "global stats received"; no shim answer, it needs a global-stats request to Valve; experiment 45: `SetWarningMessageHook` confirmed on `SteamClient018` and `019` 34, and position 7 recorded as `SetLocalIPBinding` under A1 to A4; the shim answers all four, so Gravitas and Dark Deception no longer stop at 7 or 34; the shim answers `GetSteamID`, `SteamUser020` and `023` position 2, with the account's Steam ID from `rebornd`, ADR 0068; experiment 41: `GetCurrentGameLanguage` confirmed and answered by the shim; experiment 40: `SetWarningMessageHook` confirmed on `SteamClient020`, `021`, `023` and answered by the shim; experiment 38: `GetSteamID` confirmed for `SteamUser020` and `023` position 2, and bytes 4..20 of the stats callback 0x44d; the shim answers controller `RunFrame` and `SteamInput006` `Init`).
+**Last updated:** 2026-12-01 (proxy answer mode for `GetCurrentBatteryPower` after experiment 52, `SteamInput006` `Init` stays shadow-only in the proxy until a planned answer-mode experiment; experiment 52: shadow mode matched under a plan for `SteamInput006` `Init` in three games and the battery level (`SteamUtils010` 14, on AC power) in five, so answer mode may follow for both in separate reviewed PRs; `GetCurrentGameLanguage` matched in its only two recorded callers and stays shadow-only; experiment 51: `GetIPCountry` and `GetSteamUILanguage` confirmed for `SteamUtils010` 4 and 23, 17 narrowed with no separating experiment, 10, 18 and 26 not run while The Thief waits for an update; no shim answer, the country is location data from Valve and Reborn has no UI language setting yet; experiment 48: `GetSteamID` confirmed for `SteamUser021` position 2 in Baldi's Basics and HoloCure, and answered by the shim like `020` and `023`; `SteamUser022` not run, the game waits for an update; experiment 47: `GetResultItems` and `GetItemDefinitionIDs` confirmed for `STEAMINVENTORY_INTERFACE_V003` 1 and 21; 6, 11, 13 and the callbacks 4700 and 4701 mismatched and stay open; no shim answer, both need an inventory request to Valve; experiment 44: `RequestGlobalStats` and `GetGlobalStat` confirmed for `STEAMUSERSTATS_INTERFACE_VERSION013` 37 and 39, and callback 1112 as "global stats received"; no shim answer, it needs a global-stats request to Valve; experiment 45: `SetWarningMessageHook` confirmed on `SteamClient018` and `019` 34, and position 7 recorded as `SetLocalIPBinding` under A1 to A4; the shim answers all four, so Gravitas and Dark Deception no longer stop at 7 or 34; the shim answers `GetSteamID`, `SteamUser020` and `023` position 2, with the account's Steam ID from `rebornd`, ADR 0068; experiment 41: `GetCurrentGameLanguage` confirmed and answered by the shim; experiment 40: `SetWarningMessageHook` confirmed on `SteamClient020`, `021`, `023` and answered by the shim; experiment 38: `GetSteamID` confirmed for `SteamUser020` and `023` position 2, and bytes 4..20 of the stats callback 0x44d; the shim answers controller `RunFrame` and `SteamInput006` `Init`).
 
 ## In one sentence
 
@@ -57,10 +57,13 @@ first two rows are counts from [`coverage.md`](coverage.md).
     handed out over that pipe yet; the warning hook at 34 (experiment 45)
     and the local IP binding at 7 (experiment 45, under A1 to A4), both
     accepted and ignored (Reborn's choice);
-  - `SteamUtils009`, `010`: the app ID and the battery level;
+  - `SteamUtils009`, `010`: the app ID and the battery level (`010`
+    battery level shadow-matched in five games by experiment 52, on AC
+    power);
   - `SteamController007`, `008` and `SteamInput006`: the per-frame
     `RunFrame` (does nothing: the shim reads no controllers yet) and
-    `SteamInput006` `Init` (true); every other controller position, such
+    `SteamInput006` `Init` (true; shadow-matched in three games by
+    experiment 52); every other controller position, such
     as listing connected controllers, still stops the game, and
     `SteamInput001` has no object;
   - `STEAMAPPS_INTERFACE_VERSION008` position 0 (`BIsSubscribed`): whether
@@ -68,7 +71,8 @@ first two rows are counts from [`coverage.md`](coverage.md).
     the first real account data in the shim); position 4
     (`GetCurrentGameLanguage`): the language the official client keeps
     for the game in its app manifest (no manifest language stops the
-    game); every other position of that object, DLC included, still
+    game; shadow-matched in its only two recorded callers by experiment
+    52); every other position of that object, DLC included, still
     stops the game;
   - `SteamUser020`, `021` and `023` position 2 (`GetSteamID`): the
     account's Steam ID, asked from `rebornd` per call (ADR 0068; confirmed

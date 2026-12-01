@@ -24,6 +24,15 @@ first, so the maintainer can read a day's work quickly and stop anything.
   them in shadow mode in 5 of 5 and 3 of 3 games; the OK decided by the
   agent under ADR 0060. `GameLanguage` (two games), `SteamUtils009` 14
   and the Steam ID stay shadow-only. No run.
+- 2026-12-01: experiment 52 (PR #92, shadow validation): match.
+  `InputInit` (`SteamInput006` 0) matched in 3 of 3 games (Baldi's
+  Basics, Chronigma, HoloCure) and `BatteryPower` (`SteamUtils010` 14,
+  on AC power) in 5 of 5: the three-game condition is met; answer mode
+  for each may follow as a separate reviewed PR. `GameLanguage`
+  (`STEAMAPPS_INTERFACE_VERSION008` 4) matched in 2 of 2 (Fallout
+  Shelter, Linsips, the only recorded callers): stays shadow-only until
+  a third caller is recorded. Five runs, no input, no `rebornd`, no
+  dialog; no mismatch. Plan time 2026-12-01 07:08:07.
 - 2026-12-01: loop iteration 36 (branch `loop/survey-36-single-rows`):
   survey of the remaining single-game "not known" rows, no run, no
   experiment (52 stays free). `SteamNetworking005` 7: candidate, narrowed

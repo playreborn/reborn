@@ -6586,3 +6586,194 @@ is unset. The plans' predictions are unchanged; a later cutoff only
 rejects more logs. The `reborn_dev` prefix in `check_account.py` stays:
 it names the kind of account (a secondary test account, AGENTS.md
 section 6), not a person; decided by the agent under ADR 0060.
+
+## `SteamInput006` position 6: candidate `GetConnectedControllers` (loop iteration 23)
+
+The `SteamInput006` row of `gaps.md`: position 6, called by three games,
+candidate `GetConnectedControllers` since the first survey (positions 0
+`Init` and 3 `RunFrame` are confirmed, experiments 13 and 16). No game
+was run for this plan; the recordings below were read with
+`tools/shim/observelog.py`, and only shapes and counts are written here.
+
+### The recorded shape
+
+Every `observe-*.log` in Reborn's data folder with a call of position 6
+(2026-12-01): 21 logs, by their call pattern all of Baldi's Basics
+Classic Remastered (1712830),
+Chronigma (4051150) and HoloCure - Save the Fans! (2420510), the three
+games of the `gaps.md` row (their reference logs in `games.json` and
+the runs of experiments 12 and 13 among them).
+
+- **When:** Baldi's Basics calls it **once**, right after `Init` and its
+  first own `RunFrame` (`rdx` 1), about 117 ms after the proxy loaded,
+  and never again (1 call in each of 10 logs). Chronigma calls it
+  once per frame after `RunFrame` (52 to 65 logged calls per run);
+  HoloCure twice in a row after each `RunFrame` with `rdx` 1 (50 or 51
+  logged calls per run). The proxy logs calls 1 to 50 and every 10000th.
+- **`rdx`:** always an address-like value (upper 32 bits non-zero): one
+  heap address per run in Baldi's Basics and Chronigma; in HoloCure two
+  addresses close to the stack address `Init` saw in `r9`, alternating
+  between the two calls of a frame, while `r8` and `r9` stay the same.
+  The proxy's text rule (2 to 64 printable ASCII characters and a NUL)
+  never found a text at `rdx`.
+- **`r8`, `r9`:** leftovers (HoloCure: the values of the `RunFrame` call
+  before it, `r9` 0).
+- **Result:** `rax` exactly 0 in all 637 calls.
+- **Other controller calls:** these games call no `SteamInput006`
+  position other than 0, 3 and 6 and no `SteamController008` position
+  other than 2 (confirmed `RunFrame`); no other `SteamInput` or
+  `SteamController` version. So no call of these runs ever returned or
+  wrote a controller, action set or action handle.
+- **No controller** was connected in any of these runs, as far as known.
+
+### Every function of the page against the recorded shape
+
+<https://partner.steamgames.com/doc/api/ISteamInput>, read on 2026-12-01
+(its constants name `SteamInput007`; `STEAM_INPUT_MAX_COUNT` is 16,
+`STEAM_INPUT_HANDLE_ALL_CONTROLLERS` is UINT64_MAX, and `InputHandle_t`
+and the action handle types are `uint64`). The page lists 48 functions.
+`GetConnectedControllers(InputHandle_t *handlesOut)` "Enumerates currently
+connected Steam Input enabled devices by filling handlesOut with
+controller handles"; `handlesOut` "must point to a STEAM_INPUT_MAX_COUNT
+sized array of InputHandle_t"; it returns "The number of handles written
+to `handlesOut`". With no controller that is 0, which is what was
+recorded, and the array may well stay untouched.
+
+The others, grouped by what rules them out (assumptions A1 to A6 below):
+
+- **First argument a bool, int, uint32 or enum** (A1; `rdx` is 64-bit):
+  `BWaitForData`, `GetControllerForGamepadIndex`,
+  `GetGlyphForActionOrigin_Legacy`, `GetGlyphForXboxOrigin`,
+  `GetGlyphPNGForActionOrigin`, `GetGlyphSVGForActionOrigin`,
+  `GetStringForActionOrigin`, `GetStringForXboxOrigin`,
+  `TranslateActionOrigin` (9).
+- **A struct result** (A2: returned through `rdx`, `rax` would equal
+  `rdx`, not 0; if returned in a register, `rdx` is the handle, see the
+  next group): `GetAnalogActionData`, `GetDigitalActionData`,
+  `GetMotionData` (3).
+- **First argument a handle** (A3: no call gave the game one, and `rdx`
+  is not UINT64_MAX): `ActivateActionSet`, `ActivateActionSetLayer`,
+  `DeactivateActionSetLayer`, `DeactivateAllActionSetLayers`,
+  `GetActiveActionSetLayers`, `GetAnalogActionOrigins`,
+  `GetCurrentActionSet`, `GetDigitalActionOrigins`,
+  `GetGamepadIndexForController`, `GetInputTypeForHandle`,
+  `GetStringForAnalogActionName`, `GetStringForDigitalActionName`,
+  `Legacy_TriggerHapticPulse`, `Legacy_TriggerRepeatedHapticPulse`,
+  `SetDualSenseTriggerEffect`, `SetLEDColor`, `ShowBindingPanel`,
+  `StopAnalogActionMomentum`, `TriggerSimpleHapticEvent`,
+  `TriggerVibration`, `TriggerVibrationExtended`,
+  `GetActionOriginFromXboxOrigin`, `GetDeviceBindingRevision`,
+  `GetRemotePlaySessionID` (24).
+- **A name text** (A4; needs the new read, prediction P5):
+  `GetActionSetHandle`, `GetAnalogActionHandle`,
+  `GetDigitalActionHandle` (3).
+- **Set-up or tear-down, not called every frame** (A5):
+  `Shutdown`, `EnableDeviceCallbacks`, `EnableActionEventCallbacks`,
+  `SetInputActionManifestFilePath` (4).
+- **Other positions** (A6): `Init`, `RunFrame` (2).
+- **Left, not separable without a controller:**
+  `GetConnectedControllers`, `BNewDataAvailable` (no argument, returns
+  true or false: "Returns true if new data has been received since the
+  last time action data was accessed") and
+  `GetSessionInputConfigurationSettings` (no argument, returns a `uint16`
+  bitmask). For the two without arguments `rdx` would be a leftover, and
+  0 fits "no new data" and "no configuration type" just as well as "no
+  controller".
+
+So this experiment can at best **narrow** position 6 to these three. What
+would separate them is a run with a controller connected: a count from 1
+to 16 with as many non-zero handles at `rdx`, against true or false or a
+bitmask with nothing written. That needs the maintainer to connect a
+controller and is left to a later plan.
+
+### Experiment 42 (planned 2026-12-01, before the runs)
+
+**Needs `READS`** (`crates/shim-observe`, ADR 0043 and 0053), added on
+this plan's branch: `("SteamInput006", 6, Read::OutputBytes("rdx"))`, the
+first 16 bytes at the address `rdx` held, read after the return, only for
+logged calls. Why no candidate can hand back a ticket, a token, a
+password or an account identifier: `GetConnectedControllers` writes
+controller handles ("Consistently identifies a controller", the page),
+and the two other candidates left take no argument and write nothing.
+For those two `rdx` would be the game's own memory, so the bytes stay in
+the local log, the script prints only counts and yes or no about them,
+and `docs/shim/` quotes no byte. Decided by the agent under ADR 0053 and
+the maintainer's delegation (ADR 0060); the review pass checks the entry.
+No `PAYLOAD_LISTED` change, no protocol change.
+
+**Assumptions:**
+
+- A1: a bool, 8-, 16- or 32-bit argument (an enum included) arrives with
+  the upper 32 bits of its register zero (experiments 23, 24, 31, 32).
+- A2: a struct that is not returned in a register comes back through an
+  address the caller passes in `rdx` (after the object in `rcx`), which
+  is also returned in `rax` (Microsoft's x64 calling convention,
+  <https://learn.microsoft.com/en-us/cpp/build/x64-calling-convention>,
+  as recorded for `SteamUser` position 2).
+- A3: a game passes as a handle of this page only a value a call of
+  `SteamInput…` or `SteamController…` returned or wrote earlier in the
+  same run, or `STEAM_INPUT_HANDLE_ALL_CONTROLLERS`.
+- A4: a name a game passes to an action lookup is non-empty and starts
+  with a printable ASCII character, and the lookup does not change it.
+- A5: `Init`, `Shutdown`, `EnableDeviceCallbacks`,
+  `EnableActionEventCallbacks` and `SetInputActionManifestFilePath` are
+  not called again and again during play; a position called at least 20
+  times in a run with one `Init` is none of them.
+- A6: one position is one function.
+
+**Predictions** (`tools/shim/experiments/042_connected_controllers.py`),
+per log, for all three games:
+
+- P1: position 6 has at least 1 logged call (Baldi's Basics) or at least
+  20 (Chronigma, HoloCure); every call has a result line.
+- P2: every call returns exactly 0 in the whole `rax`.
+- P3: in every call `rdx` has non-zero upper 32 bits and is not
+  UINT64_MAX.
+- P4: the log calls no `SteamInput…` or `SteamController…` position
+  other than `SteamInput006` 0, 3, 6 and `SteamController008` 2, and no
+  `rdx` of position 6 equals a result an earlier call of those
+  interfaces returned.
+- P5: no call line of position 6 shows a text at `rdx`; every call has an
+  `after rdx->[…]` note (readable memory) and its 16 bytes are not the
+  start of a text (a printable ASCII byte first, then only printable
+  bytes up to a NUL or to the end of the 16).
+
+On the 21 existing logs (no read yet) P1 to P4 already hold and P5 fails
+only for the missing `after rdx` notes; the runs are needed for P5 and
+because LOOP.md step 4 accepts only logs started after the plan.
+
+Recorded without a verdict: the number of distinct `rdx` values and how
+many calls left 16 zero bytes. The script rejects a log given twice, a
+log whose game in `starts.log` is not one of the three or is given
+twice, and a log started before `PLAN_COMMITTED` (set in a follow-up
+commit; `None` until then rejects every log); it needs one log per game.
+`--self-check` runs made-up logs (4 that must match, 17 that must not,
+the privacy and command-line checks).
+
+**Reading, fixed beforehand:** all three logs match → position 6 is
+**narrowed to `GetConnectedControllers`, `BNewDataAvailable` or
+`GetSessionInputConfigurationSettings` (experiment 42)**, not confirmed;
+`status.json` keeps it a candidate and the shim answers nothing for it.
+A mismatch in P2 or P3, or in P5 through memory at `rdx` that is not
+readable, rules `GetConnectedControllers` out under the assumptions; a
+text start at `rdx` (P5) leaves the name lookups open; a mismatch in P1
+or P4 only means the run did not show what was needed.
+
+**Runs** (main session, under LOOP.md step 5; not by this plan's agent):
+one run each, started after the plan commit, with the proxy built from
+this branch (`cargo build -p reborn-shim-observe`; a proxy from another
+branch does not read `rdx`):
+
+- `tools/shim/run.sh 1712830` (Baldi's Basics Classic Remastered);
+- `tools/shim/run.sh 4051150` (Chronigma);
+- `tools/shim/run.sh 2420510` (HoloCure - Save the Fans!).
+
+The default wait is enough (all calls of interest come within the first
+two seconds and 20 frames). No input in any game (no controller, no
+keys); all three closed on the close request in experiments 12 and
+13. No call is asked for; every compared call is the game's own.
+No shadow entry is involved, so `rebornd` plays no part in the
+predictions. Then
+`python tools/shim/experiments/042_connected_controllers.py` with the
+three logs as full paths; its output may be quoted (it holds no byte,
+address or register value).

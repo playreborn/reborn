@@ -308,6 +308,13 @@ const READS: &[(&str, usize, Read)] = &[
     // was listed for experiment 32 too; since ADR 0059 (decision 2) it is
     // shadowed and its text is never logged ([`Shadow::AchievementName`]).
     ("STEAMUSERSTATS_INTERFACE_VERSION013", 23, Read::ResultText),
+    // `docs/shim/meanings.md`, experiment 42 (ADR 0053): candidate
+    // `GetConnectedControllers` writes controller handles into the array
+    // at the address in `rdx` (not account data). The other candidates
+    // left by the plan take no argument; for them `rdx` is the game's own
+    // memory, so the bytes stay in the local log and the script prints
+    // only yes or no about them.
+    ("SteamInput006", 6, Read::OutputBytes("rdx")),
 ];
 
 /// Reborn's own answer to a confirmed meaning (shadow mode, ADR 0046).
@@ -2755,6 +2762,45 @@ mod tests {
             after_for("STEAMUSERSTATS_INTERFACE_VERSION013", 15, &registers, 0),
             None
         );
+    }
+
+    #[test]
+    fn experiment_42_reads() {
+        let registers = saved(0x1111_0000, 0x2222_0000, 0x3333_0000);
+        let after = after_for("SteamInput006", 6, &registers, 0);
+        assert_eq!(
+            after,
+            Some(After::Bytes {
+                register: "rdx",
+                address: 0x1111_0000
+            })
+        );
+        assert_eq!(
+            after_for("SteamInput006", 3, &registers, 0),
+            None,
+            "RunFrame is not read"
+        );
+        assert_eq!(
+            after_for("SteamInput006", 0, &registers, 0),
+            None,
+            "Init is not read"
+        );
+        assert_eq!(
+            after_for("SteamInput001", 6, &registers, 0),
+            None,
+            "another version"
+        );
+        // Sixteen bytes of an array of two made-up handles, as the proxy
+        // logs them: four groups of four bytes, memory order.
+        let handles: [u64; 2] = [0x0102_0304_0506_0708, 0x1112_1314_1516_1718];
+        let line = describe_after(
+            2,
+            After::Bytes {
+                register: "rdx",
+                address: handles.as_ptr() as u64,
+            },
+        );
+        assert_eq!(line, "after rdx->[08070605 04030201 18171615 14131211]");
     }
 
     #[test]

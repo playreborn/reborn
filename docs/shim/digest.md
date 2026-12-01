@@ -32,6 +32,15 @@ first, so the maintainer can read a day's work quickly and stop anything.
   ruled out, an inference; review of PR #79). Both rows ended with "no
   separating experiment" and are skipped until a new recording
   (`LOOP.md` step 1, extended for this case).
+- 2026-12-01: experiment 43 **not decided** (PR #78, loop iteration
+  24): no MISMATCH, C6 not decided in Cartapli and One's Own Exile, so
+  nothing confirmed. `STEAMUSERSTATS_INTERFACE_VERSION012` 6 narrowed to
+  `GetAchievement` or a function that writes nothing at r8 (C5 matched
+  in One's Own Exile, `GetStat` ruled out); `…VERSION013` 5 narrowed to
+  `GetAchievement`, `GetStat` or such a function (C5 not decided in
+  Cartapli). C6 can only change after normal play by the maintainer (the
+  agent never unlocks achievements). Still 157 of 220 (M4 alone: 147 of
+  205, 72 %).
 - 2026-12-01: experiment 39 (PR #74): not decided. Pixel Puzzles matched
   (a value set at `STEAMUSERSTATS_INTERFACE_VERSION013` 3 in run A read
   back at 1 in run B); Bongo Cat not decided (run A set none of the names

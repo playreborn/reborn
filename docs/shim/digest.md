@@ -16,6 +16,12 @@ first, so the maintainer can read a day's work quickly and stop anything.
 
 ## Log
 
+- 2026-12-01: experiment 41 matched (PR #73, loop iteration 22):
+  `STEAMAPPS_INTERFACE_VERSION008` 4 confirmed as `GetCurrentGameLanguage`
+  (Fallout Shelter, Linsips; under A1 and A3). The shim answers it with
+  the app manifest's `UserConfig` -> `language` (stable pointer, stops
+  without a manifest language); proxy shadow entry (not run yet).
+  Position 6 stays a note. Now 152 of 220 (M4 alone: 142 of 205, 69 %).
 - 2026-12-01: LOOP step 7 (PR pending, branch `shim/answers-batch-1`): the
   shim answers `RunFrame` (`SteamController007`/`008` 2, `SteamInput006`
   3, experiment 16; no result) and `SteamInput006` 0 `Init` (experiment

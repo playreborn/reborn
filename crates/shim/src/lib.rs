@@ -50,8 +50,13 @@
 //!   game itself only, 2026-11-22): answered with `rebornd`'s
 //!   `AppOwnership` for the session's app (ADR 0055), lowest byte 1 or 0.
 //!   `Unavailable` or a lost daemon (after one reconnect, `session`) is
-//!   never turned into an answer: the process stops. Every other position
-//!   of the object, position 7 (DLC) included, stops. The object is handed
+//!   never turned into an answer: the process stops. Position 4,
+//!   `GetCurrentGameLanguage` (experiment 41, under A1 and A3, confirmed):
+//!   a stable pointer to the language name in the app manifest's
+//!   `UserConfig` -> `language` of the library the game's executable lies
+//!   in, read once per process; no manifest, no language or another shape
+//!   than one lower-case word stops the process (no made-up language).
+//!   Every other position of the object, 6 and 7 included, stops. The object is handed
 //!   out by `CreateInterface` and by every `SteamClient` getter position,
 //!   which hand out by text (recorded for this text: position 12 of 020,
 //!   15 of 021; the `SteamClient023` game asked for `…009`, which has no

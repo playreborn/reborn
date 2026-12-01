@@ -20,6 +20,18 @@ first, so the maintainer can read a day's work quickly and stop anything.
   sessions); the shim answers `GetSteamID` at `SteamUser020`/`023` 2
   only (experiment 38 repeat matched in three games). 021/022 and the
   0x44d callback not yet.
+- 2026-12-01: loop iteration 25 (branch `loop/plan-25-remote-storage-13`):
+  `STEAMREMOTESTORAGE_INTERFACE_VERSION016` 13 and `…VERSION014` 13: no
+  separating experiment. Bongo Cat and Linsips ask for a file the official
+  client does not have (every candidate returns 0 or is not described for
+  that); Cave Crawlers' file exists locally and in the cloud (true for
+  `FileExists`, `FilePersisted` and `FileForget` alike). Separating them
+  needs a write to the account's cloud. Experiment 44 not used; 014 13
+  also gains three candidates the earlier note had not ruled out, 016 13
+  gains `FileReadAsync` (not ruled out) and `FileWriteAsync` (likely
+  ruled out, an inference; review of PR #79). Both rows ended with "no
+  separating experiment" and are skipped until a new recording
+  (`LOOP.md` step 1, extended for this case).
 - 2026-12-01: experiment 43 **not decided** (PR #78, loop iteration
   24): no MISMATCH, C6 not decided in Cartapli and One's Own Exile, so
   nothing confirmed. `STEAMUSERSTATS_INTERFACE_VERSION012` 6 narrowed to

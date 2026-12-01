@@ -303,7 +303,7 @@
     ],
     "13": [
       "candidate",
-      "FileExists, FilePersisted or FileForget"
+      "FileExists, FilePersisted or FileForget; not ruled out: GetSyncPlatforms, FileWriteStreamOpen, SetSyncPlatforms (no separating experiment, loop iteration 25)"
     ]
   },
   "STEAMUSERSTATS_INTERFACE_VERSION011": {
@@ -547,7 +547,7 @@
   "STEAMREMOTESTORAGE_INTERFACE_VERSION016": {
     "13": [
       "candidate",
-      "a function taking only a file name (FileExists, FilePersisted, FileForget, FileDelete, GetFileSize and others)"
+      "a function taking a file name (FileExists, FilePersisted, FileForget, FileDelete, GetFileSize and six others incl. FileReadAsync; FileWriteAsync likely ruled out; no separating experiment, loop iteration 25)"
     ],
     "0": [
       "confirmed",

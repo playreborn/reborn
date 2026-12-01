@@ -18,11 +18,25 @@ first, so the maintainer can read a day's work quickly and stop anything.
   26 recorded calls (Cave Crawlers 17, Outcore 7, VPet-Simulator 2) return
   one and the same value in the decoder's range, whatever the arguments;
   no voice function is ever called. `GetPlayerSteamLevel` (one account,
-  also a constant), the enum functions (values not on the page) and the
-  `void` functions stay excluded by judgement only, and no observation
-  of the game's own calls changes that. Experiment 49 not used. Both rows
-  stay "narrowed: `GetVoiceOptimalSampleRate`" and are skipped until a
-  new recording (a game that uses voice).
+  also a constant), the enum functions (values not on the page), the
+  `void` functions and, for 023 only, `InitiateGameConnection` and the
+  ticket-handle functions (`GetAuthSessionTicket`,
+  `GetAuthTicketForWebApi`) stay excluded by judgement only, and no
+  observation of the game's own calls changes that. Experiment 49 not
+  used. Both rows stay "narrowed: `GetVoiceOptimalSampleRate`" and are
+  skipped until a new recording (a game that uses voice).
+- 2026-12-01: experiment 46 plan review (PR #82, loop iteration 28):
+  `STEAMUSERSTATS_INTERFACE_VERSION012` 10 corrected from the public page
+  alone (no run) to "narrowed: StoreStats, ResetAllStats or
+  GetTrophySpaceRequiredBeforeInstall"; the runs also wait for PR #78
+  (READS entry for 012 6) and a proxy rebuilt from it.
+- 2026-12-01: experiment 44 matched (PR #81, loop iteration 27): Coin
+  Maker runs A and B, Bongo Cat. `STEAMUSERSTATS_INTERFACE_VERSION013` 37
+  confirmed as `RequestGlobalStats`, callback 1112 as
+  `GlobalStatsReceived_t`, 39 as `GetGlobalStat` (overload not separated;
+  Coin Maker only), under A1 and W1 to W3. No shim answer: it needs a
+  `rebornd` global-stats request to Valve, a separate decision. Now 163
+  of 220 (M4 alone: 153 of 205, 75 %).
 - 2026-12-01: experiment 45 matched (PR #80, loop iteration 26):
   `SteamClient018`/`019` 34 confirmed as `SetWarningMessageHook` (Gravitas,
   Dark Deception; under A1 and A2); 7 recorded as `SetLocalIPBinding`

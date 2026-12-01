@@ -13,6 +13,12 @@ first, so the maintainer can read a day's work quickly and stop anything.
 
 ## Log
 
+- 2026-12-01: experiment 40 (PR #72): `SetWarningMessageHook` at
+  `SteamClient020` 34, `021` 32, `023` 30, match in Cave Crawlers, Bongo
+  Cat and Cartapli; confirmed under A1 and A2 (a false A2 is not
+  detectable here). The shim accepts the hook or NULL and never calls it
+  (Reborn's choice); no shadow entry (no result). 018/019 34 stay
+  candidates. 154 of 220 confirmed.
 - 2026-12-01: experiments 37 and 38 repeated with both clients on the
   test account (PR #76; binaries from `main` 1996c8e, a recorded
   deviation). 38: **match** in Dark Deception, Gravitas and A Park Full

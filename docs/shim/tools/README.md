@@ -159,9 +159,10 @@ ID reported; the app ID file written and removed by the session).
 Scripts the shim loop (`docs/shim/LOOP.md`) uses instead of typed steps:
 
 - `coverage.py`: regenerates the tables of `coverage.md` and `gaps.md`
-  from the reference runs in `games.json` (the M4 games and the `extra`
-  entries of ADR 0056) and the statuses in
-  `status.json`.
+  from the reference runs in `games.json` (the M4 games, the `extra`
+  entries of ADR 0056 and the `popular` entries of ADR 0071) and the
+  statuses in `status.json`; `--self-check` checks its counts and the
+  gap order on made-up data without reading logs or writing files.
 - `run.sh <app id>`: one observation run (arm, start through the official
   client, wait, close, disarm), with the limits of ADR 0045 kept in
   `starts.log` in Reborn's data folder. Run it from a normal terminal: in

@@ -72,3 +72,4 @@ it is accepted; a new ADR supersedes it instead.
 | [0068](0068-steam-id-in-the-shim.md) | The account's Steam ID in the shim | Accepted |
 | [0069](0069-output-bytes-before-and-after.md) | Output bytes read before and after a listed call | Accepted |
 | [0070](0070-closing-harmless-dialogs.md) | Closing harmless dialogs of the official client | Accepted |
+| [0071](0071-popular-games.md) | A second game list: popular games | Accepted |

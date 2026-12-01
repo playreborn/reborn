@@ -284,8 +284,8 @@
       "BIsSubscribedApp or BIsAppInstalled"
     ],
     "4": [
-      "candidate",
-      "GetCurrentGameLanguage or GetAvailableGameLanguages"
+      "confirmed",
+      "GetCurrentGameLanguage (experiment 41, under A1 and A3)"
     ]
   },
   "STEAMREMOTESTORAGE_INTERFACE_VERSION014": {

@@ -6600,7 +6600,7 @@ rejects more logs. The `reborn_dev` prefix in `check_account.py` stays:
 it names the kind of account (a secondary test account, AGENTS.md
 section 6), not a person; decided by the agent under ADR 0060.
 
-## `STEAMAPPS_INTERFACE_VERSION008` positions 4 and 6 (experiment 41, planned)
+## `STEAMAPPS_INTERFACE_VERSION008` positions 4 and 6 (experiment 41)
 
 - **Page:** <https://partner.steamgames.com/doc/api/ISteamApps>, read
   again 2026-12-01 (one fetch); its constant is still
@@ -6744,3 +6744,59 @@ or addresses. `--self-check` runs it on made-up logs.
 **Plan time:** 2026-12-01 03:01:06 (local committer time of commit
 f6fd01a on `loop/plan-22-apps-language`, the plan after review);
 `PLAN_COMMITTED` holds it, so only logs started later count.
+
+**Result of experiment 41: match** (agent runs by the main session on
+2026-12-01 after the plan time 03:01:06, proxy built from the plan branch
+at ed8f384; logs recorded by `run.sh` with its default wait:
+`observe-69620` Fallout Shelter at 03:18, `observe-20260` Linsips at
+03:21; no `rebornd` needed; both loaded the proxy and closed after the
+normal close request, after about 10 s and 5 s; no input, no language
+setting changed). Checked by the script:
+
+```text
+observe-69620.log (Fallout Shelter) L0: app info read: True, 6 supported languages, manifest language found: True, among them: True -> match
+observe-69620.log (Fallout Shelter) L1: 1 calls of 4, 1 returned, all results 64-bit: True, one note each: True -> match
+observe-69620.log (Fallout Shelter) L2: 1 texts, 0 without text, one lower-case word each: True, all the same: True, manifest language found: True, equal to it: True, texts with a comma: 0 -> match
+observe-69620.log (Fallout Shelter) reading: language name
+observe-20260.log (Linsips) L0: app info read: True, 2 supported languages, manifest language found: True, among them: True -> match
+observe-20260.log (Linsips) L1: 1 calls of 4, 1 returned, all results 64-bit: True, one note each: True -> match
+observe-20260.log (Linsips) L2: 1 texts, 0 without text, one lower-case word each: True, all the same: True, manifest language found: True, equal to it: True, texts with a comma: 0 -> match
+observe-20260.log (Linsips) reading: language name
+L3: the two manifests name different languages: True -> match
+reading: GetCurrentGameLanguage confirmed
+experiment 41: match
+```
+
+As fixed beforehand: L0 to L3 matched in both games, so
+`STEAMAPPS_INTERFACE_VERSION008` position 4 is confirmed as
+`GetCurrentGameLanguage` (experiment 41, under A1 and A3; A2 is no longer
+an assumption: L0 checked from the app info cache that both games offer
+more than one language, 6 and 2, so their lists would hold a comma, and
+no text had one). Every other function on the page was ruled out by the
+recorded shape above, `GetAvailableGameLanguages` by L2 with L0, and a
+constant text by L3 (the two manifests name different languages and
+each game returned its own). Position 6 stays an observation note as
+planned: no experiment, no shim answer, no shadow entry (ownership data,
+ADR 0055).
+
+**In the shim since 2026-12-01** (`crates/shim/src/objects.rs`,
+`current_game_language`, `game_language`): position 4 returns a pointer
+to a NUL-terminated language name that stays valid and the same for the
+process lifetime (computed once, as the recorded result was the same
+address in every call). The name is `UserConfig` -> `language` of the
+app manifest (A3) of the library the game's executable lies in
+(`<library>/steamapps/appmanifest_<app id>.acf` for an executable below
+`<library>/steamapps/common/<installdir>/`; the manifest's `appid` must
+be the session's app and its `installdir` the game's folder;
+`reborn_formats::app_manifest::game_language`), and it must be one word
+of `a`-`z` as L2 recorded. Without such a manifest or language, or with
+another shape, the process stops with the reason: no recorded behaviour
+says what the official client answers then, so no language is made up
+(no "english" fallback). Manifests Reborn writes have an empty
+`UserConfig`, so a game Reborn installed itself gets no answer until
+Reborn keeps a language setting. `rebornd` is not asked: the shim
+protocol has no language request. Shadow entry in the proxy
+(`Shadow::GameLanguage`, the same steps for the app given by
+`reborn-observe arm --app`, compared with the text the official client's
+result points to; the log says only match, mismatch or why not); not
+run yet.

@@ -466,6 +466,15 @@ const READS: &[(&str, usize, Read)] = &[
     // identifier. Result: `GetCurrentGameLanguage` confirmed; the read
     // stays as evidence next to the shadow entry in `SHADOWS`.
     ("STEAMAPPS_INTERFACE_VERSION008", 4, Read::ResultText),
+    // `docs/shim/meanings.md`, experiment 42 (ADR 0053; the same entry as
+    // PR #75): candidate `GetConnectedControllers` writes controller
+    // handles into the array at the address in `rdx` (not account data).
+    // Experiments 54 and 55 read the same 16 bytes again to see whether they
+    // stay as experiment 42 recorded them (zero) once `Init` is answered by
+    // Reborn; the scripts print only their kind. In experiment 55 they did
+    // (E4 matched in 3 of 3 games), so the read stays as evidence next to
+    // the `Init` entry in `ANSWERS`.
+    ("SteamInput006", 6, Read::OutputBytes("rdx")),
 ];
 
 /// Reborn's own answer to a confirmed meaning (shadow mode, ADR 0046).
@@ -666,6 +675,19 @@ const ANSWERS: &[(&str, usize, Shadow)] = &[
     // changes a shown battery level, never account data. Only `010`:
     // `SteamUtils009` 14 has matched in one game (Dark Deception).
     ("SteamUtils010", 14, Shadow::BatteryPower),
+    // `docs/shim/meanings.md`: confirmed `Init` (experiment 13, part B);
+    // shadow mode matched in 3 of 3 games in experiment 52 (PR #92).
+    // `Init` has side effects, so its answer mode needed a planned
+    // answer-mode run (ADR 0046): experiment 54 mismatched on its
+    // single-screenshot first-screen check in HoloCure only (recorded, not
+    // reinterpreted); its repeat, experiment 55 (PR #98), matched in 3 of 3
+    // games (Baldi's Basics Classic Remastered, Chronigma, HoloCure): the
+    // same other calls, results of positions 3 and 6 and first screen as
+    // with the official client's `Init`. Covers runs without a controller
+    // connected only; answering with a controller connected needs its own
+    // experiment. The OK decided by the main session under the
+    // maintainer's delegation of 2026-11-23 (ADR 0060).
+    ("SteamInput006", 0, Shadow::InputInit),
 ];
 
 /// The app ID given for shadow and answer mode, read once from the file
@@ -695,6 +717,16 @@ extern "C" fn answer_battery_power(_this: usize) -> u8 {
     battery_power()
 }
 
+/// Reborn's `SteamInput006` `Init` in answer mode: [`INPUT_INIT_ANSWER`]
+/// (true), the value shadow mode compared (experiment 52), in place of the
+/// official client's function (validated without a controller by
+/// experiment 55). Neither the object in `rcx` nor the true/false argument
+/// in `rdx` is needed (experiment 13 recorded `rdx` 0 or 1 and the result 1
+/// for both).
+extern "C" fn answer_input_init(_this: usize) -> u8 {
+    INPUT_INIT_ANSWER
+}
+
 /// The function that answers this call itself, if [`ANSWERS`] lists it and
 /// Reborn has the answer (ADR 0046).
 fn answer_for(interface: &str, slot: usize) -> Option<usize> {
@@ -704,12 +736,12 @@ fn answer_for(interface: &str, slot: usize) -> Option<usize> {
     match answer {
         Shadow::AppId => given_app_id().map(|_| answer_app_id as *const () as usize),
         Shadow::BatteryPower => Some(answer_battery_power as *const () as usize),
-        // Not in ANSWERS: `Init` has side effects (once the proxy answers
-        // it, the official client's input system is never initialised while
-        // the game keeps calling positions 3 and 6), so its first answer-mode
-        // run must be a planned experiment (ADR 0046; decision of the main
-        // session under ADR 0060, `docs/shim/meanings.md` experiment 52).
-        Shadow::InputInit => None,
+        // `Init` has side effects (once the proxy answers it, the official
+        // client's input system is never initialised while the game keeps
+        // calling positions 3 and 6); answered since experiment 55 matched
+        // in 3 of 3 games without a controller (ADR 0046,
+        // `docs/shim/meanings.md`).
+        Shadow::InputInit => Some(answer_input_init as *const () as usize),
         // Not in ANSWERS: shadow mode matched in two games only
         // (experiment 52), fewer than ADR 0046's three.
         Shadow::GameLanguage => None,
@@ -3350,6 +3382,46 @@ mod tests {
     }
 
     #[test]
+    fn experiments_54_55_reads() {
+        // The read of experiment 42 (PR #75), used again by experiments 54
+        // and 55.
+        let registers = saved(0x1111_0000, 0x2222_0000, 0x3333_0000);
+        assert_eq!(
+            after_for("SteamInput006", 6, &registers, 0),
+            Some(After::Bytes {
+                register: "rdx",
+                address: 0x1111_0000
+            })
+        );
+        assert_eq!(
+            after_for("SteamInput006", 3, &registers, 0),
+            None,
+            "RunFrame is not read"
+        );
+        assert_eq!(
+            after_for("SteamInput006", 0, &registers, 0),
+            None,
+            "Init is not read"
+        );
+        assert_eq!(
+            after_for("SteamInput001", 6, &registers, 0),
+            None,
+            "another version"
+        );
+        // Sixteen zero bytes, as experiment 42 recorded them after every
+        // call: the line the scripts of experiments 54 and 55 look for.
+        let zeros = [0u64; 2];
+        let line = describe_after(
+            0,
+            After::Bytes {
+                register: "rdx",
+                address: zeros.as_ptr() as u64,
+            },
+        );
+        assert_eq!(line, "after rdx->[00000000 00000000 00000000 00000000]");
+    }
+
+    #[test]
     fn experiment_31_reads() {
         let registers = saved(0x1111_0000, 0x2222_0000, 0x3333_0000);
         assert_eq!(
@@ -3492,11 +3564,17 @@ mod tests {
             Some(answer_battery_power as *const () as usize)
         );
         assert_eq!(answer_battery_power(0), battery_power());
-        // Shadowed but not answered: `SteamInput006` `Init` (side effects,
-        // a planned answer-mode experiment first), `SteamUtils009` (one
-        // game), the game's language (two games, experiment 52), the Steam
-        // ID (ADR 0063).
-        assert_eq!(answer_for("SteamInput006", 0), None);
+        // `SteamInput006` `Init` (experiment 55 matched): true, the value
+        // shadow mode compared; no app ID is needed.
+        assert_eq!(
+            answer_for("SteamInput006", 0),
+            Some(answer_input_init as *const () as usize)
+        );
+        assert_eq!(answer_input_init(0), 1);
+        assert_eq!(answer_input_init(0), INPUT_INIT_ANSWER);
+        // Shadowed but not answered: `SteamUtils009` (one game), the
+        // game's language (two games, experiment 52), the Steam ID (ADR
+        // 0063).
         assert_eq!(answer_for("SteamUtils009", 14), None);
         assert_eq!(answer_for("SteamUtils009", 9), None);
         assert_eq!(answer_for("STEAMAPPS_INTERFACE_VERSION008", 4), None);
@@ -3508,8 +3586,10 @@ mod tests {
         ] {
             assert_eq!(answer_for(version, 2), None);
         }
-        // Neither shadowed nor answered.
+        // Neither shadowed nor answered: `RunFrame` and position 6 of
+        // `SteamInput006` stay forwarded to the official client.
         assert_eq!(answer_for("SteamInput006", 3), None);
+        assert_eq!(answer_for("SteamInput006", 6), None);
         assert_eq!(answer_for("STEAMUSERSTATS_INTERFACE_VERSION011", 12), None);
         // Exactly these entries, each one shadowed first.
         assert_eq!(
@@ -3517,7 +3597,11 @@ mod tests {
                 .iter()
                 .map(|&(name, position, _)| (name, position))
                 .collect::<Vec<_>>(),
-            [("SteamUtils010", 9), ("SteamUtils010", 14)]
+            [
+                ("SteamUtils010", 9),
+                ("SteamUtils010", 14),
+                ("SteamInput006", 0)
+            ]
         );
         assert!(ANSWERS.iter().all(|&(name, position, _)| {
             SHADOWS.iter().any(|&(n, p, _)| n == name && p == position)
@@ -3544,7 +3628,6 @@ mod tests {
             "RunFrame has no result"
         );
         assert_eq!(shadow_for("SteamController008", 2), None);
-        assert_eq!(answer_for("SteamInput006", 0), None, "shadow mode first");
         assert!(!Shadow::InputInit.is_account_data());
         assert_eq!(
             describe_shadow(0xffff_ff01, Shadow::InputInit, None),

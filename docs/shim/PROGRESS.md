@@ -6,7 +6,7 @@ saves on a computer where the official Steam client was never
 installed. Written for people, not for tools; the detailed records are
 linked at the end.
 
-**Last updated:** 2026-12-01 (experiment 55: the repeat of the answer-mode run of `SteamInput006` `Init` in the proxy, with two screenshots per game fixed in advance, matched in all three games, so answer mode for `Init` may be merged in a follow-up pull request with a review pass, for runs without a controller; experiment 54: the first answer-mode run of `SteamInput006` `Init` in the proxy mismatched on the first-screen check in HoloCure only (a black frame, most likely an intro fade, from a later screenshot not used for the result), everything else matched in all three games, so `Init` stays shadow-only in the proxy and a repeat needs a less strict screen check; experiment 53: the proxy's answer mode for `GetCurrentBatteryPower` validated in live runs, five games reached their first screen and behaved as with the official client's answer, on AC power; proxy answer mode for `GetCurrentBatteryPower` after experiment 52, `SteamInput006` `Init` stays shadow-only in the proxy until a planned answer-mode experiment; experiment 52: shadow mode matched under a plan for `SteamInput006` `Init` in three games and the battery level (`SteamUtils010` 14, on AC power) in five, so answer mode may follow for both in separate reviewed PRs; `GetCurrentGameLanguage` matched in its only two recorded callers and stays shadow-only; experiment 51: `GetIPCountry` and `GetSteamUILanguage` confirmed for `SteamUtils010` 4 and 23, 17 narrowed with no separating experiment, 10, 18 and 26 not run while The Thief waits for an update; no shim answer, the country is location data from Valve and Reborn has no UI language setting yet; experiment 48: `GetSteamID` confirmed for `SteamUser021` position 2 in Baldi's Basics and HoloCure, and answered by the shim like `020` and `023`; `SteamUser022` not run, the game waits for an update; experiment 47: `GetResultItems` and `GetItemDefinitionIDs` confirmed for `STEAMINVENTORY_INTERFACE_V003` 1 and 21; 6, 11, 13 and the callbacks 4700 and 4701 mismatched and stay open; no shim answer, both need an inventory request to Valve; experiment 44: `RequestGlobalStats` and `GetGlobalStat` confirmed for `STEAMUSERSTATS_INTERFACE_VERSION013` 37 and 39, and callback 1112 as "global stats received"; no shim answer, it needs a global-stats request to Valve; experiment 45: `SetWarningMessageHook` confirmed on `SteamClient018` and `019` 34, and position 7 recorded as `SetLocalIPBinding` under A1 to A4; the shim answers all four, so Gravitas and Dark Deception no longer stop at 7 or 34; the shim answers `GetSteamID`, `SteamUser020` and `023` position 2, with the account's Steam ID from `rebornd`, ADR 0068; experiment 41: `GetCurrentGameLanguage` confirmed and answered by the shim; experiment 40: `SetWarningMessageHook` confirmed on `SteamClient020`, `021`, `023` and answered by the shim; experiment 38: `GetSteamID` confirmed for `SteamUser020` and `023` position 2, and bytes 4..20 of the stats callback 0x44d; the shim answers controller `RunFrame` and `SteamInput006` `Init`).
+**Last updated:** 2026-12-01 (the proxy now answers `SteamInput006` `Init` after experiment 55 matched, runs without a controller; experiment 55: the repeat of the answer-mode run of `SteamInput006` `Init` in the proxy, with two screenshots per game fixed in advance, matched in all three games, so answer mode for `Init` may be merged in a follow-up pull request with a review pass, for runs without a controller; experiment 54: the first answer-mode run of `SteamInput006` `Init` in the proxy mismatched on the first-screen check in HoloCure only (a black frame, most likely an intro fade, from a later screenshot not used for the result), everything else matched in all three games, so `Init` stays shadow-only in the proxy and a repeat needs a less strict screen check; experiment 53: the proxy's answer mode for `GetCurrentBatteryPower` validated in live runs, five games reached their first screen and behaved as with the official client's answer, on AC power; proxy answer mode for `GetCurrentBatteryPower` after experiment 52, `SteamInput006` `Init` stays shadow-only in the proxy until a planned answer-mode experiment; experiment 52: shadow mode matched under a plan for `SteamInput006` `Init` in three games and the battery level (`SteamUtils010` 14, on AC power) in five, so answer mode may follow for both in separate reviewed PRs; `GetCurrentGameLanguage` matched in its only two recorded callers and stays shadow-only; experiment 51: `GetIPCountry` and `GetSteamUILanguage` confirmed for `SteamUtils010` 4 and 23, 17 narrowed with no separating experiment, 10, 18 and 26 not run while The Thief waits for an update; no shim answer, the country is location data from Valve and Reborn has no UI language setting yet; experiment 48: `GetSteamID` confirmed for `SteamUser021` position 2 in Baldi's Basics and HoloCure, and answered by the shim like `020` and `023`; `SteamUser022` not run, the game waits for an update; experiment 47: `GetResultItems` and `GetItemDefinitionIDs` confirmed for `STEAMINVENTORY_INTERFACE_V003` 1 and 21; 6, 11, 13 and the callbacks 4700 and 4701 mismatched and stay open; no shim answer, both need an inventory request to Valve; experiment 44: `RequestGlobalStats` and `GetGlobalStat` confirmed for `STEAMUSERSTATS_INTERFACE_VERSION013` 37 and 39, and callback 1112 as "global stats received"; no shim answer, it needs a global-stats request to Valve; experiment 45: `SetWarningMessageHook` confirmed on `SteamClient018` and `019` 34, and position 7 recorded as `SetLocalIPBinding` under A1 to A4; the shim answers all four, so Gravitas and Dark Deception no longer stop at 7 or 34; the shim answers `GetSteamID`, `SteamUser020` and `023` position 2, with the account's Steam ID from `rebornd`, ADR 0068; experiment 41: `GetCurrentGameLanguage` confirmed and answered by the shim; experiment 40: `SetWarningMessageHook` confirmed on `SteamClient020`, `021`, `023` and answered by the shim; experiment 38: `GetSteamID` confirmed for `SteamUser020` and `023` position 2, and bytes 4..20 of the stats callback 0x44d; the shim answers controller `RunFrame` and `SteamInput006` `Init`).
 
 ## In one sentence
 
@@ -40,21 +40,21 @@ first two rows are counts from [`coverage.md`](coverage.md).
   answer next to the real one and logs whether they match (ADR 0046).
 - **Answer mode in the proxy:** after shadow mode matched in three games
   (ADR 0046), the proxy gives the game Reborn's answer instead of
-  forwarding the call: `GetAppID` (`SteamUtils010` 9, experiment 4) and
+  forwarding the call: `GetAppID` (`SteamUtils010` 9, experiment 4),
   `GetCurrentBatteryPower` (`SteamUtils010` 14, since experiment 52;
   validated in live runs by experiment 53: with Reborn's answer five
   games reached their first screen, made the same other calls and closed
-  normally, on AC power; the on-battery case is not compared yet).
-  `SteamInput006` `Init` stays in shadow mode, because answering it
-  leaves the official client's input system uninitialised: its first
-  answer-mode run (experiment 54) matched everything except the
-  first-screen check in HoloCure, whose single screenshot caught a black
-  frame (most likely an intro fade, from a later screenshot not used
-  for the result); the repeat with two screenshots per game
-  (experiment 55) matched in all three games, so answer mode for
-  `Init` (runs without a controller) may follow in its own reviewed
-  pull request; `GetCurrentGameLanguage` stays in
-  shadow mode (two games so far).
+  normally, on AC power; the on-battery case is not compared yet) and
+  `SteamInput006` `Init` (since experiment 55). `Init` needed a planned
+  answer-mode run first, because answering it leaves the official
+  client's input system uninitialised: experiment 54 matched everything
+  except the first-screen check in HoloCure, whose single screenshot
+  caught a black frame (most likely an intro fade, from a later
+  screenshot not used for the result); the repeat with two screenshots
+  per game (experiment 55) matched in all three games, for runs without
+  a controller connected only (with a controller it is not compared
+  yet). `GetCurrentGameLanguage` stays in shadow mode (two games so
+  far).
 - **The autonomous loop:** an AI agent picks the next gap, plans an
   experiment before running anything, runs the games, checks the result
   with a script, has it reviewed by a second agent, and merges (ADR 0051,
@@ -74,7 +74,8 @@ first two rows are counts from [`coverage.md`](coverage.md).
   - `SteamController007`, `008` and `SteamInput006`: the per-frame
     `RunFrame` (does nothing: the shim reads no controllers yet) and
     `SteamInput006` `Init` (true; shadow-matched in three games by
-    experiment 52); every other controller position, such
+    experiment 52, and answered by the proxy in three by experiment 55,
+    without a controller); every other controller position, such
     as listing connected controllers, still stops the game, and
     `SteamInput001` has no object;
   - `STEAMAPPS_INTERFACE_VERSION008` position 0 (`BIsSubscribed`): whether

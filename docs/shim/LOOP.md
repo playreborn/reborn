@@ -63,3 +63,9 @@ EULAs and other agreements, purchases, sign-ins, Windows administrator
 prompts, anything a red line touches, credentials or account data beyond
 ADR 0043 and 0050. Write the question into `digest.md` under "Waiting
 for the maintainer" and continue with the next row.
+
+An informational dialog of the official client (a controller hint, a
+notice with only OK, Cancel or close) is no stop: the agent may close it
+under ADR 0070 and records it in the run's result; the run still follows
+its plan's counting rule. A dialog that changes a setting (for example
+the Steam Input opt-in, Big Picture, or a cloud conflict) stays a stop.

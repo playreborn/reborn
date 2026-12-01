@@ -378,6 +378,24 @@ const READS: &[(&str, usize, Read)] = &[
     ),
     // Experiment 26 (ADR 0056 decision 1): the start of a call result.
     ("SteamUtils010", 13, Read::OutputBytes("r8")),
+    // `docs/shim/meanings.md`, experiment 51 (ADR 0053): positions 4
+    // (Fallout Shelter), 10 (The Thief, the Witch, the Toad, and the
+    // Mushroom.) and 23 (One's Own Exile) return a pointer-sized value.
+    // The only functions on the `ISteamUtils` page that return a text are
+    // `GetIPCountry` (a two-letter country code) and `GetSteamUILanguage`
+    // (the client's language); the others the shape leaves return nothing
+    // (`void` setters, `StartVRDashboard`) or a call handle
+    // (`CheckFileSignature`). None hands back a ticket, a token, a password
+    // or an account identifier; the script prints only the kind of text
+    // (two letters, one lower-case word, other, none), never the text.
+    ("SteamUtils010", 4, Read::ResultText),
+    ("SteamUtils010", 10, Read::ResultText),
+    ("SteamUtils010", 23, Read::ResultText),
+    // Experiment 51 (ADR 0053, 0058): position 26 (The Thief, the Witch,
+    // the Toad, and the Mushroom.) has a module address in `rdx`; of its
+    // candidates only `SetWarningMessageHook` takes an address (a function
+    // of the game, or NULL). Whether it is executable; no byte is read.
+    ("SteamUtils010", 26, Read::Executable("rdx")),
     // `docs/shim/meanings.md`, experiment 24: candidate `CreateLocalUser`
     // writes the new pipe handle at the address in `rdx` (not account
     // data; ADR 0053).
@@ -3064,6 +3082,51 @@ mod tests {
                 }
             ),
             "after r8->not readable"
+        );
+    }
+
+    #[test]
+    fn experiment_51_reads() {
+        let registers = saved(0x18, 0x2222_0000, 0x2);
+        for position in [4, 10, 23] {
+            assert_eq!(
+                after_for("SteamUtils010", position, &registers, 0),
+                Some(After::ResultText),
+                "position {position}"
+            );
+        }
+        assert_eq!(
+            after_for("SteamUtils010", 26, &registers, 0),
+            Some(After::Executable {
+                register: "rdx",
+                address: 0x18
+            })
+        );
+        // The other positions of the batch (17, 18) and the already
+        // confirmed `GetAppID` and `GetCurrentBatteryPower` are not read.
+        for position in [9, 14, 17, 18] {
+            assert_eq!(
+                after_for("SteamUtils010", position, &registers, 0),
+                None,
+                "position {position}"
+            );
+        }
+        // Not for `SteamUtils009`: no game recorded these positions there.
+        for position in [4, 10, 23, 26] {
+            assert_eq!(after_for("SteamUtils009", position, &registers, 0), None);
+        }
+        // Positions 4, 10, 23 and 26 are neither shadowed nor answered.
+        for position in [4, 10, 23, 26] {
+            assert_eq!(shadow_for("SteamUtils010", position), None);
+            assert_eq!(answer_for("SteamUtils010", position), None);
+        }
+        // A void call's leftover small number is no text; a two-letter
+        // text is logged (the script prints only its kind).
+        assert_eq!(describe_after(0x1, After::ResultText), "result: no text");
+        let code = c"XY";
+        assert_eq!(
+            describe_after(code.as_ptr() as u64, After::ResultText),
+            "result->\"XY\""
         );
     }
 

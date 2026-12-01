@@ -14731,9 +14731,10 @@ or click goes through a **screen guard**:
    as one of the "at most three tries" of 3.2 (together with `not
    sent`); in 5.2 and 6.2 it counts as "this screenshot did not show
    the launcher", and the next screenshot of the step's schedule
-   becomes the new A, within the step's L+90 s or 90 s bound. New A
-   screenshots taken for a retry are not added beyond a step's last
-   scheduled time (135 s in 3.2).
+   becomes the new A, within the step's L+90 s or 90 s bound. In 3.2
+   and 3.3 a retry may take an extra screenshot A off the schedule
+   right away; extra screenshots are never taken beyond a step's last
+   scheduled time (135 s in 3.2, T+240 s in 3.3).
 4. B is looked at right after the command, like every screenshot. If B
    or the next screenshot shows a screen of a stop kind (EULA,
    agreement, consent, sign-in, purchase, invitation), the result

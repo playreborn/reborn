@@ -6705,21 +6705,35 @@ No `PAYLOAD_LISTED` change, no protocol change.
 
 - A1: a bool, 8-, 16- or 32-bit argument (an enum included) arrives with
   the upper 32 bits of its register zero (experiments 23, 24, 31, 32).
+  If wrong, a function with such a first argument could leave upper bits
+  set and be ruled out by P3 although it is position 6.
 - A2: a struct that is not returned in a register comes back through an
   address the caller passes in `rdx` (after the object in `rcx`), which
   is also returned in `rax` (Microsoft's x64 calling convention,
   <https://learn.microsoft.com/en-us/cpp/build/x64-calling-convention>,
   as recorded for `SteamUser` position 2).
+  If wrong (a struct comes back without its address in `rax`), the three
+  struct functions are ruled out by P2 wrongly.
 - A3: a game passes as a handle of this page only a value a call of
   `SteamInput…` or `SteamController…` returned or wrote earlier in the
   same run, or `STEAM_INPUT_HANDLE_ALL_CONTROLLERS`.
+  If wrong (a handle kept from another run, made up or obtained another
+  way), the 24 handle functions are ruled out by P3 and P4 wrongly.
 - A4: a name a game passes to an action lookup is non-empty and starts
   with a printable ASCII character, and the lookup does not change it.
+  If wrong (an empty name, or one in UTF-16 or another encoding), the
+  three name lookups are ruled out by P5 wrongly.
 - A5: `Init`, `Shutdown`, `EnableDeviceCallbacks`,
   `EnableActionEventCallbacks` and `SetInputActionManifestFilePath` are
   not called again and again during play; a position called at least 20
   times in a run with one `Init` is none of them.
+  If wrong (a game calls one of them every frame), that function is
+  ruled out by P1 wrongly.
 - A6: one position is one function.
+  If wrong (a position means different functions per game or per call),
+  the confirmed positions 0 and 3 do not rule `Init` and `RunFrame` out
+  of position 6, and the three games could be calling different
+  functions.
 
 **Predictions** (`tools/shim/experiments/042_connected_controllers.py`),
 per log, for all three games:
@@ -6736,7 +6750,12 @@ per log, for all three games:
 - P5: no call line of position 6 shows a text at `rdx`; every call has an
   `after rdx->[…]` note (readable memory) and its 16 bytes are not the
   start of a text (a printable ASCII byte first, then only printable
-  bytes up to a NUL or to the end of the 16).
+  bytes up to a NUL or to the end of the 16). With no controller
+  connected, `GetConnectedControllers` may leave the array untouched, so
+  the 16 bytes can be whatever the game had there before (HoloCure
+  passes stack buffers), possibly a text. That gives a false mismatch,
+  read as "the name lookups stay open": pessimistic, never a false
+  match.
 
 On the 21 existing logs (no read yet) P1 to P4 already hold and P5 fails
 only for the missing `after rdx` notes; the runs are needed for P5 and

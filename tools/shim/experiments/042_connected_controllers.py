@@ -112,6 +112,7 @@ import io
 import re
 import sys
 import tempfile
+from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -129,6 +130,8 @@ GAMES = {
 ALL_ONES = (1 << 64) - 1
 AFTER = re.compile(r"after rdx->(?:\[([0-9a-f ]+)\]|not readable)")
 PLAN_COMMITTED = None  # set in a follow-up commit on loop/plan-23-input-controllers
+NO_PLAN = "plan time not set yet (PLAN_COMMITTED) -> MISMATCH"
+DUPLICATE = "the same log file was named more than once -> MISMATCH"
 USAGE = ("usage: python tools/shim/experiments/042_connected_controllers.py <log> <log> <log>\n"
          "       python tools/shim/experiments/042_connected_controllers.py --self-check")
 
@@ -228,10 +231,10 @@ def main(args):
         return 2
     ok, seen = True, set()
     if PLAN_COMMITTED is None:
-        print("plan time not set yet (PLAN_COMMITTED) -> MISMATCH")
+        print(NO_PLAN)
         ok = False
     if len({Path(p).resolve() for p in paths}) != len(paths):
-        print("a log was given twice -> MISMATCH")
+        print(DUPLICATE)
         ok = False
     for path in paths:
         name = Path(path).name
@@ -241,7 +244,8 @@ def main(args):
             continue
         app = observelog.app_of(path)
         if app not in GAMES or app in seen:
-            print(f"{name}: game {app} not expected or given twice -> MISMATCH")
+            print(f"{name}: game {app} not one of the three or its game already has a log "
+                  f"-> MISMATCH")
             ok = False
             continue
         game, _, minimum = GAMES[app]
@@ -349,18 +353,62 @@ def self_check():
     if leaks:
         failed += 1
         print(f"self-check 'privacy': printed {leaks} -> MISMATCH")
-    # The command line: a log given twice and a missing plan time are refused.
-    with tempfile.TemporaryDirectory() as folder:
-        path = str(Path(folder) / "observe-2.log")
-        Path(path).write_text("\n".join(log(n=20)) + "\n", encoding="utf-8")
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            code = main([path, path, path])
-        text = out.getvalue()
-        if code == 0 or "given twice -> MISMATCH" not in text or (
-                PLAN_COMMITTED is None and "plan time not set" not in text):
-            failed += 1
-            print(f"self-check 'command line': exit {code}\n{text}")
+    # The command line, against a made-up starts.log in a temporary folder
+    # (observelog.log_dir and PLAN_COMMITTED patched, restored afterwards).
+    global PLAN_COMMITTED
+    saved_plan, saved_dir = PLAN_COMMITTED, observelog.log_dir
+    try:
+        with tempfile.TemporaryDirectory() as folder:
+            observelog.log_dir = lambda: Path(folder)
+            PLAN_COMMITTED = datetime(2026, 1, 1, 12, 0, 0)
+            after_plan, before_plan = "2026-01-01 12:00:05", "2026-01-01 11:59:59"
+            starts = []
+
+            def recorded(name, app, at):
+                path = Path(folder) / name
+                path.write_text("\n".join(log(n=25)) + "\n", encoding="utf-8")
+                starts.append(f"{at} start {app}")
+                starts.append(f"{at} log {app} {name}")
+                return str(path)
+
+            bb = recorded("observe-11.log", 1712830, after_plan)
+            ch = recorded("observe-12.log", 4051150, after_plan)
+            hc = recorded("observe-13.log", 2420510, after_plan)
+            wrong = recorded("observe-14.log", 999, after_plan)
+            early = recorded("observe-15.log", 1712830, before_plan)
+            (Path(folder) / "starts.log").write_text("\n".join(starts) + "\n", encoding="utf-8")
+            cases = [
+                ("all three accepted", [bb, ch, hc], 0,
+                 "experiment 42: match (narrowed to GetConnectedControllers, BNewDataAvailable "
+                 "or GetSessionInputConfigurationSettings)"),
+                ("a log named twice", [bb, bb, hc], 1, DUPLICATE),
+                ("a game not of the three", [wrong, ch, hc], 1,
+                 "observe-14.log: game 999 not one of the three or its game already has a log "
+                 "-> MISMATCH"),
+                ("started before the plan", [early, ch, hc], 1,
+                 "observe-15.log (Baldi's Basics Classic Remastered): started 2026-01-01 "
+                 "11:59:59, before the plan commit 2026-01-01 12:00:00 -> MISMATCH"),
+            ]
+            for name, paths, want_code, want_line in cases:
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    code = main(paths)
+                text = out.getvalue()
+                lines = text.splitlines()
+                unwanted = DUPLICATE in lines and want_line != DUPLICATE
+                if code != want_code or want_line not in lines or unwanted:
+                    failed += 1
+                    print(f"self-check 'command line, {name}': exit {code}\n{text}")
+            PLAN_COMMITTED = None
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = main([bb, ch, hc])
+            text = out.getvalue()
+            if code == 0 or NO_PLAN not in text.splitlines():
+                failed += 1
+                print(f"self-check 'command line, no plan time': exit {code}\n{text}")
+    finally:
+        PLAN_COMMITTED, observelog.log_dir = saved_plan, saved_dir
     print("self-check:", "match" if failed == 0 else f"MISMATCH ({failed} cases)")
     return failed == 0
 

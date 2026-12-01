@@ -22,6 +22,20 @@ first, so the maintainer can read a day's work quickly and stop anything.
   Cave Crawlers and two Bongo Cat logs, but the third Bongo Cat run never
   called 6, 11 or 13 and still got a 4701 and four 4700s. All rows stay
   as they are; a later plan has to handle runs without inventory calls.
+- 2026-12-01: loop iteration 34 (branch `loop/plan-34-input001`):
+  `SteamInput001` 2: no separating experiment. 54 logs (3017 logged
+  calls; Cave Crawlers, Dark Deception, Gravitas, Outcore, UNBEATABLE
+  [white label]) show it once per frame between `GetCurrentBatteryPower`
+  and `SteamController007` `RunFrame`, no other `SteamInput001` position
+  ever called, `rdx` a constant aligned address (lowest byte never 0 or
+  1, so not the page's `RunFrame(bool)` argument), result a leftover. The
+  object has 35 table entries against the page's 48 functions, so the
+  page does not describe version 001; a no-argument `RunFrame`,
+  `EnableDeviceCallbacks` and the void handle functions predict the same
+  observation, and equal-position reasoning would need a source for
+  version 001's table. Experiment 51 not used. The row stays "narrowed"
+  and is skipped until a new recording (a game calling other
+  `SteamInput001` positions).
 - 2026-12-01: loop iteration 33, experiment 50 planned (branch
   `loop/plan-33-inventory-followup`): `STEAMINVENTORY_INTERFACE_V003` 6
   with callbacks 4700/4701, and 11 and 13, after experiment 47. The logs

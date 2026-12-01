@@ -10325,3 +10325,162 @@ no value read is quoted):
   "handle at `rdx`" for both 11 and 13 by the plan's definitions (every
   call K, one call V and K each); this is an observation about the
   lines, not a result, because the plan fixed all three logs.
+
+## `SteamInput001` position 2: no separating experiment (loop iteration 34)
+
+Gap row `SteamInput001` 2 (4 games in `coverage.md`: Cave Crawlers,
+Outcore: Desktop Adventure, Dark Deception, UNBEATABLE [white label];
+Gravitas has it too, but only in its runs after its reference run),
+"narrowed: a `RunFrame`-like per-frame call" by experiment 16. Page
+re-read 2026-12-01: <https://partner.steamgames.com/doc/api/ISteamInput>
+(one read; 48 functions, listed alphabetically; the entry for
+`SteamInput006` position 3 above records that its constants name
+`SteamInput007`). Experiment number 51 was reserved for this row and is
+**not used**: no experiment that only observes the game's own calls turns
+the row into a confirmed meaning (below). No game was run for this
+iteration.
+
+### Why experiment 16 only narrowed it
+
+Experiment 16 confirmed `SteamInput006` position 3 and
+`SteamController007`/`008` position 2 as `RunFrame` and left
+`SteamInput001` position 2 narrowed. Both reasons still hold:
+
+- **The argument does not fit.** The page's `RunFrame` takes one
+  true/false value (`bReservedValue`, default true). In the x64
+  convention that value is in the lowest byte of `rdx`, and a true/false
+  value is 0 or 1 (a convention of the compiled code, not from the page).
+  `SteamInput006` position 3 has lowest byte 0 or 1 in every logged call
+  (6586 calls in 108 logs); `SteamInput001` position 2 never has.
+- **No page describes version 001.** ADR 0042 lets a page for a newer
+  version give the meaning for an older one, but only where the recording
+  fits the page's function. Here it fits the role ("performed
+  automatically by SteamAPI_RunCallbacks", called from the callback pump
+  every frame), not the signature.
+
+### What is recorded
+
+Every log of the recorder's data folder with the position
+(`tools/shim/observelog.py`): 54 logs, 3017 logged calls (the proxy logs
+call numbers up to 50 and every 10000th). 45 logs are attributed by
+`starts.log` or `games.json`: Cave Crawlers (2143030) 12, Dark Deception
+(332950) 15, Gravitas (1067310) 9, Outcore: Desktop Adventure (1275670)
+6, UNBEATABLE [white label] (1290490) 3; 9 older logs have no `starts.log`
+line and are not attributed.
+
+- **Cadence:** about once per frame (median gap between consecutively
+  numbered calls 1 to 21 ms, per game), on one thread at a time (Dark
+  Deception makes its first 50 calls on a second thread and the later
+  ones on its first thread), up to call 190000 in a long Dark Deception
+  run.
+- **Order:** in every log, every call except the first comes directly
+  after `SteamUtils009` position 14 (`GetCurrentBatteryPower`, confirmed)
+  on the same thread and is followed directly by `SteamController007`
+  position 2 (`RunFrame`, confirmed), then usually by
+  `Steam_BGetCallback`. The first call comes right after the object was
+  handed out (`SteamClient018`/`019` position 38, `SteamClient020`
+  position 12). `SteamInput006` position 3 has the same place in its
+  games (directly after `SteamUtils010` position 14 in 6172 of its 6586
+  logged calls).
+- **Nothing before it:** no other position of `SteamInput001` is called
+  in any of the 54 logs: no `Init` (on the page it "must be called when
+  starting use of" the interface) and no handle source
+  (`GetConnectedControllers`, `GetControllerForGamepadIndex`). The
+  `SteamInput006` games that call `Init` (Baldi's Basics, Chronigma,
+  HoloCure) call position 0 before position 3.
+- **`rdx`:** one value per run, the same in every call of the run, while
+  `r8` and `r9` change from call to call. It is always an 8-byte aligned
+  0x7ffd… address; its lowest byte took 17 different values (0x08 to
+  0xf0), never 0 or 1. The proxy notes no text behind it. The same value
+  never appears in another call's argument registers. In all 54 logs,
+  values from the same 1 MiB region appear in registers that the
+  confirmed functions there do not take: `rdx` of `SteamUtils009`
+  position 9 (`GetAppID`, no arguments) in 54, `r8` of `SteamClient018`,
+  `019` or `020` position 2 (`ConnectToGlobalUser`) in 54, `r8` of
+  `SteamUser020` position 2 (`GetSteamID`) in 46, `r9` of `SteamClient018`
+  or `019` position 7 (`SetLocalIPBinding`) and position 9
+  (`GetISteamUtils`) in 26. In Cave Crawlers `observe-52912`, for
+  example, `GetAppID` had `rdx=0x7ffdcdb9f3a8` and `SteamInput001`
+  position 2 `rdx=0x7ffdcdba03a8`. That `rdx` is a leftover of the same
+  kind is suggested, not shown.
+- **Result:** the register holds 0x7ffcea7d4dc0 or 0x7ffcf1724dc0 (one per
+  run, the same low 16 bits), always the value the following
+  `SteamController007` position 2 call returns, as in experiment 16 C.
+- **Object:** the proxy's shape line counts 35 entries pointing into
+  `steamclient64`'s executable memory for the `SteamInput001` object, 48
+  for `SteamInput006` and 34 for `SteamController007`. The page lists 48
+  functions; version 001 has a smaller table, so the page's list is not
+  version 001's list.
+
+Evidence (Cave Crawlers, `observe-52912`; floating-point registers and
+the `rcx` note left out):
+
+```text
+131 ms ThreadId(1) SteamUtils009#14 call 2 rcx=0x1d5190902e0 rdx=0x0 r8=0x1 r9=0x76022ef330
+132 ms ThreadId(1) SteamUtils009#14 return 2 rax=0xffffffff
+132 ms ThreadId(1) SteamInput001#2 call 2 rcx=0x1d519190b00 rdx=0x7ffdcdba03a8 r8=0x1d3f26e6180 r9=0x1a
+132 ms ThreadId(1) SteamInput001#2 return 2 rax=0x7ffcea7d4dc0
+132 ms ThreadId(1) SteamController007#2 call 2 rcx=0x1d7209a0e00 rdx=0x0 r8=0x1d3f26e6180 r9=0x1a
+132 ms ThreadId(1) SteamController007#2 return 2 rax=0x7ffcea7d4dc0
+```
+
+### Every function on the page with the recorded shape
+
+The recorded shape: called every frame from the callback pump, no other
+position of the interface called first, `rdx` a constant aligned address
+whose lowest byte is never 0 or 1, the result register a leftover shared
+with `SteamController007` position 2.
+
+| Function (page) | Shape on the page | Status |
+| --- | --- | --- |
+| `RunFrame( bool bReservedValue = true )` | no result; run by `SteamAPI_RunCallbacks` | the role fits; the argument does not (lowest byte of `rdx` never 0 or 1); fits only if version 001 took no argument, which no page says |
+| `EnableDeviceCallbacks()` | no argument, no result | fits if `rdx` is a leftover; excluded only by judgement (experiment 16: D and the `Init` rule) |
+| `EnableActionEventCallbacks( pCallback )` | a callback pointer, no result | fits if `rdx` is a real argument; the leftover pattern above speaks against it, but only as a judgement; excluded by judgement as in experiment 16 |
+| the void functions taking an `InputHandle_t` first (`ActivateActionSet`, `ActivateActionSetLayer`, `DeactivateActionSetLayer`, `DeactivateAllActionSetLayers`, `StopAnalogActionMomentum`, `SetLEDColor`, `SetDualSenseTriggerEffect`, `Legacy_TriggerHapticPulse`, `Legacy_TriggerRepeatedHapticPulse`, `TriggerSimpleHapticEvent`, `TriggerVibration`, `TriggerVibrationExtended`) | handle in `rdx`, no result | excluded by judgement only: no handle source is ever called (experiment 16 D) |
+| `BNewDataAvailable`, `BWaitForData`, `Init`, `Shutdown`, `SetInputActionManifestFilePath`, `ShowBindingPanel`, `GetDeviceBindingRevision` | `bool` | ruled out: the lowest result byte is 0xc0, not 0 or 1 (experiment 16 A) |
+| `GetConnectedControllers( handlesOut )` and the other functions returning `int`, `uint16`, `uint32` or an enum | a number | ruled out as in experiment 24 for `GetIPCCallCount`: the result has non-zero upper 32 bits, which a 32-bit result would clear (an assumption about the compiled code, not from the page) |
+| the functions returning a handle, a text or a struct (`GetActionSetHandle`, `GetAnalogActionHandle`, `GetDigitalActionHandle`, `GetControllerForGamepadIndex`, `GetCurrentActionSet`, the `GetGlyph…` and `GetString…` functions) | a value or a text | ruled out by judgement as in experiment 16: the result is the leftover the next `RunFrame` call leaves too, and the name functions would need a text in `rdx` (none) |
+| the functions returning a struct (`GetAnalogActionData`, `GetDigitalActionData`, `GetMotionData`) | a struct | ruled out by the x64 calling convention (hidden return pointer in `rdx` returned in `rax`; here `rax` differs from `rdx`), not from the page |
+
+### Why no experiment separates them
+
+- **More runs:** a version-001 `RunFrame` without argument,
+  `EnableDeviceCallbacks` and the void handle functions all predict the
+  same observation: a call per frame, no result, nothing else visible.
+  The 54 logs already show it.
+- **Reads (ADR 0053):** a new proxy check "does `rdx` point into
+  executable memory" would rule out `EnableActionEventCallbacks` (a
+  callback pointer points to code) if the answer were no. It would leave
+  `EnableDeviceCallbacks`, the handle functions and, above all, the
+  argument mismatch with the page's `RunFrame`, so the row would stay
+  narrowed either way. Not planned: it needs a change to
+  `crates/shim-observe` for no change of status.
+- **Input (ADR 0049):** `EnableDeviceCallbacks` would show itself only
+  with a controller connected (a device-connected callback per
+  controller). The agent cannot connect hardware, and this plan uses no
+  input.
+- **The shim:** answering position 2 with nothing would show nothing
+  either: every remaining candidate returns nothing.
+- **Equal-position reasoning:** position 2 is `RunFrame` on
+  `SteamController007` (34 entries, the 34 functions of the
+  `ISteamController` page) and position 3 is `RunFrame` on
+  `SteamInput006` (48 entries). Concluding that position 2 of
+  `SteamInput001` (35 entries) is `RunFrame` because of where it sits
+  would need a source for version 001's table: a public page for that
+  version, or recordings of other `SteamInput001` positions whose shapes
+  pin the table (an `Init`-shaped call before it, a call that writes
+  controller handles). Positions come only from recordings, the page
+  order is never used, and ADR 0042 forbids naming positions from memory,
+  so the analogy is not a source. No recorded game calls any other
+  `SteamInput001` position.
+
+### Status
+
+- `SteamInput001` 2 stays a **candidate**, "narrowed: a `RunFrame`-like
+  per-frame call (experiment 16; no separating experiment, loop iteration
+  34)". The row is skipped by the loop until a new recording exists
+  (`LOOP.md` step 1).
+- Not in the shim: only confirmed meanings are answered (ADR 0012); the
+  shim has no `SteamInput001` object (experiment 16, "In the shim").
+- What would decide it: a recorded game that calls other `SteamInput001`
+  positions (`Init`, a handle source), or a public page for version 001.

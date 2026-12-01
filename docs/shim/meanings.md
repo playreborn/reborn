@@ -13636,10 +13636,11 @@ may be unplugged. Then the script on the logs `run.sh` named
 deleted after the result is written. In the result, handles are never
 quoted: counts and yes or no only, the script's output as printed.
 
-**Plan time** (`PLAN_COMMITTED`): `None` at this commit; set to the local
-committer time of the plan after review in a follow-up commit. A log
-started earlier is rejected, and a pre-run check written earlier does not
-satisfy K1.
+**Plan time:** 2026-12-01 11:28:25, the local committer time (as
+`run.sh` writes `starts.log`) of commit `53aa146` on
+`loop/plan-42-controller`, the plan after review; `PLAN_COMMITTED` holds
+it. A log started earlier is rejected, and a pre-run check written
+earlier does not satisfy K1.
 
 **Status:** planned, not run. No `status.json` change, no change to
 `reborn-shim-protocol`.

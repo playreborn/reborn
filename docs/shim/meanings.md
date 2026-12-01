@@ -13970,7 +13970,7 @@ Family Sharing.
 | 1 | 2670630 | Supermarket Simulator | SS | 2.2 GB | `Supermarket Simulator_Data/Plugins/x86_64/steam_api64.dll` | `Supermarket Simulator.exe` | single-player, online co-op; no third-party account or EULA | run |
 | 2 | 2709570 | Supermarket Together | ST | 12 GB | `Supermarket Together_Data/Plugins/x86_64/steam_api64.dll` | `Supermarket Together.exe` | single-player, online co-op; no third-party account or EULA | run |
 | 3 | 1326470 | Sons Of The Forest | SF | 16 GB | `SonsOfTheForest_Data/Plugins/x86_64/steam_api64.dll` | `SonsOfTheForest.exe` | single-player, online co-op; no third-party account or EULA | run |
-| 4 | 526870 | Satisfactory | SA | 30 GB | `Engine/Binaries/ThirdParty/Steamworks/…/Win64/steam_api64.dll` | `FactoryGameSteam.exe` or `Engine/Binaries/Win64/FactoryGameSteam-Win64-Shipping.exe` (which one loads the Steam API is not known; both count) | single-player, online co-op, cross-platform multiplayer; no third-party account or EULA | run |
+| 4 | 526870 | Satisfactory | SA | 30 GB | `Engine/Binaries/ThirdParty/Steamworks/…/Win64/steam_api64.dll` | `Engine/Binaries/Win64/FactoryGameSteam-Win64-Shipping.exe` (only this one counts; `FactoryGameSteam.exe` in the install folder is treated as a helper under step 4) | single-player, online co-op, cross-platform multiplayer; no third-party account or EULA | run |
 | 5 | 1091500 | Cyberpunk 2077 | CP | 73 GB | `bin/x64/steam_api64.dll` | `bin/x64/Cyberpunk2077.exe` (the folder also has `REDprelauncher.exe`) | single-player; **requires agreement to a 3rd-party EULA** | stopped before any run, unless allowed first (below) |
 | 6 | 1551360 | Forza Horizon 5 | FH | 190 GB | `steam_api64.dll` | `ForzaHorizon5.exe` | single-player, online PvP and co-op; requires a 3rd-party account (Xbox Live; allowed); **requires agreement to a 3rd-party EULA** | stopped before any run, unless allowed first (below) |
 
@@ -14109,7 +14109,10 @@ goes on with the next game once `run.sh` ended. Stops for a game:
   state of a service other than Steam that was not allowed for the game
   (only Forza Horizon 5's Xbox sign-in is allowed; its run may be online
   with the maintainer's Xbox account, but never joins a session and
-  opens no online menu);
+  opens no online menu). This includes a sign-in or online indicator of
+  such a service shown without any prompt (for example Satisfactory's
+  cross-platform service connecting on its own): it is a stop as well,
+  decided here before the run, not judged afterwards;
 - an EULA, agreement, privacy or data-collection consent screen of the
   game or its launcher; a purchase or payment screen;
 - a Windows administrator (UAC) prompt, for example of a redistributable

@@ -35,8 +35,10 @@ first, so the maintainer can read a day's work quickly and stop anything.
   accepts an agreement (ADR 0060). If you want them recorded: accept
   each EULA yourself where it is shown to the test account (if it is),
   and add the EULA to the "Allowed by the maintainer" table with your
-  words; experiment 58 then runs them last, in its fixed order. Any
-  EULA shown during a run is still a stop.
+  words; experiment 58 then runs them last, in its fixed order, but only if
+  that allowance is merged on `main` before the game's turn comes;
+  otherwise the game stays stopped this round. Any EULA shown during a
+  run is still a stop.
 
 ## Log
 

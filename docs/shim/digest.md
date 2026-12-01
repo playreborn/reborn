@@ -12,11 +12,18 @@ first, so the maintainer can read a day's work quickly and stop anything.
   the shim (account and friends data).
 - Please let the official client update The Thief, the Witch, the Toad,
   and the Mushroom. (2233770); it has an update pending (`StateFlags` 6).
-  Then experiment 48's 022 part (`SteamUser022` position 2) can run. The
+  Then experiment 48's 022 part (`SteamUser022` position 2) and
+  experiment 51 (`SteamUtils010` 10, 18, 26) can run. The
   agent starts no update, download or verification itself.
 
 ## Log
 
+- 2026-12-01: experiment 51 run (PR #90): `SteamUtils010` 4
+  `GetIPCountry` and 23 `GetSteamUILanguage` confirmed (under A1), 17
+  narrowed (no separating experiment), 10, 18 and 26 not run (The Thief
+  skipped, `StateFlags` 6). Two runs each of Fallout Shelter and One's
+  Own Exile, no dialog. No shim answer: the country is location data
+  from Valve, and Reborn has no UI language setting yet.
 - 2026-12-01: experiment 50 run (PR #88): `STEAMINVENTORY_INTERFACE_V003`
   6 with 4700/4701 mismatch, 11 and 13 not decided. H1 to H3 matched in
   Cave Crawlers and two Bongo Cat logs, but the third Bongo Cat run never

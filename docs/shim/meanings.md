@@ -10827,3 +10827,76 @@ no game run, and The Thief not run with a mismatch in Fallout Shelter).
 review, as `run.sh` writes `starts.log`): 2026-12-01 06:27:23 (commit
 `88ef8ee` on `loop/plan-35-utils-batch`). A log started earlier is
 rejected.
+
+**Result of experiment 51: match (4, 23); 17 narrowed; 10, 18, 26 not
+run** (agent runs by the main session on 2026-12-01 after the plan time
+06:27:23, proxy built from the plan branch at `52cba01`; no `rebornd`;
+logs recorded by `run.sh` with the default wait, no input, in the plan's
+order without The Thief: `observe-24804` Fallout Shelter (06:29),
+`observe-51096` One's Own Exile (06:31), `observe-61784` Fallout Shelter
+(06:34), `observe-57520` One's Own Exile (06:37); all four games loaded
+the proxy and closed normally after the close request; the screenshot
+after each run showed no dialog and was deleted). Pre-run check:
+`StateFlags` 4 for 588430, 4 for 3086720 and 6 for 2233770, so The
+Thief, the Witch, the Toad, and the Mushroom. was skipped this round
+and no log of it was passed to the script. Checked by the script (it
+prints no text):
+
+```text
+The Thief, the Witch, the Toad, and the Mushroom.: no log given, not run this round
+observe-24804.log (Fallout Shelter) F4a: 3 calls of 4, 3 returned, 3 with a 64-bit result, 3 with exactly one read note -> match
+observe-24804.log (Fallout Shelter) F4b: kinds {'two letters': 3}, all texts the same: yes -> match
+observe-24804.log (Fallout Shelter) F17: 1 calls of 17, 1 returned, 1 results exactly 1 -> match
+observe-61784.log (Fallout Shelter) F4a: 3 calls of 4, 3 returned, 3 with a 64-bit result, 3 with exactly one read note -> match
+observe-61784.log (Fallout Shelter) F4b: kinds {'two letters': 3}, all texts the same: yes -> match
+observe-61784.log (Fallout Shelter) F17: 1 calls of 17, 1 returned, 1 results exactly 1 -> match
+observe-51096.log (One's Own Exile) O23a: 1 calls of 23, 1 returned, 1 with a 64-bit result, 1 with exactly one read note -> match
+observe-51096.log (One's Own Exile) O23b: kinds {'word': 1}, all texts the same: yes -> match
+observe-57520.log (One's Own Exile) O23a: 1 calls of 23, 1 returned, 1 with a 64-bit result, 1 with exactly one read note -> match
+observe-57520.log (One's Own Exile) O23b: kinds {'word': 1}, all texts the same: yes -> match
+R4: the texts of position 4 are the same in both logs: yes -> match
+R23: the texts of position 23 are the same in both logs: yes -> match
+X: position 4 ['two letters'], position 23 ['word'] -> match
+SteamUtils010 position 4: GetIPCountry (experiment 51, under A1)
+SteamUtils010 position 23: GetSteamUILanguage (experiment 51, under A1)
+SteamUtils010 position 10: not run
+SteamUtils010 position 18: not run
+SteamUtils010 position 17: narrowed: BOverlayNeedsPresent, InitFilterText, IsOverlayEnabled, GetConnectedUniverse, GetSteamHardwareDefaultConfig or a void call with a leftover 1 (experiment 51, no separating experiment)
+SteamUtils010 position 26: not run
+experiment 51 (not run: The Thief, the Witch, the Toad, and the Mushroom.): match
+```
+
+**Reading** (as fixed before the runs, per position):
+
+- **4 and 23:** F4a, F4b, O23a, O23b in both logs, R4, R23 and X match:
+  the "two letters" position 4 is `GetIPCountry`, the "word" position 23
+  `GetSteamUILanguage`, confirmed (experiment 51, under A1; residual as
+  above: a `void` call's leftover that is a text of that kind, the same
+  in every call of a run and in two runs). The texts themselves are not
+  written here (location and account data); the raw logs stay local
+  (ADR 0043).
+- **17:** F17 in both logs: narrowed to `InitFilterText`,
+  `IsOverlayEnabled`, `GetConnectedUniverse`,
+  `GetSteamHardwareDefaultConfig` or a `void` call with a leftover 1,
+  plus `BOverlayNeedsPresent`, because 18 is not confirmed in this
+  evaluation; recorded with "no separating experiment".
+- **10, 18 and 26:** not run (The Thief skipped by the pre-run check,
+  `StateFlags` 6). The rows stay as they are; a later round may run The
+  Thief with this plan once the official client has updated it, and only
+  its positions count there. The request from experiment 48 under
+  "Waiting for the maintainer" in `digest.md` now also names experiment
+  51.
+
+**Shim answers (LOOP step 7):**
+
+- `GetIPCountry` (4): the answer is a location tied to the user's IP
+  address, which Reborn would have to take from Valve or account data
+  (location data, never made up); no shim answer and no shadow entry in
+  this iteration.
+- `GetSteamUILanguage` (23): no shim answer, because Reborn has no
+  client UI language setting yet (ADR 0055 keeps texts in English
+  "until Reborn has a language setting"), the game manifest's
+  `UserConfig` language answers a different question
+  (`GetCurrentGameLanguage`), and an OS locale would need a mapping to
+  the client's language names that has no source; left for a later
+  decision.

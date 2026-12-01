@@ -191,4 +191,9 @@ Scripts the shim loop (`docs/shim/LOOP.md`) uses instead of typed steps:
   foreground window, sent only if that window belongs to a process of
   the given image name, otherwise "not sent" (experiment 59; input as a
   plan names it under ADR 0072). It never brings a window forward.
+- `same_screen.py A.png B.png --region X,Y,W,H [--max-diff N]`: the
+  screen guard before a key or click (experiment 59): "same" if the
+  region of a fresh screenshot B still matches the screenshot A the
+  agent looked at (mean absolute RGB difference at most 12 by default),
+  so a key never lands on a screen that changed meanwhile. `--self-check`.
 

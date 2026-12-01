@@ -10228,3 +10228,100 @@ and 13 are the games' own calls at start, recorded in every earlier run;
 the experiment only reads what those calls write (red lines 3 to 5). The
 script prints no handle, count or payload byte; `docs/shim/` gets counts
 and yes or no only.
+
+**Result of experiment 50: mismatch (6), not decided (11, 13)** (agent
+runs by the main session on 2026-12-01 after the plan time 06:00:05,
+proxy built from the plan branch at `986fc4c`; logs recorded by `run.sh`
+with the default wait, in the plan's order: `observe-72856` Cave Crawlers
+(06:01), `observe-39224` Bongo Cat (06:04), `observe-54944` Bongo Cat
+(06:07), `observe-61608` Bongo Cat (06:10); no `rebornd`; all four games
+loaded the proxy and closed normally after the close request; no input),
+checked by the script:
+
+```text
+observe-72856.log (Cave Crawlers): window is the whole log
+observe-72856.log (Cave Crawlers) H1: 1 calls of 6, all true and left a small value: yes -> match
+observe-72856.log (Cave Crawlers) 6 wrote its value visibly (for H0): yes
+observe-72856.log (Cave Crawlers) H2: 1 of 1 callbacks 4701 with size 4, a value 6 left and a 4700 for it next -> match
+observe-72856.log (Cave Crawlers) H3: 2 of 2 callbacks 4700 with size 8; 1 of 1 calls of 6 whose value got exactly one 4700 and was read by 1 or 3 after the call -> match
+    X (recorded): 1 callbacks 4700 not for a value 6 left: 0 from 20, 1 from no logged call
+    20 (recorded): 1 calls, 0 with r8 0
+observe-39224.log (Bongo Cat): window ends at the first call of 17 or 18
+observe-39224.log (Bongo Cat) H1: 1 calls of 6, all true and left a small value: yes -> match
+observe-39224.log (Bongo Cat) 6 wrote its value visibly (for H0): yes
+observe-39224.log (Bongo Cat) H2: 1 of 1 callbacks 4701 with size 4, a value 6 left and a 4700 for it next -> match
+observe-39224.log (Bongo Cat) H3: 3 of 3 callbacks 4700 with size 8; 1 of 1 calls of 6 whose value got exactly one 4700 and was read by 1 or 3 after the call -> match
+observe-39224.log (Bongo Cat) 11: 1 calls; K: 1, V: 1, R: 0
+observe-39224.log (Bongo Cat) 13: 1 calls; K: 1, V: 0, R: 0, D: no
+    Y (recorded): 0 of 3 callbacks 4700 not for a value 6, 11 or 13 left
+observe-54944.log (Bongo Cat): window ends at the first call of 17 or 18
+observe-54944.log (Bongo Cat) H1: 1 calls of 6, all true and left a small value: yes -> match
+observe-54944.log (Bongo Cat) 6 wrote its value visibly (for H0): yes
+observe-54944.log (Bongo Cat) H2: 1 of 1 callbacks 4701 with size 4, a value 6 left and a 4700 for it next -> match
+observe-54944.log (Bongo Cat) H3: 3 of 3 callbacks 4700 with size 8; 1 of 1 calls of 6 whose value got exactly one 4700 and was read by 1 or 3 after the call -> match
+observe-54944.log (Bongo Cat) 11: 1 calls; K: 1, V: 0, R: 0
+observe-54944.log (Bongo Cat) 13: 1 calls; K: 1, V: 1, R: 0, D: yes
+    Y (recorded): 0 of 3 callbacks 4700 not for a value 6, 11 or 13 left
+observe-61608.log (Bongo Cat): window is the whole log
+observe-61608.log (Bongo Cat) H1: 0 calls of 6, all true and left a small value: no -> MISMATCH
+observe-61608.log (Bongo Cat) 6 wrote its value visibly (for H0): no
+observe-61608.log (Bongo Cat) H2: 0 of 1 callbacks 4701 with size 4, a value 6 left and a 4700 for it next -> MISMATCH
+observe-61608.log (Bongo Cat) H3: 4 of 4 callbacks 4700 with size 8; 0 of 0 calls of 6 whose value got exactly one 4700 and was read by 1 or 3 after the call -> MISMATCH
+observe-61608.log (Bongo Cat) 11: 0 calls; K: 0, V: 0, R: 0
+observe-61608.log (Bongo Cat) 13: 0 calls; K: 0, V: 0, R: 0, D: no
+    Y (recorded): 4 of 4 callbacks 4700 not for a value 6, 11 or 13 left
+H0: a call of 6 wrote its value visibly in some log: yes -> match
+position 6 and callbacks 4700, 4701: MISMATCH
+position 11: not decided
+position 13: not decided
+experiment 50: MISMATCH
+```
+
+The log checks passed (no log given twice, the right games, the first
+four starts after the plan time in the planned order, each with a log),
+so each part is decided by its own checks, as the plan fixed.
+
+**Reading** (as fixed before the runs, per part):
+
+- **6, 4700 and 4701:** H0 matched, and H1 to H3 matched in three of the
+  four logs but mismatched in `observe-61608`. The plan requires H1 to H3
+  in all four logs, so `STEAMINVENTORY_INTERFACE_V003` 6 stays a
+  candidate (`GetAllItems`, `GrantPromoItems`, `TriggerItemDrop` or
+  `AddPromoItem`), and the callbacks 4700 and 4701 stay unconfirmed.
+- **11:** "not decided"; the row stays as it is. List H11 is not applied.
+- **13:** "not decided"; the row stays as it is, with this iteration's
+  two lists (H13 and N13) noted. `DeserializeResult` stays in H13.
+- `GetAllItems` stays in H11 and H13, because 6 is not confirmed.
+
+**What failed** (from the script lines and the script's definitions only;
+no value read is quoted):
+
+- `observe-61608` (Bongo Cat), H1: the log has no call of 6 at all, and
+  H1 requires 6 to be called. The same log has no call of 11 or 13
+  either; the window was the whole log (no call of 17 or 18).
+- `observe-61608`, H2: the log has one 4701 with size 4, but with no call
+  of 6 no value 6 left can come before it.
+- `observe-61608`, H3: all four 4700s have size 8, but with no call of 6
+  there is no value of 6 to count, and the script counts that as a
+  mismatch. Y counts all four 4700s as not for a value 6, 11 or 13 left.
+- 11 and 13: the script's outcome needs every call in every log to be K
+  for "handle at `rdx`", and a log without a call of the position is not
+  K; no call was R in any log, so "no handle at `rdx`" did not hold
+  either. In the two other Bongo Cat logs every call of 11 and 13 was K;
+  11 was V in `observe-39224`, 13 was V in `observe-54944` (with D yes).
+
+**Notes for a later plan** (not conclusions):
+
+- Bongo Cat does not always call the inventory functions at start: in
+  `observe-61608` neither 6, 11 nor 13 was called in the whole log, yet a
+  4701 and four 4700s arrived. A later plan has to say before the runs
+  what a log without these calls means (for example, ask for a set number
+  of logs that do call them and count the others separately).
+- The 4700s and the 4701 are therefore not tied to calls of 6, 11 or 13
+  in every run; in Cave Crawlers X again counts one 4700 "from no logged
+  call". Confirming 4700 and 4701 through 6 needs a check that allows
+  results from other sources.
+- Without `observe-61608`, the two other Bongo Cat logs would have given
+  "handle at `rdx`" for both 11 and 13 by the plan's definitions (every
+  call K, one call V and K each); this is an observation about the
+  lines, not a result, because the plan fixed all three logs.

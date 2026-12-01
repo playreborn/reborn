@@ -17,6 +17,11 @@ first, so the maintainer can read a day's work quickly and stop anything.
 
 ## Log
 
+- 2026-12-01: experiment 50 run (PR #88): `STEAMINVENTORY_INTERFACE_V003`
+  6 with 4700/4701 mismatch, 11 and 13 not decided. H1 to H3 matched in
+  Cave Crawlers and two Bongo Cat logs, but the third Bongo Cat run never
+  called 6, 11 or 13 and still got a 4701 and four 4700s. All rows stay
+  as they are; a later plan has to handle runs without inventory calls.
 - 2026-12-01: loop iteration 33, experiment 50 planned (branch
   `loop/plan-33-inventory-followup`): `STEAMINVENTORY_INTERFACE_V003` 6
   with callbacks 4700/4701, and 11 and 13, after experiment 47. The logs

@@ -2,8 +2,11 @@
 //! the official client's objects are shaped (`docs/shim/objects.md`, step
 //! 3a). Positions not listed here end the process with a log line.
 
-use std::ffi::{c_char, c_void};
+use std::ffi::{CString, c_char, c_void};
+use std::path::Path;
 use std::sync::{Mutex, OnceLock};
+
+use reborn_formats::app_manifest;
 
 use crate::{log, not_implemented, session, text_arg};
 
@@ -559,14 +562,70 @@ extern "C" fn is_subscribed(_this: *const Object) -> u8 {
     }
 }
 
-/// Only position 0 is answered. Positions 7 (`BIsDlcInstalled` or
-/// `BIsSubscribedApp`), 6 and 4 are not confirmed as one meaning or not
-/// shadowed yet (ADR 0055 stage 2), and stay stubs that stop the game.
+/// Reborn's answer to `GetCurrentGameLanguage` for the game whose
+/// executable is `game_file` and whose app is `app_id`: the app manifest's
+/// `UserConfig` -> `language`, the language the official client starts the
+/// game in (`meanings.md`, experiment 41, assumption A3).
+///
+/// The manifest is the one of the library the executable lies in
+/// (`<library>/steamapps/appmanifest_<app_id>.acf`); its `appid` and its
+/// `installdir` must be the game's (`reborn_formats::app_manifest::
+/// game_language`). The result must be what experiment 41 recorded (L2):
+/// one name of lower-case letters `a`-`z` only. Anything else (no such
+/// library, no or another manifest, no language, a different shape) is an
+/// error with the reason: no recorded behaviour says what the official
+/// client answers then, so no language is made up. Manifests Reborn writes
+/// have an empty `UserConfig`, so a game Reborn installed has no answer
+/// until Reborn keeps a language setting itself.
+///
+/// The observation proxy's shadow entry (`crates/shim-observe`,
+/// `Shadow::GameLanguage`) takes the same steps; change both together.
+pub(crate) fn game_language(game_file: &Path, app_id: u32) -> Result<String, String> {
+    let language = app_manifest::game_language(game_file, app_id).map_err(|e| e.to_string())?;
+    if language.is_empty() || !language.bytes().all(|byte| byte.is_ascii_lowercase()) {
+        return Err("the manifest language is not one lower-case word".to_owned());
+    }
+    Ok(language)
+}
+
+/// `GetCurrentGameLanguage`, position 4, confirmed (experiment 41, under
+/// A1 and A3): a pointer to a NUL-terminated language name. The recorded
+/// result pointed into the official client's image and was the same in
+/// every call (a static text, `meanings.md`); Reborn's text is computed
+/// once per process ([`game_language`]) and kept for the process lifetime,
+/// so the pointer stays valid and the same. The function takes no
+/// arguments; the leftovers in `rdx`, `r8` and `r9` are not read. Without
+/// an answer the process stops with the reason.
+extern "C" fn current_game_language(_this: *const Object) -> *const c_char {
+    static LANGUAGE: OnceLock<Result<CString, String>> = OnceLock::new();
+    let Some(app_id) = session::get().map(|session| session.app_id) else {
+        not_implemented("STEAMAPPS_INTERFACE_VERSION008 position 4 without a session");
+    };
+    let language = LANGUAGE.get_or_init(|| {
+        let game_file = std::env::current_exe()
+            .map_err(|error| format!("the game's path is not known ({})", error.kind()))?;
+        let language = game_language(&game_file, app_id)?;
+        // `game_language` lets only `a`-`z` through, so there is no NUL.
+        CString::new(language).map_err(|_| "the language holds a NUL".to_owned())
+    });
+    match language {
+        Ok(language) => language.as_ptr(),
+        Err(why) => not_implemented(&format!(
+            "STEAMAPPS_INTERFACE_VERSION008 position 4 (GetCurrentGameLanguage): {why}"
+        )),
+    }
+}
+
+/// Positions 0 (`BIsSubscribed`) and 4 (`GetCurrentGameLanguage`) are
+/// answered. Positions 7 (`BIsDlcInstalled` or `BIsSubscribedApp`) and 6
+/// are not confirmed as one meaning (ADR 0055 stage 2), and stay stubs
+/// that stop the game.
 fn apps_008() -> &'static Built {
     static OBJECT: OnceLock<Built> = OnceLock::new();
     OBJECT.get_or_init(|| {
         let mut table = stubs!("STEAMAPPS_INTERFACE_VERSION008");
         table[0] = is_subscribed as *const () as usize;
+        table[4] = current_game_language as *const () as usize;
         Built::new(table)
     })
 }
@@ -1063,14 +1122,95 @@ mod tests {
     }
 
     #[test]
-    fn apps_008_answers_only_position_0() {
+    fn apps_008_answers_only_positions_0_and_4() {
         let subscribed = is_subscribed as *const () as usize;
+        let language = current_game_language as *const () as usize;
         assert_eq!(slot_of("STEAMAPPS_INTERFACE_VERSION008", 0), subscribed);
-        for position in 1..SLOTS {
+        assert_eq!(slot_of("STEAMAPPS_INTERFACE_VERSION008", 4), language);
+        for position in (1..SLOTS).filter(|&position| position != 4) {
             let slot = slot_of("STEAMAPPS_INTERFACE_VERSION008", position);
             assert_ne!(slot, subscribed, "position {position}");
+            assert_ne!(slot, language, "position {position}");
             assert_ne!(slot, 0, "position {position}");
         }
+    }
+
+    /// A library in the temp folder with one game, `Game` of app 588430,
+    /// whose manifest is `manifest`; returns the library and the path of
+    /// the game's executable (not created).
+    fn library_with(
+        name: &str,
+        manifest: Option<&str>,
+    ) -> (std::path::PathBuf, std::path::PathBuf) {
+        let library = std::env::temp_dir().join(format!(
+            "reborn-shim-language-{name}-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&library);
+        let game = library.join("steamapps").join("common").join("Game");
+        std::fs::create_dir_all(&game).unwrap();
+        if let Some(manifest) = manifest {
+            std::fs::write(
+                library.join("steamapps").join("appmanifest_588430.acf"),
+                manifest,
+            )
+            .unwrap();
+        }
+        (library, game.join("bin").join("game.exe"))
+    }
+
+    fn manifest(app_id: u32, install_dir: &str, user_config: &str) -> String {
+        format!(
+            "\"AppState\"\n{{\n\t\"appid\"\t\t\"{app_id}\"\n\t\"installdir\"\t\t\"{install_dir}\"\n\t\"UserConfig\"\n\t{{\n{user_config}\t}}\n}}\n"
+        )
+    }
+
+    #[test]
+    fn game_language_is_the_manifest_language() {
+        let text = manifest(588_430, "game", "\t\t\"language\"\t\t\"german\"\n");
+        let (library, exe) = library_with("ok", Some(&text));
+        assert_eq!(game_language(&exe, 588_430), Ok("german".to_owned()));
+        let _ = std::fs::remove_dir_all(library);
+    }
+
+    #[test]
+    fn game_language_is_never_made_up() {
+        let language = "\t\t\"language\"\t\t\"german\"\n";
+        let cases = [
+            ("none", Some(manifest(588_430, "Game", ""))),
+            ("other-app", Some(manifest(4_301_370, "Game", language))),
+            ("other-dir", Some(manifest(588_430, "Other", language))),
+            (
+                "list",
+                Some(manifest(
+                    588_430,
+                    "Game",
+                    "\t\t\"language\"\t\t\"english,german\"\n",
+                )),
+            ),
+            (
+                "upper",
+                Some(manifest(
+                    588_430,
+                    "Game",
+                    "\t\t\"language\"\t\t\"German\"\n",
+                )),
+            ),
+            ("broken", Some("\"AppState\"\n{\n".to_owned())),
+            ("missing", None),
+        ];
+        for (name, text) in cases {
+            let (library, exe) = library_with(name, text.as_deref());
+            assert!(game_language(&exe, 588_430).is_err(), "{name}");
+            let _ = std::fs::remove_dir_all(library);
+        }
+        let outside = std::env::temp_dir()
+            .join("reborn-shim-no-library")
+            .join("game.exe");
+        assert_eq!(
+            game_language(&outside, 588_430),
+            Err("the game does not lie below steamapps/common".to_owned())
+        );
     }
 
     #[test]

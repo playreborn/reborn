@@ -315,6 +315,18 @@ const READS: &[(&str, usize, Read)] = &[
     // was listed for experiment 32 too; since ADR 0059 (decision 2) it is
     // shadowed and its text is never logged ([`Shadow::AchievementName`]).
     ("STEAMUSERSTATS_INTERFACE_VERSION013", 23, Read::ResultText),
+    // `docs/shim/meanings.md`, experiment 41 (ADR 0053): candidates
+    // `GetCurrentGameLanguage` and `GetAvailableGameLanguages`, both
+    // documented on the `ISteamApps` page as returning a language text (a
+    // language name or the game's comma-separated list). The other
+    // functions on the page that return a text or a pointer-sized value
+    // (`GetLaunchQueryParam`, `GetAppOwner`, `GetFileDetails`) are ruled
+    // out by the recorded shape (a non-pointer `rdx`; a result inside
+    // steamclient64, the same in every run of two games), and `ascii_at`
+    // reads printable ASCII only. No ticket, token, password or account
+    // identifier. Result: `GetCurrentGameLanguage` confirmed; the read
+    // stays as evidence next to the shadow entry in `SHADOWS`.
+    ("STEAMAPPS_INTERFACE_VERSION008", 4, Read::ResultText),
 ];
 
 /// Reborn's own answer to a confirmed meaning (shadow mode, ADR 0046).
@@ -330,6 +342,14 @@ enum Shadow {
     /// `docs/shim/meanings.md`): Reborn answers true (1, as
     /// `crates/shim` does), compared with the lowest byte.
     InputInit,
+    /// `STEAMAPPS_INTERFACE_VERSION008` position 4,
+    /// `GetCurrentGameLanguage` (experiment 41, under A1 and A3): the
+    /// text the result points to, compared with the language
+    /// `crates/shim` answers: `UserConfig` -> `language` of the app
+    /// manifest of the game's library, for the app given by
+    /// `reborn-observe arm --app` ([`reborn_language`]). A client setting,
+    /// not account data; the log says only match, mismatch or why not.
+    GameLanguage,
     /// `BIsSubscribed`: whether `rebornd` says the account owns the app
     /// given by `reborn-observe arm --app` (ADR 0055: account data comes
     /// from `rebornd`, not from `arm`), compared with the lowest byte.
@@ -423,6 +443,10 @@ const SHADOWS: &[(&str, usize, Shadow)] = &[
     // `RunFrame` (`SteamInput006` 3, `SteamController007`/`008` 2,
     // experiment 16) is not listed: it has no result to compare.
     ("SteamInput006", 0, Shadow::InputInit),
+    // `docs/shim/meanings.md`: confirmed `GetCurrentGameLanguage`
+    // (experiment 41, under A1 and A3); Reborn's answer from the app
+    // manifest, as `crates/shim` computes it.
+    ("STEAMAPPS_INTERFACE_VERSION008", 4, Shadow::GameLanguage),
     // `docs/shim/meanings.md`: confirmed `BIsSubscribed` (experiment 8);
     // Reborn's answer from `rebornd`'s shadow session (ADR 0055, stage 1).
     // Position 7 is not listed: it is narrowed to two meanings, not
@@ -523,7 +547,7 @@ fn answer_for(interface: &str, slot: usize) -> Option<usize> {
     match answer {
         Shadow::AppId => given_app_id().map(|_| answer_app_id as *const () as usize),
         // Not in ANSWERS yet: shadow mode first (ADR 0046).
-        Shadow::BatteryPower | Shadow::InputInit => None,
+        Shadow::BatteryPower | Shadow::InputInit | Shadow::GameLanguage => None,
         // Ownership, the persona name, the Steam ID, cloud files and
         // achievements are never answered by the proxy (ADR 0046, 0055,
         // 0056, 0059, 0063).
@@ -2064,6 +2088,12 @@ fn describe_shadow(rax: u64, shadow: Shadow, app_id: Option<u32>) -> String {
             };
             format!("shadow {verdict}: client {client}, Reborn {reborn}")
         }
+        Shadow::GameLanguage => {
+            let Some(app_id) = app_id else {
+                return "shadow: no app ID given".to_owned();
+            };
+            compare_language(ascii_at(rax).as_deref(), reborn_language(app_id))
+        }
         // Needs `rebornd`'s answer: compared by the worker thread
         // (`ask`), never here.
         Shadow::Subscribed
@@ -2073,6 +2103,37 @@ fn describe_shadow(rax: u64, shadow: Shadow, app_id: Option<u32>) -> String {
         | Shadow::FileRead
         | Shadow::AchievementCount
         | Shadow::AchievementName => "shadow: asked rebornd".to_owned(),
+    }
+}
+
+/// Reborn's answer to `GetCurrentGameLanguage` for `app_id`, computed once
+/// per process with the steps of `crates/shim`'s `game_language` (change
+/// both together): `reborn_formats::app_manifest::game_language` for this
+/// process's executable, then one lower-case word `a`-`z` only, as
+/// experiment 41 recorded. The `Err` holds the reason, never a path.
+fn reborn_language(app_id: u32) -> &'static Result<String, String> {
+    static LANGUAGE: OnceLock<Result<String, String>> = OnceLock::new();
+    LANGUAGE.get_or_init(|| {
+        let game_file = std::env::current_exe()
+            .map_err(|error| format!("the game's path is not known ({})", error.kind()))?;
+        let language = reborn_formats::app_manifest::game_language(&game_file, app_id)
+            .map_err(|error| error.to_string())?;
+        if language.is_empty() || !language.bytes().all(|byte| byte.is_ascii_lowercase()) {
+            return Err("the manifest language is not one lower-case word".to_owned());
+        }
+        Ok(language)
+    })
+}
+
+/// The shadow note for `GetCurrentGameLanguage`: the official client's text
+/// (`None` if the result pointed to no printable text) against Reborn's.
+/// Only match, mismatch or why there is no comparison; no text.
+fn compare_language(client: Option<&str>, reborn: &Result<String, String>) -> String {
+    match (client, reborn) {
+        (_, Err(why)) => format!("shadow: no Reborn answer, {why}"),
+        (None, Ok(_)) => "shadow mismatch: the client's result is no text".to_owned(),
+        (Some(client), Ok(reborn)) if client == reborn => "shadow match".to_owned(),
+        (Some(_), Ok(_)) => "shadow mismatch".to_owned(),
     }
 }
 
@@ -2757,6 +2818,43 @@ mod tests {
     }
 
     #[test]
+    fn experiment_41_reads() {
+        let registers = saved(0x18, 0x2222_0000, 0x1);
+        assert_eq!(
+            after_for("STEAMAPPS_INTERFACE_VERSION008", 4, &registers, 0),
+            Some(After::ResultText)
+        );
+        // The ownership positions are never read: 0 is shadowed as account
+        // data, 6 and 7 take an app ID and return true or false.
+        for position in [0, 6, 7] {
+            assert_eq!(
+                after_for("STEAMAPPS_INTERFACE_VERSION008", position, &registers, 0),
+                None,
+                "position {position}"
+            );
+        }
+        assert!(!hides_texts("STEAMAPPS_INTERFACE_VERSION008", 4));
+        // Confirmed by experiment 41: shadowed since, never answered.
+        assert_eq!(
+            shadow_for("STEAMAPPS_INTERFACE_VERSION008", 4),
+            Some(Shadow::GameLanguage)
+        );
+        assert_eq!(answer_for("STEAMAPPS_INTERFACE_VERSION008", 4), None);
+        // A language text is logged as is; a list longer than `MAX_TEXT`
+        // gives no text.
+        let language = c"english";
+        assert_eq!(
+            describe_after(language.as_ptr() as u64, After::ResultText),
+            "result->\"english\""
+        );
+        let long = std::ffi::CString::new(vec![b'a'; MAX_TEXT + 1]).unwrap_or_default();
+        assert_eq!(
+            describe_after(long.as_ptr() as u64, After::ResultText),
+            "result: no text"
+        );
+    }
+
+    #[test]
     fn experiment_32_reads() {
         let registers = saved(0x1111_0000, 0x2222_0000, 0x3333_0000);
         assert_eq!(
@@ -3011,6 +3109,57 @@ mod tests {
         assert_eq!(
             describe_shadow(480, Shadow::AppId, None),
             "shadow: no app ID given"
+        );
+    }
+
+    #[test]
+    fn game_language_is_shadowed_and_never_answered() {
+        assert_eq!(
+            shadow_for("STEAMAPPS_INTERFACE_VERSION008", 4),
+            Some(Shadow::GameLanguage)
+        );
+        assert_eq!(
+            shadow_for("STEAMAPPS_INTERFACE_VERSION008", 6),
+            None,
+            "position 6 stays a candidate"
+        );
+        assert_eq!(
+            answer_for("STEAMAPPS_INTERFACE_VERSION008", 4),
+            None,
+            "shadow mode first"
+        );
+        assert!(!Shadow::GameLanguage.is_account_data());
+        let german = Ok("german".to_owned());
+        assert_eq!(compare_language(Some("german"), &german), "shadow match");
+        assert_eq!(
+            compare_language(Some("english"), &german),
+            "shadow mismatch"
+        );
+        assert_eq!(
+            compare_language(Some("english,german"), &german),
+            "shadow mismatch"
+        );
+        assert_eq!(
+            compare_language(None, &german),
+            "shadow mismatch: the client's result is no text"
+        );
+        assert_eq!(
+            compare_language(
+                Some("german"),
+                &Err("the app manifest names no language".to_owned())
+            ),
+            "shadow: no Reborn answer, the app manifest names no language"
+        );
+        assert_eq!(
+            describe_shadow(0, Shadow::GameLanguage, None),
+            "shadow: no app ID given"
+        );
+        // The test binary does not lie in a library, so there is no answer,
+        // and the text the client returned is not shown.
+        let text = b"german\0";
+        assert_eq!(
+            describe_shadow(text.as_ptr() as u64, Shadow::GameLanguage, Some(588_430)),
+            "shadow: no Reborn answer, the game does not lie below steamapps/common"
         );
     }
 

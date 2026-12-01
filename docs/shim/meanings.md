@@ -6143,6 +6143,105 @@ Option 1 above (whether the order depends on the account) comes next;
 nothing in the shim, the proxy or `rebornd` changes because of this
 result.
 
+**Result of experiment 37, repeated with both clients on the test account
+(valid).** The first result above does not count: its runs had the
+official client signed in to another account (see "Effect on experiment
+37" under experiment 38). Agent runs by the main session on 2026-12-01,
+after the plan time 2026-12-01 02:38:39 that both scripts now hold
+(commit a3d12e1, "Freshness cutoff moved" under experiment 38). Before
+every run, `check_account.py` (called by `run.sh`) printed ok: the
+official client and `rebornd` were signed in to the same test account.
+
+- **Deviation, binaries:** built from `main` at the merge commit 1996c8e
+  (PR #70) instead of this plan's branch. `main` holds everything this
+  plan needs (the schema survey lines of PR #61, in protocol 0.5) plus
+  the Steam ID shadow of PR #70; the survey lines and the script are
+  those of the plan, so the predictions are not affected.
+- **`rebornd`:** its own instance after experiment 38's had been shut
+  down (log `rebornd-037.log`, local), signed in with the stored login,
+  no prompt; the status check of experiment 38's step 4 printed `1`
+  before and after every run; no `connection to Steam lost`, `signed out`
+  or `reconnecting failed` line in its log; shut down after the runs;
+  `reborn-observe status` said not armed.
+- **Outcore (1275670):** the game's launch-option window had to be
+  answered ("Play Outcore", the default). Two starts, at 02:58:43 and
+  03:00:45, did **not** count: no log was recorded. `run.sh` printed its
+  capture only after the 60 s capture, so the agent waited too long to
+  see the window, and `shot.ps1` saves screenshots at half the screen
+  size while `click.ps1` takes full-size coordinates, so the first click
+  missed. That late click then started Outcore without the proxy (the
+  official DLL, no proxy log); the agent closed it normally (`taskkill`
+  without `/F`, exited in about 10 s). After the second start the agent
+  cancelled the dialog, which was still open. The third start, 03:02:27,
+  counted: `observe-62208`. The plan allows one repeat of a game that
+  does not start; Outcore was started a third time, a deviation recorded
+  here. Neither earlier start produced a log, so no result was set
+  aside. Both tooling causes are fixed in the same pull request
+  (`run.sh` also writes the capture to `run-live.txt` while it runs;
+  `docs/shim/tools/README.md` notes the factor 2).
+- **One's Own Exile (3086720):** `observe-25120` (start 03:05:39),
+  normal.
+- No dialog on the screenshots after the runs; they were deleted at once.
+
+Script output without `--local`, as printed:
+
+```text
+observe-62208.log (Outcore: Desktop Adventure) S: versions ['011'], calls {'011 #14': 30, '011 #15': 29}, per-call notes [011 #14 match: 30, 011 #15 match: 3, 011 #15 mismatch: 26], 0 notes without a call
+observe-62208.log (Outcore: Desktop Adventure) A: calls with a result line {'011 #14': 30, '011 #15': 29} -> match
+observe-62208.log (Outcore: Desktop Adventure) B: survey lines {'map': 1, 'normalised': 1, 'set': 1}, all after their call's result on its thread: True, official count from 14: 29, N in the set line: 29 -> match
+observe-62208.log (Outcore: Desktop Adventure) C: 29 indices with one per-call note checked against the map, 0 disagree -> match
+observe-62208.log (Outcore: Desktop Adventure) set: official 29 (distinct 29, no text 0), Reborn 29 (distinct 29); shared 29, official-only 0, Reborn-only 0
+observe-62208.log (Outcore: Desktop Adventure) set normalised: shared 29, official-only 0, Reborn-only 0
+observe-62208.log (Outcore: Desktop Adventure) reading: order differs
+observe-62208.log (Outcore: Desktop Adventure) finding: mapping pattern: 3 fixed points of 29, reversal: no, rotation: no, 5 cycles
+observe-62208.log (Outcore: Desktop Adventure) (1 line(s) of experiment 36 with index pairs held back; --local shows them)
+observe-62208.log (Outcore: Desktop Adventure) D: schema lines {'pairs': 1, 'summary': 1}, 0 without a prefix, set reading: order differs, M 29 -> match
+observe-62208.log (Outcore: Desktop Adventure) schema summary: stats 1, ascending by stat then bit: yes
+observe-62208.log (Outcore: Desktop Adventure) E R1 "schema document order": holds: no (26 of 29 indices differ)
+observe-62208.log (Outcore: Desktop Adventure) E R2 "ascending stat, then bit": holds: no (26 of 29 indices differ)
+observe-62208.log (Outcore: Desktop Adventure) E R3 "descending stat, then bit": holds: no (28 of 29 indices differ)
+observe-62208.log (Outcore: Desktop Adventure) E R4 "ascending bit, then stat": holds: no (26 of 29 indices differ)
+observe-62208.log (Outcore: Desktop Adventure) E R5 "ascending stat, then bit as text": holds: no (29 of 29 indices differ)
+observe-62208.log (Outcore: Desktop Adventure) E R6 "stat as text, then bit as text": holds: no (29 of 29 indices differ)
+observe-62208.log (Outcore: Desktop Adventure): match
+observe-25120.log (One's Own Exile) S: versions ['012'], calls {'012 #14': 1, '012 #15': 16}, per-call notes [012 #14 match: 1, 012 #15 match: 1, 012 #15 mismatch: 15], 0 notes without a call
+observe-25120.log (One's Own Exile) A: calls with a result line {'012 #14': 1, '012 #15': 16} -> match
+observe-25120.log (One's Own Exile) B: survey lines {'map': 1, 'normalised': 1, 'set': 1}, all after their call's result on its thread: True, official count from 14: 16, N in the set line: 16 -> match
+observe-25120.log (One's Own Exile) C: 16 indices with one per-call note checked against the map, 0 disagree -> match
+observe-25120.log (One's Own Exile) set: official 16 (distinct 16, no text 0), Reborn 16 (distinct 16); shared 16, official-only 0, Reborn-only 0
+observe-25120.log (One's Own Exile) set normalised: shared 16, official-only 0, Reborn-only 0
+observe-25120.log (One's Own Exile) reading: order differs
+observe-25120.log (One's Own Exile) finding: mapping pattern: 1 fixed points of 16, reversal: no, rotation: no, 3 cycles
+observe-25120.log (One's Own Exile) (1 line(s) of experiment 36 with index pairs held back; --local shows them)
+observe-25120.log (One's Own Exile) D: schema lines {'pairs': 1, 'summary': 1}, 0 without a prefix, set reading: order differs, M 16 -> match
+observe-25120.log (One's Own Exile) schema summary: stats 1, ascending by stat then bit: yes
+observe-25120.log (One's Own Exile) E R1 "schema document order": holds: no (15 of 16 indices differ)
+observe-25120.log (One's Own Exile) E R2 "ascending stat, then bit": holds: no (15 of 16 indices differ)
+observe-25120.log (One's Own Exile) E R3 "descending stat, then bit": holds: no (13 of 16 indices differ)
+observe-25120.log (One's Own Exile) E R4 "ascending bit, then stat": holds: no (15 of 16 indices differ)
+observe-25120.log (One's Own Exile) E R5 "ascending stat, then bit as text": holds: no (15 of 16 indices differ)
+observe-25120.log (One's Own Exile) E R6 "stat as text, then bit as text": holds: no (15 of 16 indices differ)
+observe-25120.log (One's Own Exile): match
+experiment 37: survey complete
+rules holding in both games: none
+```
+
+**Reading, as fixed beforehand: none holds.** No rule of R1 to R6 holds
+in both games, and none holds in either game. The counts and the mapping
+patterns are those of the first run (29 and 16 shared names, 3 fixed
+points in 5 cycles and 1 fixed point in 3 cycles). With both clients on
+the test account, the official order again differs from Reborn's and
+from every schema-only rule of the list, so the account difference of
+the first run is **ruled out as the explanation** of that result. As
+the plan fixes it: no schema-only rule of this list explains the order,
+recorded as such. What the official client orders by stays unknown and
+needs a new source or a new plan; the plan names the account question
+(option 1 above: does the order differ between two test accounts with
+different unlock states) as the next one. This repeat used one account,
+so it does not answer that question. The pairs stay local (ADR 0061,
+0062), and nothing in the shim, the proxy or `rebornd` changes because
+of this result.
+
 ## The account's Steam ID: `SteamUser` position 2 and callback 0x44d (loop iteration 19)
 
 Two open questions need the same comparison with the account's own Steam
@@ -6599,6 +6698,118 @@ is unset. The plans' predictions are unchanged; a later cutoff only
 rejects more logs. The `reborn_dev` prefix in `check_account.py` stays:
 it names the kind of account (a secondary test account, AGENTS.md
 section 6), not a person; decided by the agent under ADR 0060.
+
+**Result of experiment 38 (repeat, valid): match**
+
+Agent runs by the main session on 2026-12-01, after the plan time
+2026-12-01 02:38:39 that the script now holds (commit a3d12e1, "Freshness
+cutoff moved" above), with the same plan. Before every run,
+`check_account.py` (called by `run.sh`) printed ok: the official client
+and `rebornd` were signed in to the same test account.
+
+- **Deviation, binaries:** built from `main` at the merge commit 1996c8e
+  (PR #70) instead of this plan's branch. `main` is a superset of the
+  plan branch: protocol 0.5, the schema survey lines of PR #61 and the
+  Steam ID shadow of PR #70. The compared code is that of the plan, so the
+  predictions are not affected.
+- **`rebornd`:** its own instance (log `rebornd-038.log`, local), signed
+  in with the stored login, no prompt; the status check of step 4 printed
+  `1` before and after every run; no `connection to Steam lost`, `signed
+  out` or `reconnecting failed` line in its log; shut down after the three
+  runs (step 6); `reborn-observe status` said not armed.
+- **Dark Deception (332950):** `observe-67144` (start 02:49:59); the game
+  closed normally about 10 s after the close request. The crash at close
+  of the first run (`observe-12448`) did not recur.
+- **Gravitas (1067310):** `observe-51924` (start 02:53:12); the capture
+  showed no `[S_API]` line, so `run.sh` found the log through the game's
+  processes; the game closed normally.
+- **A Park Full of Cats (2610090):** `observe-24432` (start 02:55:25),
+  normal.
+- No dialog on the screenshot after any run; each was deleted at once.
+
+Script output (`038_steam_id_shadow.py`, the three logs), as printed:
+
+```text
+observe-67144.log (Dark Deception) S: calls of position 2 {'SteamUser020': 7}
+observe-67144.log (Dark Deception) A1: 7 calls of SteamUser020 #2 with a result line -> match
+observe-67144.log (Dark Deception) R: 7 of 7 calls returned the address rdx held -> match
+observe-67144.log (Dark Deception) B1: 7 of 7 calls with exactly one shadow line after the result on the same thread, 0 shadow lines without a call, 0 calls without a result line -> match
+observe-67144.log (Dark Deception) C1: shadow notes {'match': 7} -> match
+observe-67144.log (Dark Deception) A2: 1 callbacks 0x44d, 1 with payload size 24 -> match
+observe-67144.log (Dark Deception) B2: 1 of 1 callbacks with exactly one bytes 12..20 line, 0 lines without a callback -> match
+observe-67144.log (Dark Deception) C2: bytes 12..20 notes {'match': 1} -> match
+observe-67144.log (Dark Deception) G: bytes 4..8 zero in 1 of 1 callbacks (0 without 24 logged bytes) -> match
+observe-67144.log (Dark Deception) Z: bytes 20..24 per callback ['zero']; all equal: n/a (fewer than two)
+observe-67144.log (Dark Deception): SteamUser part match, 0x44d part match
+observe-51924.log (Gravitas) S: calls of position 2 {'SteamUser020': 4}
+observe-51924.log (Gravitas) A1: 4 calls of SteamUser020 #2 with a result line -> match
+observe-51924.log (Gravitas) R: 4 of 4 calls returned the address rdx held -> match
+observe-51924.log (Gravitas) B1: 4 of 4 calls with exactly one shadow line after the result on the same thread, 0 shadow lines without a call, 0 calls without a result line -> match
+observe-51924.log (Gravitas) C1: shadow notes {'match': 4} -> match
+observe-51924.log (Gravitas) A2: 1 callbacks 0x44d, 1 with payload size 24 -> match
+observe-51924.log (Gravitas) B2: 1 of 1 callbacks with exactly one bytes 12..20 line, 0 lines without a callback -> match
+observe-51924.log (Gravitas) C2: bytes 12..20 notes {'match': 1} -> match
+observe-51924.log (Gravitas) G: bytes 4..8 zero in 1 of 1 callbacks (0 without 24 logged bytes) -> match
+observe-51924.log (Gravitas) Z: bytes 20..24 per callback ['not zero']; all equal: n/a (fewer than two)
+observe-51924.log (Gravitas): SteamUser part match, 0x44d part match
+observe-24432.log (A Park Full of Cats) S: calls of position 2 {'SteamUser023': 2}
+observe-24432.log (A Park Full of Cats) A1: 2 calls of SteamUser023 #2 with a result line -> match
+observe-24432.log (A Park Full of Cats) R: 2 of 2 calls returned the address rdx held -> match
+observe-24432.log (A Park Full of Cats) B1: 2 of 2 calls with exactly one shadow line after the result on the same thread, 0 shadow lines without a call, 0 calls without a result line -> match
+observe-24432.log (A Park Full of Cats) C1: shadow notes {'match': 2} -> match
+observe-24432.log (A Park Full of Cats) A2: 1 callbacks 0x44d, 1 with payload size 24 -> match
+observe-24432.log (A Park Full of Cats) B2: 1 of 1 callbacks with exactly one bytes 12..20 line, 0 lines without a callback -> match
+observe-24432.log (A Park Full of Cats) C2: bytes 12..20 notes {'match': 1} -> match
+observe-24432.log (A Park Full of Cats) G: bytes 4..8 zero in 1 of 1 callbacks (0 without 24 logged bytes) -> match
+observe-24432.log (A Park Full of Cats) Z: bytes 20..24 per callback ['zero']; all equal: n/a (fewer than two)
+observe-24432.log (A Park Full of Cats): SteamUser part match, 0x44d part match
+SteamUser part: match
+0x44d part: match
+experiment 38: match
+```
+
+**Reading, as fixed beforehand.**
+
+- **SteamUser part: match in all three games.** On `SteamUser020`
+  (Dark Deception 7 calls, Gravitas 4) and `SteamUser023` (A Park Full of
+  Cats 2), every logged call of position 2 returned the address `rdx`
+  held, and right after the return the 8 bytes there were the account's
+  Steam ID as `rebornd` has it from its own Valve session. Of the page's
+  32 functions only `GetSteamID` returns the account's Steam ID; the 24
+  with a result in `rax` are ruled out by R together with C1. The 7
+  without a result are ruled out only under **assumption A1**: *the 8
+  bytes at the address are what the call wrote, not a Steam ID the game
+  had already stored in that stack slot, and `rax` is not left equal to
+  `rdx` by a function without a result at every call.* A1 is about the
+  compiled code and comes from no page. With A1, **`SteamUser020` and
+  `SteamUser023` position 2 are confirmed as "`GetSteamID` (experiment
+  38, under A1)"** (`status.json` carries that tag). `SteamUser021` and
+  `022` position 2 were not run and stay candidates `GetSteamID`, as the
+  plan says.
+- **0x44d part: match in all three games.** In the 0x44d answering the
+  game's own `RequestCurrentStats`, **bytes 12..20 are the account's own
+  Steam ID and bytes 4..8 are zero** (confirmed). Together with
+  experiment 21 that fixes bytes 0..20 of a 0x44d for the game's own
+  stats: the app ID, four zero bytes, the `EResult` and the account's
+  Steam ID.
+- **Assumption A2** (the 8 bytes are a little-endian 64-bit number) is
+  not sourced, but a wrong A2 could only have given a mismatch, so it
+  cannot have produced this match.
+- **Survey Z (no verdict):** bytes 20..24 were zero in Dark Deception
+  and A Park Full of Cats and not zero in Gravitas, one 0x44d per run, so
+  no comparison within a run. Next to the earlier recordings (Dark
+  Deception not zero in 8 of 9 runs, Gravitas zero in 6 of 6), both
+  values now occur in both games. What the shim writes there stays open.
+- The first run's mismatch (`observe-12448`) stays not counted; the
+  match with both clients on one account agrees with the account
+  difference found there.
+
+**What stays open,** as the plan lists it: bytes 20..24 of 0x44d; a
+0x44d for another user (not compared); answering `GetSteamID` in the
+shim and writing bytes 12..20, which needs the account's Steam ID in the
+shim session, an amendment of ADR 0055 (ADR 0063, "Not decided here");
+answer mode in the proxy, never (ADR 0046); `SteamUser021` and `022`
+position 2, no run yet.
 
 ## `STEAMAPPS_INTERFACE_VERSION008` positions 4 and 6 (experiment 41)
 

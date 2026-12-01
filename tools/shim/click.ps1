@@ -1,5 +1,6 @@
 # One left click at screen coordinates (full resolution). ADR 0044 allows
 # clicks only in the official client's install and add-to-account dialogs.
+# shot.ps1 saves screenshots at half size: use 2 x screenshot coordinates.
 param([int]$X, [int]$Y)
 Add-Type -Name M -Namespace U -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);

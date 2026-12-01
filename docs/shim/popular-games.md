@@ -17,7 +17,13 @@ only; one reference run per game to the main menu, all calls forwarded
 (`NOAPP=1`); no input except past a launcher, settings, language or
 title screen; never online play, servers or multiplayer menus. A
 purchase, a sign-in or linking of any third-party account, an agreement
-or an administrator prompt is a stop for the maintainer. An anti-cheat
+or an administrator prompt is a stop for the maintainer. A required
+third-party account or separate EULA named on the store page makes the
+game "stopped" before any run, unless the maintainer allowed it for that
+game (see "Allowed by the maintainer" below). A signed-in or online
+state that was not allowed, or any sign-in prompt, during a run: the
+game is closed (normal close, then ADR 0060), the run stops, and nothing
+is entered or clicked in the prompt. An anti-cheat
 found in the install folder or on the store page means the game is not
 run with the proxy; one that shows only at the run makes the game
 unsupported for observation, with no retry. Installed games are used as
@@ -50,6 +56,21 @@ entry in `games.json`), **not observed: …** (not run, with the reason),
 retried), **stopped: …** (waiting for the maintainer, for example a
 sign-in, an agreement, a larger update or a borrowed game not
 available).
+
+## Allowed by the maintainer
+
+Third-party accounts or agreements the maintainer has allowed for a
+named game (ADR 0071, section 4). Only an entry here counts as an
+allowance.
+
+| App | Name | Allowed | Date | Maintainer's words |
+| --- | --- | --- | --- | --- |
+| 1551360 | Forza Horizon 5 | the Xbox (Microsoft) account sign-in; the maintainer signed in in person | 2026-12-01 | "Ich habe die Anmeldung für Forza mitgemacht" |
+
+No other game is allowed yet. The Forza Horizon 5 run may go online with
+the maintainer's Xbox account; that is the maintainer's decision. The
+agent still never joins a session, never opens a multiplayer or online
+menu and sends no input beyond what ADR 0071 allows.
 
 ## Adding a game
 

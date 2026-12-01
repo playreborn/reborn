@@ -3,7 +3,7 @@
 - **Status:** Accepted (decided by the maintainer, 2026-12-01; details
   marked below decided by the agent under ADR 0060)
 - **Date:** 2026-12-01
-- **Amends:** ADR 0044, ADR 0052, ADR 0056
+- **Amends:** ADR 0044, ADR 0049, ADR 0052, ADR 0056
 
 ## Context
 
@@ -118,7 +118,10 @@ are stricter, they win.
   account owns"): the licence comes from Valve. The agent never signs in
   to the main account, never switches accounts, never asks to borrow a
   game, and never opens or changes the family settings (members,
-  sharing, restrictions). If the official client says a borrowed game is
+  sharing, restrictions). For the same reason a game the test account
+  borrows counts as one "the test account owns" for ADR 0049's Play
+  button rule (amends ADR 0049): the agent may press Play for a game on
+  this list that the official client offers the test account to play. If the official client says a borrowed game is
   not available (for example because the lender is playing at the same
   time, which Valve may block), the agent stops for that game, notes it
   in `popular-games.md` and leaves it for a later session; it does not
@@ -149,10 +152,34 @@ are stricter, they win.
   and into "Waiting for the maintainer" in `digest.md`): any purchase or
   payment screen; any sign-in, account creation or linking of a
   third-party account (for example Xbox or Microsoft, Ubisoft, EA, Epic,
-  Rockstar); any EULA or other agreement, of the game or the official
+  Rockstar), unless the maintainer allowed it for that game (see the
+  next point); any EULA or other agreement, of the game or the official
   client; a Windows administrator prompt (for example installing a
   service or a runtime at first start). The agent closes the game
   normally if it can, disarms and goes on with the next game.
+- **Third-party accounts and agreements named on the store page.** If
+  the store page (read once before the first run, see "Anti-cheat")
+  names a required third-party account (for example Xbox or Microsoft,
+  Epic or EOS account linking, Ubisoft, EA, Rockstar) or a separate
+  EULA, the game is recorded as "stopped" in `popular-games.md` before
+  any run, unless the maintainer has allowed it for that game. Such an
+  allowance is recorded per game in `popular-games.md`, with the date
+  and the maintainer's words; nothing else counts as one. On
+  2026-12-01 the maintainer allowed Forza Horizon 5 (1551360): the
+  maintainer signed in to the Xbox account for it in person and said
+  so ("Ich habe die Anmeldung für Forza mitgemacht"). No other game is
+  allowed yet.
+- **Sign-in states during a run.** If a game shows, during a run, a
+  signed-in or online state that was not allowed for it, or any
+  sign-in, account creation or account linking prompt, the agent closes
+  the game (a normal close request first, then ADR 0060's forced kill
+  if it does not close) and the run stops; the game is recorded as
+  "stopped" in `popular-games.md`. Nothing is entered into or clicked in
+  such a prompt, not even to dismiss it. The allowed Forza Horizon 5 run
+  may go online with the maintainer's Xbox account; that is the
+  maintainer's decision. The agent still never joins a session, never
+  opens a multiplayer or online menu, and sends no input beyond what
+  "Input" above allows.
 - **Anti-cheat.** An anti-cheat is never bypassed, disabled, removed,
   renamed or tricked, and a game's anti-cheat launcher is never skipped
   by starting its executable directly. Before the first run the agent

@@ -1379,12 +1379,17 @@ pub const ENTRY_POINTS: [&str; 5] = [
 const LOG_FIRST: u64 = 50;
 const LOG_EVERY: u64 = 10_000;
 
-/// Experiment 57 (run-only branch, never merged): positions logged at
-/// every call up to [`EVERY_CALL_UP_TO`], so that the first call that
-/// reports the connected controller is in the log even if it is not among
-/// the first [`LOG_FIRST`].
-const EVERY_CALL_LOGGED: &[(&str, usize)] = &[("SteamInput006", 6)];
-const EVERY_CALL_UP_TO: u64 = 5_000;
+/// Experiment 57 (run-only branch, never merged): positions whose calls
+/// that are not logged are still watched. Such a call gets one `change`
+/// line when its result differs from the previous call's of the same
+/// stand-in position, or when the 16 bytes its `READS` entry reads changed
+/// during the call, so that the call that first reports a connected
+/// controller is in the log even when it is not among the first
+/// [`LOG_FIRST`]. At most [`MAX_CHANGE_LINES`] such lines per run.
+const CHANGES_LOGGED: &[(&str, usize)] = &[("SteamInput006", 6)];
+const MAX_CHANGE_LINES: u64 = 500;
+/// No result yet (a first call is always logged, call 1).
+const NO_RESULT: u64 = u64::MAX;
 
 /// Longest text logged for a register that points to ASCII.
 const MAX_TEXT: usize = 64;
@@ -1405,6 +1410,12 @@ static OBJECTS: [OnceLock<Object>; STAND_INS] = [const { OnceLock::new() }; STAN
 static CREATING: Mutex<()> = Mutex::new(());
 static METHOD_CALLS: [AtomicU64; STAND_INS * SLOTS] =
     [const { AtomicU64::new(0) }; STAND_INS * SLOTS];
+/// The last result of each stand-in position in [`CHANGES_LOGGED`]
+/// (experiment 57).
+static LAST_RESULTS: [AtomicU64; STAND_INS * SLOTS] =
+    [const { AtomicU64::new(NO_RESULT) }; STAND_INS * SLOTS];
+/// `change` lines written so far (experiment 57).
+static CHANGE_LINES: AtomicU64 = AtomicU64::new(0);
 
 /// A stand-in object: only its first field, pointing to a stub table.
 #[repr(C)]
@@ -1719,8 +1730,39 @@ extern "C" fn observe_return(rax: u64, xmm0: u64, after_rsp: usize, rax_slot: *m
                 ask(prefix, Official::SteamId(digest));
             }
         }
+        // Experiment 57: the last result of a watched position, and a
+        // `change` line for a watched call that is not logged.
+        let watched = match call.kind {
+            Kind::Method { object, slot } => OBJECTS
+                .get(object)
+                .and_then(OnceLock::get)
+                .filter(|info| watches_changes(&info.name, slot))
+                .map(|_| object * SLOTS + slot),
+            Kind::Export(_) => None,
+        };
+        let previous = watched.map(|index| LAST_RESULTS[index].swap(rax, Ordering::Relaxed));
+        if !call.logged
+            && let (
+                Some(previous),
+                Some(After::BytesAround {
+                    register,
+                    address,
+                    before,
+                }),
+            ) = (previous, call.after)
+            && let Some(note) = change_note(rax, previous, register, before, bytes_at(address))
+            && CHANGE_LINES.fetch_add(1, Ordering::Relaxed) < MAX_CHANGE_LINES
+        {
+            log(&format!(
+                "{} ms {thread:?} {name} change {} {note}",
+                elapsed_ms(),
+                call.call
+            ));
+        }
         // Step 4c: listed calls, only when they are logged.
-        if let Some(after) = call.after {
+        if call.logged
+            && let Some(after) = call.after
+        {
             log(&format!(
                 "{} ms {thread:?} {name} return {} {}",
                 elapsed_ms(),
@@ -1862,9 +1904,10 @@ extern "C" fn observe_method(
                 .map(String::into_boxed_str)
         };
         let call = METHOD_CALLS[number].fetch_add(1, Ordering::Relaxed) + 1;
-        let logged = should_log(call) || logs_every_call(&info.name, slot, call);
+        let logged = should_log(call);
         // Step 4c: the registers as the call started, before any swap.
-        let after = logged
+        // Experiment 57: also for watched calls that are not logged.
+        let after = (logged || watches_changes(&info.name, slot))
             .then(|| after_for(&info.name, slot, saved, entry_rsp))
             .flatten();
         let shadow = logged.then(|| shadow_for(&info.name, slot)).flatten();
@@ -2071,13 +2114,38 @@ fn should_log(call: u64) -> bool {
     call <= LOG_FIRST || call.is_multiple_of(LOG_EVERY)
 }
 
-/// Whether this call of a position in [`EVERY_CALL_LOGGED`] is logged
-/// although [`should_log`] says no (experiment 57).
-fn logs_every_call(interface: &str, slot: usize, call: u64) -> bool {
-    call <= EVERY_CALL_UP_TO
-        && EVERY_CALL_LOGGED
-            .iter()
-            .any(|&(name, position)| name == interface && position == slot)
+/// Whether calls of this position are watched for changes (experiment
+/// 57, [`CHANGES_LOGGED`]).
+fn watches_changes(interface: &str, slot: usize) -> bool {
+    CHANGES_LOGGED
+        .iter()
+        .any(|&(name, position)| name == interface && position == slot)
+}
+
+/// The `change` note for a watched call that is not logged (experiment
+/// 57): `Some` when the low 32 bits of the result differ from `previous`'s
+/// (the last result of the same stand-in position; every candidate's
+/// result fits in 32 bits, so upper leftovers are not a change) or the
+/// bytes read as the call started differ from `now`, read after it
+/// returned.
+fn change_note(
+    rax: u64,
+    previous: u64,
+    register: &str,
+    before: Option<[u8; READ_BYTES]>,
+    now: Option<[u8; READ_BYTES]>,
+) -> Option<String> {
+    if previous as u32 == rax as u32 && before == now {
+        return None;
+    }
+    let show = |bytes: Option<[u8; READ_BYTES]>| {
+        bytes.map_or_else(|| "not readable".to_owned(), |bytes| hex(&bytes))
+    };
+    Some(format!(
+        "rax=0x{rax:x} after {register}->{} before {}",
+        show(now),
+        show(before)
+    ))
 }
 
 fn elapsed_ms() -> u128 {
@@ -4340,16 +4408,53 @@ mod tests {
     }
 
     #[test]
-    fn experiment_57_logs_every_call_of_position_6_up_to_the_cap() {
-        assert!(logs_every_call("SteamInput006", 6, 51));
-        assert!(logs_every_call("SteamInput006", 6, 5_000));
-        assert!(!logs_every_call("SteamInput006", 6, 5_001));
-        assert!(
-            !logs_every_call("SteamInput006", 3, 51),
-            "RunFrame as before"
+    fn experiment_57_watches_position_6_for_changes() {
+        assert!(watches_changes("SteamInput006", 6));
+        assert!(!watches_changes("SteamInput006", 3), "RunFrame as before");
+        assert!(!watches_changes("SteamInput006", 0));
+        assert!(!watches_changes("SteamInput001", 6), "another version");
+        // Every watched position has a before-and-after read.
+        let registers = saved(0x1111_0000, 0x2222_0000, 0x3333_0000);
+        for &(name, position) in CHANGES_LOGGED {
+            assert!(matches!(
+                after_for(name, position, &registers, 0),
+                Some(After::BytesAround { .. })
+            ));
+        }
+        let zero = Some([0; READ_BYTES]);
+        let mut handle = [0; READ_BYTES];
+        handle[0] = 7;
+        assert_eq!(
+            change_note(0, 0, "rdx", zero, zero),
+            None,
+            "nothing changed"
         );
-        assert!(!logs_every_call("SteamInput006", 0, 51));
-        assert!(!logs_every_call("SteamInput001", 6, 51), "another version");
+        assert_eq!(
+            change_note(1, 0, "rdx", zero, zero).as_deref(),
+            Some(
+                "rax=0x1 after rdx->[00000000 00000000 00000000 00000000] \
+                 before [00000000 00000000 00000000 00000000]"
+            ),
+            "the result changed"
+        );
+        assert_eq!(
+            change_note(1, 1, "rdx", zero, Some(handle)).as_deref(),
+            Some(
+                "rax=0x1 after rdx->[07000000 00000000 00000000 00000000] \
+                 before [00000000 00000000 00000000 00000000]"
+            ),
+            "the bytes changed"
+        );
+        assert_eq!(
+            change_note(0x7ff6_0000_0001, 1, "rdx", zero, zero),
+            None,
+            "only the upper bits changed"
+        );
+        assert_eq!(
+            change_note(0, 0, "rdx", zero, None).as_deref(),
+            Some("rax=0x0 after rdx->not readable before [00000000 00000000 00000000 00000000]"),
+            "no longer readable"
+        );
     }
 
     extern "C" fn slot_a() {}

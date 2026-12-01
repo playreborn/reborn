@@ -48,9 +48,12 @@ game passed, as the bytes after are when a call writes nothing. Reading
 them twice adds no new kind of data, so the rule for which calls may be
 listed does not change.
 
-First entries (experiment 47): `STEAMINVENTORY_INTERFACE_V003` position
-1 at `r9` (replacing its `OutputBytes` entry of experiment 14), 11 and
-13 at `rdx`, 20 and 21 at `r8`.
+First entries (experiment 47): `STEAMINVENTORY_INTERFACE_V003` positions
+6 at `rdx` and 1 at `r9` (each replacing its `OutputBytes` entry of
+experiment 14), 11 and 13 at `rdx`, 20 and 21 at `r8`. Position 6 is
+read twice because experiment 47 builds its predictions on the handle 6
+writes: a handle 0 or 1 seen after the call at a stack address the game
+reuses could be left over from earlier.
 
 ## Consequences
 

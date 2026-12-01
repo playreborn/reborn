@@ -8,19 +8,20 @@ Games (tools/shim/games.json), one run each, no input:
   Cave Crawlers (2143030)  positions 6, 20, 21, 1; callbacks 4700, 4701, 4702  (group CC)
   Bongo Cat (3419430)      positions 11, 13, 6, 1, 3; callbacks 4700, 4701     (group BC)
 
-Reads (crates/shim-observe, READS; ADR 0043, 0053, 0069): position 6
-`after rdx` (since experiment 14); positions 1 (r9), 11 and 13 (rdx), 20
-and 21 (r8) as `after <reg>->[16 bytes] before [16 bytes]`, the same 16
-bytes read as the call starts and after it returns. 4700 and 4701 payloads
-are listed since experiment 34 (PAYLOAD_LISTED).
+Reads (crates/shim-observe, READS; ADR 0043, 0053, 0069): positions 6
+and 11 and 13 (rdx), 1 (r9), 20 and 21 (r8) as `after <reg>->[16 bytes]
+before [16 bytes]`, the same 16 bytes read as the call starts and after
+it returns (6 and 1 were read after the return only since experiment 14).
+4700 and 4701 payloads are listed since experiment 34 (PAYLOAD_LISTED).
 
 Terms. S = STEAMINVENTORY_INTERFACE_V003. The window is everything (calls
 and callback headers) before the first call of S 17 or 18 (Bongo Cat
 starts them at about 60 s; they are not in the reference runs). A call
-"wrote h": for position 6, the first four bytes of its `after rdx` note
-are h (experiments 14 and 34); for an `after ... before` note, both
-readings are readable, their first four bytes differ, and the after
-reading's first four bytes are h. A handle is "small" below 0x10000.
+"wrote h" (6, 11, 13 and 20 alike): its `after ... before` note has both
+readings readable, their first four bytes differ, and the after reading's
+first four bytes are h. For 6 this is stricter than experiments 14 and 34
+(the after reading alone): a handle 0 or 1 at a stack address the game
+reuses could be left over. A handle is "small" below 0x10000.
 "Read by 1 or 3": a later call of S 1 or 3 has h in the low 32 bits of
 rdx (3 is GetResultTimestamp, experiment 14). The 4700s "for h after a
 write" are those with bytes 0..4 = h from that write up to the next write
@@ -58,11 +59,13 @@ C4  Every non-zero rdx of 21 has non-zero upper 32 bits; at least one call
 C5  The pair of C3: both calls have an `after r8 ... before` note; the
     after reading's first four bytes of the NULL call are N >= 1, and
     those of the buffer call are N too.
-X   (recorded, not predicted) each 4700 for a handle no call of 6 wrote:
-    "from 20" if a call of 20 before it wrote that handle at r8, "from
-    21" if a call of 21 did, else "from no logged call". Position 1:
-    calls, whether all returned 1, and whether every call with r8 0
-    left a number of at most 1 at r9.
+X   (recorded, not predicted) each 4700 for a handle no call of 6 wrote,
+    counted once: "from 20" if only a call of 20 before it wrote that
+    handle at r8, "from 21" if only a call of 21 did, "from 20 and 21" if
+    both did, else "from no logged call". The count N that 21 writes at
+    r8 can equal a small handle, which gives a false "from 21"; that is
+    one reason X decides nothing. Position 1: calls, whether all returned
+    1, and whether every call with r8 0 left a number of at most 1 at r9.
 
 Group BC (Bongo Cat):
 B1  S 11 and 13 are each called; every call returns 1 and wrote a small
@@ -171,9 +174,8 @@ SOURCE_REGISTER = {6: "rdx", 11: "rdx", 13: "rdx", 20: "r8"}
 
 
 def written(call):
-    """The handle a call of 6, 11, 13 or 20 wrote, or None."""
-    if call.position == 6:
-        return observelog.after_u32(call, "rdx")
+    """The handle a call of 6, 11, 13 or 20 wrote (before and after
+    differ), or None."""
     register = SOURCE_REGISTER.get(call.position)
     return None if register is None else wrote_around(call, register)
 
@@ -302,10 +304,13 @@ def check_cc(calls, cbs, all_writes, say):
     others = [cb for cb in cbs if cb[1] == READY and u32(cb[3]) not in handles6]
     w20 = [w for w in all_writes if w[2] == 20]
     w21 = [(c.ms, wrote_around(c, "r8")) for c in ids]
-    from20 = sum(1 for cb in others if any(h == u32(cb[3]) and w <= cb[0] for w, h, _ in w20))
-    from21 = sum(1 for cb in others if any(h == u32(cb[3]) and w <= cb[0] for w, h in w21 if h is not None))
-    print(f"    X (recorded): {len(others)} callbacks 4700 not for a handle of 6: {from20} from 20, "
-          f"{from21} from 21, {len(others) - max(from20, from21)} from no logged call")
+    kinds = {"20": 0, "21": 0, "both": 0, "none": 0}
+    for cb in others:
+        by20 = any(h == u32(cb[3]) and w <= cb[0] for w, h, _ in w20)
+        by21 = any(h == u32(cb[3]) and w <= cb[0] for w, h in w21 if h is not None)
+        kinds["both" if by20 and by21 else "20" if by20 else "21" if by21 else "none"] += 1
+    print(f"    X (recorded): {len(others)} callbacks 4700 not for a handle of 6: {kinds['20']} from 20, "
+          f"{kinds['21']} from 21, {kinds['both']} from 20 and 21, {kinds['none']} from no logged call")
     ones = [c for c in calls if c.position == 1]
     nulls = [c for c in ones if c.reg("r8") == 0]
     small = sum(1 for c in nulls if (n := u32(around(c, "r9")[0])) is not None and n <= 1)
@@ -447,15 +452,13 @@ class Log:
     def __init__(self):
         self.lines, self.numbers, self.cb = [], {}, 0
 
-    def call(self, ms, position, rdx, r8, r9, rax=1, after=None, around=None):
-        """`after`: (register, value) for an `after` note; `around`:
-        (register, before value or None, after value or None)."""
+    def call(self, ms, position, rdx, r8, r9, rax=1, around=None):
+        """`around`: (register, before value or None, after value or None)
+        for an `after ... before` note; None is `not readable`."""
         n = self.numbers[position] = self.numbers.get(position, 0) + 1
         p = f"{ms} ms ThreadId(1) {S}#{position}"
         self.lines.append(f"{p} call {n} rcx=0x1 rdx=0x{rdx:x} r8=0x{r8:x} r9=0x{r9:x}")
         self.lines.append(f"{p} return {n} rax=0x{rax:x}")
-        if after is not None:
-            self.lines.append(f"{p} return {n} after {after[0]}->{hexgroups(le(after[1]))}")
         if around is not None:
             register, before, value = around
             b = hexgroups(le(before)) if before is not None else "not readable"
@@ -479,19 +482,23 @@ class Log:
 
 
 def cc_log(h6=0, extra=1, from20=False, ret6=1, twice=False, early21=0, small_r9=True, n_buffer=5,
-           def_size=1):
-    """A Cave Crawlers-like log: 6, 21, 20, a 4702, 21 twice, two 4700, a 4701, 1."""
+           def_size=1, six_before=0xFFFFFFFF, n_null=5, read6=True, extra2=None):
+    """A Cave Crawlers-like log: 6, 21, 20, a 4702, 21 twice, two 4700 (three
+    with `extra2`), a 4701, 1."""
     log = Log()
-    log.call(838, 6, STACK, HEAP, 0x163, rax=ret6, after=("rdx", h6))
+    log.call(838, 6, STACK, HEAP, 0x163, rax=ret6, around=("rdx", six_before, h6))
     log.call(839, 21, 0, STACK - 0x60, 0x173 if small_r9 else 0x1C773C39390, rax=early21,
              around=("r8", 0xAAAA, 0xAAAA))
     log.call(840, 20, 0xF, HEAP, 0x16F, around=("r8", 0x8888, extra if from20 else 0x8888))
     log.callback(1038, DEFINITIONS, bytes(def_size))
-    log.call(1038, 21, 0, STACK - 0x130, 0x1C773C39390, around=("r8", 0, 5))
-    log.call(1038, 21, 0x1C8845B41A0, STACK - 0x130, 0x1C773C39390, around=("r8", 5, n_buffer))
+    log.call(1038, 21, 0, STACK - 0x130, 0x1C773C39390, around=("r8", 0, n_null))
+    log.call(1038, 21, 0x1C8845B41A0, STACK - 0x130, 0x1C773C39390, around=("r8", n_null, n_buffer))
     log.ready(1038, extra)
+    if extra2 is not None:
+        log.ready(1039, extra2)
     log.full(1312, h6)
-    log.call(1313, 1, h6, 0, STACK - 0x1F8, around=("r9", 0, 0))
+    if read6:
+        log.call(1313, 1, h6, 0, STACK - 0x1F8, around=("r9", 0, 0))
     log.ready(1313, h6)
     if twice:
         log.ready(1400, h6)
@@ -499,12 +506,12 @@ def cc_log(h6=0, extra=1, from20=False, ret6=1, twice=False, early21=0, small_r9
 
 
 def bc_log(h6=2, h11=0, h13=1, wrong_full=False, write11=True, extra=False, late_extra=False,
-           r9_writes=True, counts=(1, 1, 133), orphan=False):
+           r9_writes=True, counts=(1, 1, 133), orphan=False, before13=0xFFFFFFFF):
     """A Bongo Cat-like log: 11, 13, 6, 26, a 4702, 4701 and 4700s, then 3, 1, 1, 3, 5 per handle."""
     log = Log()
     log.call(760, 11, STACK, 0x28, 0x7FFD53D65620, around=("rdx", 0xFFFFFFFF, h11 if write11 else 0xFFFFFFFF))
-    log.call(761, 13, STACK - 0x38, HEAP, 0x2, around=("rdx", 0xFFFFFFFF, h13))
-    log.call(764, 6, STACK + 0xB00, 0x27, 0x7FFD53D65620, after=("rdx", h6))
+    log.call(761, 13, STACK - 0x38, HEAP, 0x2, around=("rdx", before13, h13))
+    log.call(764, 6, STACK + 0xB00, 0x27, 0x7FFD53D65620, around=("rdx", 0xFFFFFFFF, h6))
     log.call(765, 26, 0x18, 0x1, 0x7FFD53D65620, rax=0xEB7B40A81B864836)
     log.callback(1013, DEFINITIONS, bytes(1))
     log.full(1319, h6 + 9 if wrong_full else h6)
@@ -560,15 +567,19 @@ def self_check():
 
         def expect(case, paths, final, failing=(), line=None):
             """main's result must be `final`; the checks printed as MISMATCH
-            must be exactly `failing` (labels such as "H1"), and `line`, if
-            given, must be printed."""
+            must be exactly `failing` (labels such as "H1"), and `line` (one
+            line or a list of lines), if given, must be printed."""
             got, lines = run(paths)
+            wanted = [] if line is None else [line] if isinstance(line, str) else list(line)
+            missing = [w for w in wanted if w not in lines]
             bad = sorted({m.group(1) for printed in lines
                           if (m := re.search(r"\) (\w+): .* -> MISMATCH$", printed))})
-            ok = got == final and bad == sorted(failing) and (line is None or line in lines)
+            ok = got == final and bad == sorted(failing) and not missing
             print(f"self-check '{case}': experiment {got}, expected {final}; failing checks {bad}, "
-                  f"expected {sorted(failing)}" + (f"; line {'found' if line in lines else 'missing'}"
-                                                   if line else "") + f" -> {verdict(ok)}")
+                  f"expected {sorted(failing)}" + (f"; {len(wanted) - len(missing)} of {len(wanted)} lines found"
+                                                   if wanted else "") + f" -> {verdict(ok)}")
+            for w in missing:
+                print(f"    missing: {w}")
             if not ok:
                 failed.append(case)
                 for printed in lines:
@@ -577,16 +588,27 @@ def self_check():
         def pair(cc=None, bc=None):
             return [record(CC, cc if cc is not None else cc_log()), record(BC, bc if bc is not None else bc_log())]
 
+        def labels(paths):
+            """The line labels of a pair: (Cave Crawlers, Bongo Cat)."""
+            return f"{Path(paths[0]).name} (Cave Crawlers)", f"{Path(paths[1]).name} (Bongo Cat)"
+
+        def x_line(total, by20, by21, both, none):
+            return (f"    X (recorded): {total} callbacks 4700 not for a handle of 6: {by20} from 20, "
+                    f"{by21} from 21, {both} from 20 and 21, {none} from no logged call")
+
         good = pair()
         PLAN_COMMITTED = None
         expect("plan time not set", good, MISMATCH, line="plan time not set yet (PLAN_COMMITTED) -> MISMATCH")
         PLAN_COMMITTED = datetime(2030, 1, 1, 9, 0, 0)
-        expect("all good (the extra 4700 from no logged call)", good, MATCH,
-               line="    X (recorded): 1 callbacks 4700 not for a handle of 6: 0 from 20, 0 from 21, "
-                    "1 from no logged call")
-        expect("the extra 4700 from 20", pair(cc=cc_log(from20=True)), MATCH,
-               line="    X (recorded): 1 callbacks 4700 not for a handle of 6: 1 from 20, 0 from 21, "
-                    "0 from no logged call")
+        expect("all good (the extra 4700 from no logged call)", good, MATCH, line=x_line(1, 0, 0, 0, 1))
+        expect("the extra 4700 from 20", pair(cc=cc_log(from20=True)), MATCH, line=x_line(1, 1, 0, 0, 0))
+        # 21's NULL call writes N = 5 at r8; a 4700 for handle 5 counts as
+        # "from 21" (as a coincidence of N and a handle would, too).
+        expect("the extra 4700 from 21", pair(cc=cc_log(extra=5)), MATCH, line=x_line(1, 0, 1, 0, 0))
+        expect("the extra 4700 from 20 and 21", pair(cc=cc_log(extra=5, from20=True)), MATCH,
+               line=x_line(1, 0, 0, 1, 0))
+        expect("one extra 4700 from 20, one from 21", pair(cc=cc_log(from20=True, extra2=5)), MATCH,
+               line=x_line(2, 1, 1, 0, 0))
         expect("handle 0 and 1 swapped", pair(cc=cc_log(h6=7, extra=6), bc=bc_log(h6=5, h11=7, h13=6)), MATCH)
         expect("duplicate log", good + [good[0]], MISMATCH, line="a log was given twice -> MISMATCH")
         other = record(999, cc_log())
@@ -600,11 +622,37 @@ def self_check():
         expect("H1: 6 returns 0", pair(cc=cc_log(ret6=0)), MISMATCH, ["H1"])
         expect("H2: 4701 for another handle", pair(bc=bc_log(wrong_full=True)), MISMATCH, ["H2"])
         expect("H3: two 4700 for 6's handle", pair(cc=cc_log(twice=True)), MISMATCH, ["H3"])
+        paths = pair(cc=cc_log(read6=False))
+        expect("H3: 6's handle never read by 1 or 3", paths, MISMATCH, ["H3"],
+               line=f"{labels(paths)[0]} H3: 2 of 2 callbacks 4700 with size 8; 0 of 1 handles of 6 with "
+                    "exactly one 4700, read by 1 or 3 after it -> MISMATCH")
+        paths = pair(cc=cc_log(six_before=0))
+        cc_label = labels(paths)[0]
+        expect("H1: 6 leaves the handle that was there (before == after, not written)", paths, MISMATCH,
+               ["H1", "H2", "H3"],
+               line=[f"{cc_label} H1: 1 calls of 6, all true with a small handle written: no -> MISMATCH",
+                     f"{cc_label} H2: 0 of 1 callbacks 4701 with size 4, a handle of 6 and a 4700 for it "
+                     "next -> MISMATCH",
+                     f"{cc_label} H3: 2 of 2 callbacks 4700 with size 8; 0 of 0 handles of 6 with exactly "
+                     "one 4700, read by 1 or 3 after it -> MISMATCH",
+                     x_line(2, 0, 0, 0, 2)])
         expect("C2: 4702 of size 2", pair(cc=cc_log(def_size=2)), MISMATCH, ["C2"])
         expect("C3: 21 true before the 4702", pair(cc=cc_log(early21=1)), MISMATCH, ["C3"])
         expect("C4: no small r9", pair(cc=cc_log(small_r9=False)), MISMATCH, ["C4"])
         expect("C5: another count after the buffer call", pair(cc=cc_log(n_buffer=6)), MISMATCH, ["C5"])
+        paths = pair(cc=cc_log(n_null=0, n_buffer=0))
+        expect("C5: the NULL call leaves 0", paths, MISMATCH, ["C5"],
+               line=f"{labels(paths)[0]} C5: a count of at least 1 at r8 after the NULL call, the same after "
+                    "the buffer call: no -> MISMATCH")
         expect("B1: 11 writes nothing", pair(bc=bc_log(write11=False)), MISMATCH, ["B1", "B2", "B3"])
+        paths = pair(bc=bc_log(before13=None))
+        bc_label = labels(paths)[1]
+        expect("B1: 13's bytes before the call not readable", paths, MISMATCH, ["B1", "B2", "B3"],
+               line=[f"{bc_label} B1: 1 of 1 calls of 11, 0 of 1 calls of 13 true with a small handle written "
+                     "at rdx -> MISMATCH",
+                     f"{bc_label} B2: handles of 6, 11 and 13 all different: no; 1 of 1 handles of 11 and 13 "
+                     "with exactly one 4700, read by 1 or 3 after it -> MISMATCH",
+                     f"{bc_label} B3: 2 of 3 callbacks 4700 for a handle 6, 11 or 13 wrote -> MISMATCH"])
         expect("B2: 13 and 11 write the same handle", pair(bc=bc_log(h13=0)), MISMATCH, ["B2"])
         expect("B3: a 4700 for a handle no call wrote", pair(bc=bc_log(extra=True)), MISMATCH, ["B3"])
         expect("window: the same 4700 after 17 and 18", pair(bc=bc_log(late_extra=True)), MATCH)

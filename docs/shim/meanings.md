@@ -8448,6 +8448,10 @@ handle through its second argument is `SubmitUpdateProperties` (`rdx`
 same address, read as the call starts and after it returns, logged as
 `after <reg>->[…] before […]`):
 
+- position 6 at `rdx` (was `after` only since experiment 14; changed in
+  review): a result handle. H1 to H3 rest on the handle 6 wrote, and a
+  handle 0 or 1 after the call at a stack address the game reuses could
+  be left over from earlier, so 6 is read before the call too;
 - position 1 at `r9` (was `after` only since experiment 14): a number of
   items (`GetResultItems`) or a buffer size (`SerializeResult`), or game
   memory for the functions that write nothing there;
@@ -8480,11 +8484,13 @@ one byte.
 
 **Terms:** the window is every call and callback header before the first
 call of 17 or 18 (Bongo Cat starts them at about 60 s; not in the
-reference runs). A call "wrote h": for 6, the first four bytes of its
-`after rdx` note; for an `after … before` note, both readings readable,
-their first four bytes different, and the after reading's first four
-bytes h. The 4700s "for h after a write" are those carrying h from the
-write up to the next write of h by 6, 11, 13 or 20 (values are reused).
+reference runs). A call "wrote h" (6, 11, 13 and 20 alike): its
+`after … before` note has both readings readable, their first four bytes
+different, and the after reading's first four bytes h. For 6 this is
+stricter than in experiments 14 and 34, which took the `after rdx`
+reading alone (changed in review; no prediction changes otherwise). The
+4700s "for h after a write" are those carrying h from the write up to
+the next write of h by 6, 11, 13 or 20 (values are reused).
 
 **Predictions** (`tools/shim/experiments/047_inventory_handle_sources.py`),
 both games:
@@ -8503,8 +8509,9 @@ Group CC (Cave Crawlers):
 - C5: in the NULL-then-buffer pair of C3 both calls have an `after r8 …
   before` note; the NULL call left N >= 1 at `r8`, the buffer call N too.
 - X (recorded, not predicted): each 4700 for a handle 6 did not write is
-  counted "from 20" (a call of 20 before it wrote that handle at `r8`),
-  "from 21", or "from no logged call"; and for position 1 whether every
+  counted once, as "from 20" (only a call of 20 before it wrote that
+  handle at `r8`), "from 21" (only a call of 21 did), "from 20 and 21"
+  (both did) or "from no logged call"; and for position 1 whether every
   call returned 1 and left at most 1 at `r9`.
 
 Group BC (Bongo Cat):
@@ -8533,7 +8540,10 @@ position 20 becomes the candidate `SubmitUpdateProperties` (experiment
 the extra 4700 is the ResultReady of that result. If X says "from no
 logged call", the source stays open and is written down as such; it
 changes nothing decided here. "From 21" would contradict C5's reading of
-21 and is reported as it is.
+21 and is reported as it is; but the count N that 21's NULL call writes
+at `r8` can equal a small handle (handles are small numbers), which
+gives a false "from 21". That is why X decides nothing, also not
+against 21.
 
 **What a match decides:**
 
@@ -8557,11 +8567,16 @@ a game without a log) fails all four.
 **Checked before the plan time** on earlier logs (script functions
 called with the plan time set back; these logs predate the new reads):
 Cave Crawlers `observe-48464` and `observe-45060`: H1, H2, H3, C2, C3 and
-C4 match, C5 mismatches (no `after r8 … before` notes yet), X counts one
+C4 matched with the first plan's "wrote" for 6 (the `after rdx` reading
+alone), C5 mismatched (no `after r8 … before` notes yet), X counted one
 4700 "from no logged call". Bongo Cat `observe-51464`, `observe-27548`
-and `observe-15652`: H1 to H3 match; B1 to B3 and P1 to P5 mismatch (no
-`after … before` notes). The predictions were written from these logs,
-so they are not the test; only fresh runs after the plan commit are.
+and `observe-15652`: H1 to H3 matched; B1 to B3 and P1 to P5 mismatched
+(no `after … before` notes). With the stricter "wrote" of the review,
+the same logs give H1 to H3 a mismatch in all five (they have no
+`after rdx … before` note at 6, so 6 wrote nothing by that definition),
+and X counts both 4700s of Cave Crawlers "from no logged call"; C2 to C4
+still match. The predictions were written from these logs, so they are
+not the test; only fresh runs after the plan commit are.
 `--self-check` runs made-up logs through every check and the log checks.
 
 **Runs** (proxy built from this branch: `cargo build -p

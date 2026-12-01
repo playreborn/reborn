@@ -293,8 +293,14 @@ const READS: &[(&str, usize, Read)] = &[
         Read::OutputBytes("r8"),
     ),
     // `docs/shim/meanings.md`, experiment 14: candidate `GetAllItems`
-    // writes a result handle at the address in `rdx`.
-    ("STEAMINVENTORY_INTERFACE_V003", 6, Read::OutputBytes("rdx")),
+    // writes a result handle at the address in `rdx`. Experiment 47 (ADR
+    // 0069): also read as the call starts, so a small handle at a stack
+    // address the game reuses is not taken for a write.
+    (
+        "STEAMINVENTORY_INTERFACE_V003",
+        6,
+        Read::OutputBytesAround("rdx"),
+    ),
     // `docs/shim/meanings.md`, experiment 14: candidate `GetResultItems`
     // writes a number of items at the address in `r9`. Experiment 47 (ADR
     // 0069): also read as the call starts, to see whether the call wrote
@@ -2899,13 +2905,14 @@ mod tests {
             "another version"
         );
         assert_eq!(after_for("SteamUser020", 2, &registers, 0), None);
-        assert_eq!(
+        assert!(matches!(
             after_for("STEAMINVENTORY_INTERFACE_V003", 6, &registers, 0),
-            Some(After::Bytes {
+            Some(After::BytesAround {
                 register: "rdx",
-                address: 0x1111_0000
+                address: 0x1111_0000,
+                ..
             })
-        );
+        ));
         assert!(matches!(
             after_for("STEAMINVENTORY_INTERFACE_V003", 1, &registers, 0),
             Some(After::BytesAround {
@@ -3889,7 +3896,7 @@ mod tests {
         let mut buffer: [u8; 24] = [0xff; 24];
         let address = buffer.as_mut_ptr() as u64;
         let registers = saved(address, address, 0x10);
-        for (position, register) in [(11, "rdx"), (13, "rdx"), (20, "r8"), (21, "r8")] {
+        for (position, register) in [(6, "rdx"), (11, "rdx"), (13, "rdx"), (20, "r8"), (21, "r8")] {
             let after = after_for("STEAMINVENTORY_INTERFACE_V003", position, &registers, 0);
             assert_eq!(
                 after,

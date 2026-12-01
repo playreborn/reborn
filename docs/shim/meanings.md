@@ -7231,3 +7231,202 @@ protocol has no language request. Shadow entry in the proxy
 `reborn-observe arm --app`, compared with the text the official client's
 result points to; the log says only match, mismatch or why not); not
 run yet.
+
+## Global stats request (loop iteration 27)
+
+`gaps.md` on `main` (2026-12-01: 220 positions, 157 confirmed) lists
+`STEAMUSERSTATS_INTERFACE_VERSION013` 37 (2 games) as "narrowed:
+`RequestGlobalStats`, `RequestGlobalAchievementPercentages` or
+`AttachLeaderboardUGC` (recorded call results; no experiment yet)", from
+loop iteration 15a above. No open pull request (`gh pr list`: #74, #75,
+#78 to #80) works on it; #74 and #78 plan other positions of the same
+interface. The recordings are every `run.sh` log of the two games in the
+recorder's data folder (raw logs stay there): Bongo Cat (3419430), 8 logs
+with position 37, and Coin Maker Simulator Demo (5191630), 3 logs. Page
+read on 2026-12-01 for this iteration, in two parts (its text is 106178
+characters long): <https://partner.steamgames.com/doc/api/ISteamUserStats>.
+Argument registers as in experiment 7 (Microsoft x64 convention).
+
+### Recorded
+
+- **Bongo Cat** (8 logs): one call per run, 240 to 290 ms after position
+  15 (`RequestUserStats`) and right after the callback 0x44d that answers
+  it; `rdx` 1 and `r8` 0 in every run, no register text. The result is a
+  64-bit value h. In the four logs since experiment 22 the callback 703
+  (`SteamAPICallCompleted_t`) for h names callback number 1112 and size
+  16, and about 245 ms after the call the game passes h to
+  `Steam_GetAPICallResult` with `r9` 16 (result 1). After that the game
+  calls positions 1, 5, 8, 3 and 9 (`StoreStats`) with its own stat
+  names; it never calls position 39 or another position Coin Maker calls
+  after its results.
+- **Coin Maker Simulator Demo** (3 logs, 22 calls): the run's first
+  `STEAMUSERSTATS` call at about 720 ms, then one every 15 s; `rdx` 0 at
+  every call, `r8` a heap address at the first call and 0 later, `r9`
+  varying, no register text. 1 ms after the first call the game calls
+  position 22 (`FindLeaderboard`, experiment 32) with a leaderboard name;
+  its 16-byte result arrives after the first result of 37. Each result of
+  37 has callback 703 with number 1112 and size 16 and a
+  `Steam_GetAPICallResult` call with `r9` 16 (result 1); 0 to 3 ms later,
+  position 39 follows with the same name in every call (a stat name of the
+  game), a stack address in `r8` (the same address in every call of a
+  run), `r9` 0 and result 1. The game calls no other `STEAMUSERSTATS`
+  position and no other `STEAMUSERSTATS` version.
+
+### Candidates (page read 2026-12-01)
+
+From the page: `RequestGlobalStats( int nHistoryDays )` ("How many days
+of day-by-day history to retrieve in addition to the overall totals. The
+limit is 60."), call result `GlobalStatsReceived_t` (`uint64 m_nGameID`,
+"the Game ID"; `EResult m_eResult`).
+`RequestGlobalAchievementPercentages()` (no parameter), call result
+`GlobalAchievementPercentagesReady_t` (`uint64 m_nGameID`; `EResult
+m_eResult`). `AttachLeaderboardUGC( SteamLeaderboard_t hSteamLeaderboard,
+UGCHandle_t hUGC )`, the handle "from FindLeaderboard or
+FindOrCreateLeaderboard" (the page names calling one of them first),
+call result `LeaderboardUGCSet_t` (`EResult m_eResult`;
+`SteamLeaderboard_t m_hSteamLeaderboard`). `GetGlobalStat( const char
+*pchStatName, int64 *pData )` and its `double` overload: "You must have
+called RequestGlobalStats and it needs to return successfully via its
+callback prior to calling this"; `GetAchievementAchievedPercent( const
+char *pchName, float *pflPercent )` needs
+`RequestGlobalAchievementPercentages` the same way and writes "a value
+from 0 to 100"; `GetGlobalStatHistory( const char *pchStatName, int64
+*pData, uint32 cubData )` returns the number of elements written, 0 on
+failure. The page gives no callback numbers, so 1112 names no struct by
+itself.
+
+Packing: experiment 21 found 0x44d 4-byte packed, so natural alignment is
+not assumed; sizes are the ranges of loop iteration 16a (between the sum
+of the fields and the natural-alignment size, A2 of experiment 32). The
+content checks below do not depend on the packing: under 4- or 8-byte
+packing a global call result has the game ID in bytes 0 to 8 and the
+result code in 8 to 12, and `LeaderboardUGCSet_t` has the result code in
+bytes 0 to 4.
+
+**Position 37: every `SteamAPICall_t` function of the page**
+
+| Functions (page) | Ruled out by (experiment 44) |
+| --- | --- |
+| `RequestGlobalStats` | fits (C1, C2, C4, B1 to B3) |
+| `RequestGlobalAchievementPercentages` | B1 to B3: position 39 is then `GetGlobalStat`, which needs `RequestGlobalStats`, and 37 and 22 are the only calls before it that return a call handle |
+| `AttachLeaderboardUGC` | C2: bytes 0 to 8 of the call result are the game's own app ID in two games with different app IDs, where `LeaderboardUGCSet_t` has a result code; C3: in Coin Maker the first call of 37 is the run's first `STEAMUSERSTATS` call, before any `FindLeaderboard` or `FindOrCreateLeaderboard` |
+| `RequestUserStats` | confirmed at position 15; its result has 24 bytes (experiment 21), and `rdx` 0 or 1 is no Steam ID |
+| `FindLeaderboard`, `FindOrCreateLeaderboard` | C1: no name (no register text); `FindLeaderboard` is position 22 |
+| `UploadLeaderboardScore` | confirmed at position 30; C1: size 16, outside 22 to 32 bytes for `LeaderboardScoreUploaded_t` |
+| `DownloadLeaderboardEntries`, `DownloadLeaderboardEntriesForUsers`, `GetNumberOfCurrentPlayers` | C1: size 16, outside 20 to 24 bytes for `LeaderboardScoresDownloaded_t` and 5 to 8 for `NumberOfCurrentPlayers_t` |
+| every function that does not return `SteamAPICall_t` | C1: each result has a callback 703 naming it |
+
+**Position 39 (Coin Maker): every function of the page with a name
+first** (a name at `rdx`; the list as for position 1 in experiment 39)
+
+| Functions (page) | Ruled out by (experiment 44) |
+| --- | --- |
+| `GetGlobalStat` (`int64`, `double`) | fits (B1 to B3); the two overloads are not separated |
+| `GetGlobalStatHistory` (both) | B1: `r9` (`cubData`) is 0, so no element fits, but the result is 1 |
+| `GetAchievementAchievedPercent` | B2: bytes 0 to 4 are no `float` of 0 or 1e-7 to 100 |
+| `GetAchievement`, `GetAchievementAndUnlockTime` | B2: byte 0 is neither 0 nor 1 |
+| `GetStat` (`int32`, `float`) | B3 with W1 and B1: the value changed, but the user's own stat changes only through calls the run does not make (`SetStat` "Sets / updates the value of a given stat for the current user") |
+| `SetStat` (`float`), `SetAchievement`, `ClearAchievement`, `UpdateAvgRateStat`, `GetAchievementIcon` (nothing written at `r8`) | B3 with W1: the bytes at `r8` changed between two calls of 39 with no other call getting that address |
+| `SetStat` (`int32`), `IndicateAchievementProgress` | B1: `r8` has non-zero upper 32 bits (no 32-bit value, A1) |
+| `GetAchievementDisplayAttribute`, `GetUserStat` (both), `GetUserAchievement`, `GetUserAchievementAndUnlockTime` | B1: no text at `r8`; `rdx` holds a name, not a Steam ID |
+| `FindLeaderboard`, `FindOrCreateLeaderboard` | B1: result 1, no call handle |
+| all functions without a name as their first argument | B1: a text at `rdx` |
+
+### Experiment 44 (planned 2026-12-01, before the runs; loop iteration 27)
+
+Three agent runs (ADR 0044) with `tools/shim/run.sh`, the proxy built
+from this plan's branch (with R1 and R2), in this order, each at least one
+minute after the previous start (ADR 0045): Coin Maker Simulator Demo
+(5191630) run A, Bongo Cat (3419430), Coin Maker run B; no other start of
+Coin Maker between A and B. No input (ADR 0049 not needed): Coin Maker
+calls 37 every 15 s by itself (8 and 9 times in the two 2026-11-22 logs
+with `run.sh`'s default wait), Bongo Cat once at start. `rebornd` is not
+needed. Then `python tools/shim/experiments/044_global_stats_result.py
+<log> <log> <log>` with the three logs.
+
+**New reads** (listed for the review pass of ADR 0051):
+
+- **R1** (ADR 0056 decision 1, "the bytes a call writes into the game's
+  buffer for call results"; the flat entry point does what
+  `SteamUtils010` 13 does for experiment 26): after a logged
+  `Steam_GetAPICallResult` whose size (low 32 bits of `r9`) is 16 and
+  whose result's lowest byte is 1, the first 16 bytes at the address `r8`
+  held (`after r8->[...]`; otherwise `after r8: not read, result not 1`).
+  The three candidates' results hold a game ID or a leaderboard handle and
+  a result code, no ticket, token or password. A 16-byte result of another
+  call can stay in the local log; under ADR 0056 such values never go into
+  `docs/shim/`, and the script prints only counts and match or mismatch.
+- **R2** (ADR 0053): `READS` entry
+  `("STEAMUSERSTATS_INTERFACE_VERSION013", 39, Read::OutputBytes("r8"))`.
+  Every function that fits the recorded shape (the table above) reads or
+  writes a value by name (a stat, a global stat, an achievement flag or
+  percentage); none hands back a ticket, a token, a password or an
+  account identifier.
+
+**Assumptions:** A1 as in experiment 34 (a `bool`, 8-, 16- or 32-bit
+argument or result has the upper 32 bits of its register zero). W1: the
+bytes at the stack address a game passes in `r8` to position 39 change
+between two calls of 39 only through a write by 39 itself when no other
+logged call got that address in between (as C6 of experiment 43). W2:
+the game ID of a game started under its own app ID is that app ID as a
+64-bit number (experiment 21 found the app ID in bytes 0 to 4 of 0x44d;
+C2 also checks bytes 4 to 8). W3: every `STEAMUSERSTATS` call of the game
+goes through the proxy's stand-ins (C0 checks the logging limit).
+
+**Predictions** (P = 013 position 37; a complete result of a call of P
+with result h: exactly one callback 703 for h with payload size 16 whose
+first bytes name a callback number N and size 16, and a
+`Steam_GetAPICallResult` with `rdx` h, size 16, result 1 and an R1 line):
+
+- **C0** (every log). Every `STEAMUSERSTATS` position and
+  `Steam_GetAPICallResult` have fewer than 50 logged calls. The two Coin
+  Maker starts in `starts.log` differ, with no other start of the game
+  between them.
+- **C1** (every log). P is called; every call returns a value with
+  non-zero upper 32 bits and has no register text; every call of P except
+  at most the last of the log has a complete result; at least one does;
+  one N per log.
+- **C2** (every log). Bytes 0 to 8 of every R1 result are the log's app ID
+  (little endian), bytes 8 to 12 a non-zero number below 0x10000.
+- **C3** (every log). No `STEAMUSERSTATS` call before the first call of P
+  has a register text.
+- **C4** (every log). `rdx` of every call of P is at most 60.
+- **B1** (Coin Maker, each run). Every `STEAMUSERSTATS` call is one of 013
+  positions 22, 37 and 39. Position 39 is called at least 3 times; every
+  call has a text at `rdx` (one text in the run), no text at `r8`, an
+  `r8` of at least 0x10000 with non-zero upper 32 bits, `r9` 0, result 1
+  and an R2 line; between the start of the log or the previous call of 39
+  and each call of 39 lies the R1 line of a complete result of P.
+- **B2** (Coin Maker, either run). A call of 39 whose R2 byte 0 is neither
+  0 nor 1 and whose bytes 0 to 4, read as a little-endian `float`, are
+  neither 0 nor between 1e-7 and 100: "match", else "not decided".
+- **B3** (Coin Maker, either run). Two calls of 39 at one `r8` whose R2
+  bytes 0 to 4 differ, with no logged call (method or entry point) between
+  them that got that address in `rdx`, `r8` or `r9`: "match", else "not
+  decided".
+- **Across logs:** one callback number N in all three logs.
+
+**Reading, fixed beforehand:** C0 to C4 match in every log with one N:
+`AttachLeaderboardUGC` is ruled out (the script prints "ruled out: yes").
+C0 to C4 and B1 to B3 all match: position 37 is confirmed as
+`RequestGlobalStats` (under A1 and W1 to W3), callback 1112 as
+`GlobalStatsReceived_t`, and position 39 as `GetGlobalStat` (overload not
+separated). Only B2 or B3 (or both) not decided and nothing a mismatch:
+"not decided"; 37 is recorded as narrowed to `RequestGlobalStats` or
+`RequestGlobalAchievementPercentages` (experiment 44), 39 stays not known.
+Any other check a mismatch: nothing is confirmed and the row stays as it
+is; a C2 mismatch alone with bytes 8 to 16 equal to `rdx` would point to
+`AttachLeaderboardUGC` and needs a new plan. B3 can stay "not decided" if
+the game's global total does not change during a run; that is not a
+mismatch.
+
+The script rejects a log given twice, a log `starts.log` does not tie to
+one of the two games (two Coin Maker logs, one Bongo Cat log), and a log
+whose start is earlier than `PLAN_COMMITTED` (left `None` until the commit
+that holds the plan after review); it prints only counts, yes/no and
+match, not decided or MISMATCH, never a name, a byte, a handle or an
+address. `--self-check` runs every check on made-up logs in a temporary
+folder, among them a `LeaderboardUGCSet_t` layout, percentages, flags, an
+unchanged value, an address another call got, and the exact lines for a
+duplicate log, a wrong game, a log started too early and an unset plan
+time.

@@ -68,6 +68,14 @@
 //! the range, never its content. Only for callback numbers (bytes 4 to 8)
 //! listed in `PAYLOAD_LISTED` it also logs the first 64 bytes as hex.
 //!
+//! Call results (ADR 0056, decision 1; experiment 44): after a logged
+//! `Steam_GetAPICallResult` call whose size argument (the low 32 bits of
+//! `r9`) is 16 (`CALL_RESULT_READ`) and whose result's lowest byte is 1, the
+//! proxy logs the first 16 bytes at the address `r8` held when the call
+//! started (the game's buffer the official client filled), as
+//! `after r8->[...]`. Nothing is read for other sizes, for a result whose
+//! lowest byte is not 1, or for calls that are not logged.
+//!
 //! Shadow mode (ADR 0046): for confirmed meanings listed in `SHADOWS`,
 //! and only when the call is logged, the proxy compares the official
 //! client's result with Reborn's own answer and logs match or mismatch.
@@ -170,6 +178,20 @@ use crate::session::{APP_ID_FILE, READ_ONLY_MARKER, SAVED};
 const CREATE_INTERFACE: usize = 0;
 /// Position of `Steam_BGetCallback` in [`ENTRY_POINTS`].
 const B_GET_CALLBACK: usize = 2;
+/// Position of `Steam_GetAPICallResult` in [`ENTRY_POINTS`].
+const GET_API_CALL_RESULT: usize = 4;
+
+/// The call-result size (low 32 bits of `r9`) after which
+/// `Steam_GetAPICallResult` gets a read of the first [`READ_BYTES`] at
+/// `r8` (`docs/shim/meanings.md`, experiment 44; ADR 0056 decision 1).
+/// Experiment 44's candidates for the 16-byte result of
+/// `STEAMUSERSTATS_INTERFACE_VERSION013` position 37 are
+/// `GlobalStatsReceived_t`, `GlobalAchievementPercentagesReady_t` and
+/// `LeaderboardUGCSet_t` (a game ID or a leaderboard handle and a result
+/// code; no ticket, token or password on the page). A 16-byte result of
+/// another call stays in the local log; the script prints only match or
+/// mismatch.
+const CALL_RESULT_READ: u64 = 16;
 
 /// Bytes logged behind an address: at each of `rdx` and `r8` after
 /// `Steam_BGetCallback` (step 4b, ADR 0042), and for listed calls
@@ -315,6 +337,16 @@ const READS: &[(&str, usize, Read)] = &[
     // was listed for experiment 32 too; since ADR 0059 (decision 2) it is
     // shadowed and its text is never logged ([`Shadow::AchievementName`]).
     ("STEAMUSERSTATS_INTERFACE_VERSION013", 23, Read::ResultText),
+    // `docs/shim/meanings.md`, experiment 44 (ADR 0053): position 39,
+    // called with a stat name after each result of position 37, writes at
+    // `r8`; its candidates on the `ISteamUserStats` page read a value by
+    // name (a stat, a global stat, an achievement flag or percentage), no
+    // ticket, token, password or account identifier.
+    (
+        "STEAMUSERSTATS_INTERFACE_VERSION013",
+        39,
+        Read::OutputBytes("r8"),
+    ),
     // `docs/shim/meanings.md`, experiment 41 (ADR 0053): candidates
     // `GetCurrentGameLanguage` and `GetAvailableGameLanguages`, both
     // documented on the `ISteamApps` page as returning a language text (a
@@ -1247,7 +1279,8 @@ struct Pending {
     /// (step 4b).
     outputs: Option<[u64; 2]>,
     /// For a listed call that is logged: what to read when it returns
-    /// (step 4c).
+    /// (step 4c); for a logged `Steam_GetAPICallResult` of the read size,
+    /// the call-result read (experiment 44).
     after: Option<After>,
     /// For a call in [`SHADOWS`] that is logged: Reborn's answer to compare
     /// when it returns (ADR 0046).
@@ -1283,6 +1316,11 @@ enum After {
     StackAppIdAndText {
         sixth: Option<u32>,
         seventh_is_text: Option<bool>,
+    },
+    /// `Steam_GetAPICallResult` (experiment 44): the address `r8` held
+    /// when the call started, read only if the result's lowest byte is 1.
+    CallResult {
+        address: u64,
     },
 }
 
@@ -1408,6 +1446,11 @@ extern "C" fn observe_call(
             .flatten()
             .map(String::into_boxed_str);
         let outputs = (index == B_GET_CALLBACK).then_some([saved.rdx, saved.r8]);
+        let after = if logged {
+            call_result_after(index, saved)
+        } else {
+            None
+        };
         PENDING.with(|pending| {
             pending.borrow_mut().push(Pending {
                 entry_rsp,
@@ -1417,7 +1460,7 @@ extern "C" fn observe_call(
                 logged,
                 interface,
                 outputs,
-                after: None,
+                after,
                 shadow: None,
                 cloud: None,
                 index: None,
@@ -2192,7 +2235,22 @@ fn describe_after(rax: u64, after: After) -> String {
             };
             format!("stack: slot 6 low 32 bits {sixth}, slot 7 text {seventh}")
         }
+        After::CallResult { address } => {
+            if rax & 0xff == 1 {
+                format!("after r8->{}", hex_at(address))
+            } else {
+                "after r8: not read, result not 1".to_owned()
+            }
+        }
     }
+}
+
+/// The call-result read for entry point `index` (experiment 44, ADR 0056
+/// decision 1): only `Steam_GetAPICallResult` with a size (low 32 bits of
+/// `r9`) of [`CALL_RESULT_READ`], at the address in `r8`.
+fn call_result_after(index: usize, saved: &Saved) -> Option<After> {
+    (index == GET_API_CALL_RESULT && saved.r9 & 0xffff_ffff == CALL_RESULT_READ)
+        .then_some(After::CallResult { address: saved.r8 })
 }
 
 /// Where an executable address lies: in `steamclient64` (`module`, its
@@ -2815,6 +2873,82 @@ mod tests {
                 "every entry names a known register"
             );
         }
+    }
+
+    #[test]
+    fn experiment_44_reads() {
+        let registers = saved(0x1, 0x2222_0000, 0x0);
+        assert_eq!(
+            after_for("STEAMUSERSTATS_INTERFACE_VERSION013", 39, &registers, 0),
+            Some(After::Bytes {
+                register: "r8",
+                address: 0x2222_0000
+            })
+        );
+        assert_eq!(
+            after_for("STEAMUSERSTATS_INTERFACE_VERSION013", 37, &registers, 0),
+            None,
+            "position 37 itself returns a call handle; nothing is read"
+        );
+        assert_eq!(ENTRY_POINTS[GET_API_CALL_RESULT], "Steam_GetAPICallResult");
+        let sixteen = saved(0x5555_0000_0000_0001, 0x2222_0000, 0x10);
+        assert_eq!(
+            call_result_after(GET_API_CALL_RESULT, &sixteen),
+            Some(After::CallResult {
+                address: 0x2222_0000
+            })
+        );
+        let upper = saved(0x1, 0x2222_0000, 0x7ff6_0000_0000_0010);
+        assert_eq!(
+            call_result_after(GET_API_CALL_RESULT, &upper),
+            Some(After::CallResult {
+                address: 0x2222_0000
+            }),
+            "only the low 32 bits of the size count"
+        );
+        for size in [0x0, 0x8, 0x18, 0x20, 0x318] {
+            let other = saved(0x1, 0x2222_0000, size);
+            assert_eq!(
+                call_result_after(GET_API_CALL_RESULT, &other),
+                None,
+                "size {size:#x}"
+            );
+        }
+        for index in [0, 1, B_GET_CALLBACK, 3] {
+            assert_eq!(
+                call_result_after(index, &sixteen),
+                None,
+                "entry point {index}"
+            );
+        }
+        let bytes: [u8; 24] = core::array::from_fn(|index| index as u8);
+        let read = After::CallResult {
+            address: bytes.as_ptr() as u64,
+        };
+        assert_eq!(
+            describe_after(1, read),
+            "after r8->[00010203 04050607 08090a0b 0c0d0e0f]",
+            "only the first 16 bytes"
+        );
+        assert_eq!(
+            describe_after(0xffff_ff01, read),
+            "after r8->[00010203 04050607 08090a0b 0c0d0e0f]",
+            "the lowest byte decides"
+        );
+        assert_eq!(describe_after(0, read), "after r8: not read, result not 1");
+        assert_eq!(
+            describe_after(0x100, read),
+            "after r8: not read, result not 1"
+        );
+        assert_eq!(
+            describe_after(
+                1,
+                After::CallResult {
+                    address: 0x7fff_ffff_0000
+                }
+            ),
+            "after r8->not readable"
+        );
     }
 
     #[test]

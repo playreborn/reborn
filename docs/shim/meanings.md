@@ -6125,3 +6125,157 @@ not tested: the names or display names, or the account's unlock state.
 Option 1 above (whether the order depends on the account) comes next;
 nothing in the shim, the proxy or `rebornd` changes because of this
 result.
+
+## `ISteamClient` warning hook (loop iteration 21, planned, not run)
+
+`python tools/shim/coverage.py` on `main` (2026-12-01): the candidate rows
+`SteamClient020` 34 (9 games), `SteamClient021` 32 (8 games),
+`SteamClient023` 30 (3 games) and `SteamClient018`/`019` 34 (1 game each),
+all "candidate `SetWarningMessageHook`" since iteration 5 and experiment 24
+and never tested: the proxy did not check whether `rdx` is code.
+Experiment 31 made that check (ADR 0058, `Read::Executable`) for
+`SteamUtils009` 16 and confirmed `SetWarningMessageHook` there; this plan
+does the same for the `ISteamClient` rows. Page read on 2026-12-01 (one
+fetch): <https://partner.steamgames.com/doc/api/ISteamClient>. Argument
+registers as in experiment 7 (Microsoft x64 convention); "wide" means
+non-zero upper 32 bits.
+
+### What is recorded
+
+Every log in the recorder's data folder whose game asked for one of these
+versions (142 logs: reference runs and every later `run.sh` run; raw logs
+stay there):
+
+| Version, position | Logs | Calls per log | First call | Later call |
+| --- | --- | --- | --- | --- |
+| `SteamClient018` 34 | 9 (Gravitas) | 1 | about 65 ms, right after 9 (`GetISteamUtils`), before 5 | none |
+| `SteamClient019` 34 | 14 (Dark Deception) | 1 | the same | none |
+| `SteamClient020` 34 | 53 | 2 in 46 logs, 1 in 7 (HoloCure, UNBEATABLE) | 54 to 103 ms, right after the first 12, before 5 | `rdx` 0; either about 2 ms later right after 5, or 30 to 70 ms later between two calls of 12 (then `r8` 1) |
+| `SteamClient021` 32 | 48 | 2 in 19 logs (Bongo Cat, Chronigma, Fallout Shelter, VPet-Simulator), 1 in 29 | 53 to 102 ms, after 5 | `rdx` 0, at once (VPet-Simulator) or 30 to 45 ms later |
+| `SteamClient023` 30 | 18 | 2 | 57 to 79 ms, after 5 | `rdx` 0, at once (Linsips) or 30 to 50 ms later (Cartapli, Coin Maker Simulator) |
+
+- At every first call `rdx` lies where Windows loads program modules
+  (upper bits 0x7ffd or 0x7ffe), with the same low 16 bits in every run of
+  a game, and the same low 16 bits in different games that seem to ship
+  the same `steam_api64` (for example 0x3820 in Cave Crawlers, Outcore and
+  UNBEATABLE); so the address most likely lies in the game's
+  `steam_api64`, not in `steamclient64` (whose objects lie at 0x7ffc...).
+  This is an observation, not a prediction. The proxy logged no text
+  behind `rdx`, `r8` or `r9` at any call. `r8` is wide at most first calls
+  (a heap address); in The Thief, the Witch, the Toad, and the Mushroom.
+  and Pixel Puzzles it is a 32-bit value above 0x10000.
+- Every later call has `rdx` exactly 0.
+- `rax` is 0 after every call in all 142 logs.
+- No call of the game into a hook is visible: the proxy sees calls from the
+  game into `steamclient64`, not the other way.
+
+### Every function of the page against the recorded shape
+
+The page lists 31 functions; 22 of them are interface accessors.
+
+| Function (page) | Shape on the page | Ruled out by (experiment 40) |
+| --- | --- | --- |
+| `SetWarningMessageHook` | `SteamAPIWarningMessageHook_t` (a function); void; "Passing NULL unhooks" | fits W1 and W2 (a function first, NULL later) |
+| `GetISteamApps`, `GetISteamController`, `GetISteamFriends`, `GetISteamGameServer`, `GetISteamGameServerStats`, `GetISteamGenericInterface`, `GetISteamHTMLSurface`, `GetISteamHTTP`, `GetISteamInventory`, `GetISteamMatchmaking`, `GetISteamMatchmakingServers`, `GetISteamMusic`, `GetISteamMusicRemote`, `GetISteamNetworking`, `GetISteamRemoteStorage`, `GetISteamScreenshots`, `GetISteamUGC`, `GetISteamUnifiedMessages`, `GetISteamUser`, `GetISteamUserStats`, `GetISteamVideo` | user, pipe, version text; interface pointer | W1 (no text at `r9`); `GetISteamGenericInterface` is also confirmed at 12 |
+| `GetISteamUtils` | pipe, version text; pointer | W1 (no text at `r8`; `rdx` wide, not an `int32` pipe, A1); confirmed at 9 |
+| `BReleaseSteamPipe`, `ConnectToGlobalUser` | pipe (`int32`); `bool`, `HSteamUser` | W1 under A1 (first `rdx` wide); confirmed at 1 and 2 |
+| `ReleaseUser` | pipe, user (`int32`); void | W1 under A1; confirmed at 4 |
+| `SetLocalIPBinding` | `uint32` IP, `uint16` port; void | W1 under A1 |
+| `CreateLocalUser` | `HSteamPipe *`, `EAccountType`; `HSteamUser`; "Only used by game servers" | W3 under A1 (a wide `r8` is not an enum) |
+| `CreateSteamPipe`, `BShutdownIfAllPipesClosed`, `GetIPCCallCount` | no arguments; `HSteamPipe`, `bool`, `uint32` | W2 under A2 (the game set `rdx` to executable memory outside `steamclient64`); the first two are also confirmed at 0 and 23 (22 for 023) |
+
+The result separates nothing: every function that returns a value can
+return 0 (false, a failed handle, a NULL pointer, no IPC calls), so no
+prediction is made on `rax` (unlike experiment 31, where the leftover was
+not 0).
+
+**Candidate (unchanged):** `SetWarningMessageHook` for `SteamClient020`
+34, `SteamClient021` 32 and `SteamClient023` 30; the later call with
+`rdx` 0 fits the page's "Passing NULL unhooks".
+
+### Experiment 40 (planned 2026-12-01, before the runs)
+
+**Needs READS** (`crates/shim-observe`, ADR 0053 and 0058), added on this
+plan's branch: `("SteamClient020", 34, Read::Executable("rdx"))`,
+`("SteamClient021", 32, Read::Executable("rdx"))` and
+`("SteamClient023", 30, Read::Executable("rdx"))`. After each call the
+proxy logs `after rdx: executable (outside steamclient64)`, `after rdx:
+executable (in steamclient64)` or `after rdx: not executable` (also for
+`rdx` 0). Only the page protection is asked for (`VirtualQuery`); no byte
+at the address is read. A yes or no about page protection carries no
+account data. The read kind exists since ADR 0058 ("Later plans may use
+both kinds for other calls under ADR 0053"), so no new ADR is needed; the
+reserved number 0065 is not used. No change to `reborn-shim-protocol`.
+
+**Assumptions** (as in experiment 31): A1, a `bool`, 8-, 16- or 32-bit
+argument (a handle, an enum, a `uint16` port) arrives with the upper 32
+bits of its register zero (about the compiled code, not from the page).
+A2, a register the game did not set for the call does not point into
+executable memory outside `steamclient64` at the first call of every run.
+
+**Predictions** (`tools/shim/experiments/040_client_warning_hook.py`), per
+game, with `V` its version and `N` its position:
+
+- W0: the game asked for `V` (`observelog.first_steam_client`).
+- W1: `V` position `N` is called at least once; the first call's `rdx` is
+  wide; every call's `rdx` is 0 or wide; no call has a text at `rdx`, `r8`
+  or `r9`.
+- W2: the first call, and every call with a non-zero `rdx`, logged exactly
+  `after rdx: executable (outside steamclient64)`; every call with `rdx` 0
+  logged exactly `after rdx: not executable`.
+- W3: at least one call has a wide `r8`.
+- W4: every call returned (a result line); its value is not predicted.
+
+If W0 to W4 match in all three games, `SteamClient020` 34,
+`SteamClient021` 32 and `SteamClient023` 30 are confirmed as
+"`SetWarningMessageHook` (experiment 40, under A1 and A2)";
+`meanings.md`, `status.json` and any shim comment must carry that
+wording. A mismatch leaves the candidate as it is, with the mismatch noted
+here; a mismatch of only W2 leaves "narrowed: `SetWarningMessageHook` or
+`GetIPCCallCount`" (`CreateSteamPipe` and `BShutdownIfAllPipesClosed`
+already hold other positions, which also rests on the assumption that a
+function has one position); a mismatch of only W3 leaves "narrowed:
+`SetWarningMessageHook` or `CreateLocalUser`".
+
+The script rejects a log given twice, maps each log to its game through
+`starts.log` (`observelog.app_of`), needs one log of each of the three
+games and rejects a log whose start (`observelog.start_of`) is earlier
+than the plan commit (`PLAN_COMMITTED`, set by the main session before the
+runs; while it is `None` every log is rejected). It prints only positions,
+counts and match/MISMATCH, no address, register value or text.
+`--self-check` runs made-up logs through every point and through the log
+checks (duplicate, missing game, unknown game, early or missing start,
+unset plan time).
+
+**Already seen** (script with the plan time lifted, on the last `run.sh`
+log of each game: `observe-45060` Cave Crawlers, `observe-27548` Bongo
+Cat, `observe-22200` Cartapli): W0, W1, W3 and W4 match in all three; W2
+mismatches in all three, as expected without the new reads. The
+predictions were written from these logs, so they are not the test; only
+fresh runs after the plan commit are.
+
+**Runs** (proxy rebuilt from this branch first, `cargo build -p
+reborn-shim-observe`): `tools/shim/run.sh 2143030` (Cave Crawlers,
+`SteamClient020`), `tools/shim/run.sh 3419430` (Bongo Cat,
+`SteamClient021`) and `tools/shim/run.sh 4314560` (Cartapli : Fold Quest,
+`SteamClient023`), one run each with the default wait and the normal close
+request, at least one minute apart (ADR 0045, 0052). All calls of these
+positions happen in the first 150 ms, so a longer run adds nothing; no
+input in the games is needed. Each of the three made two calls (a
+function, then NULL) in every earlier run, so the NULL branch of W2 is
+likely exercised in each, though W2 does not require it.
+
+**What stays open:**
+
+- `SteamClient018` and `019` 34 (Gravitas 1067310, Dark Deception 332950):
+  the same shape, one call each, never NULL. Not in this plan (at most
+  three games); a later plan can add the same `READS` entries and run both
+  games with these predictions. Even if 34 is confirmed there, 7
+  ("narrowed: `SetLocalIPBinding` or `SetWarningMessageHook` with a null
+  pointer", experiment 24) is left with `SetLocalIPBinding` only under the
+  assumption that each function holds one position.
+- Whether the game ever receives a message through the hook: the page says
+  warnings are sent when running under a debugger and info messages only
+  with `-debug_steamapi`, and the proxy does not see calls into the game.
+  No recording shows what a hook call carries; a shim answer (accept and
+  return nothing, as for `SteamUtils009` 16) would be Reborn's choice.

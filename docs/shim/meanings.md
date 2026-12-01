@@ -11117,10 +11117,12 @@ log that has such lines. None of these was predicted before the run, so
 none counts toward the three games; the script below rejects all of
 them by the plan time. They show only that the lines appear.
 
-**Third caller of `GetCurrentGameLanguage`:** of the 200 local proxy
-logs, the only ones that call `STEAMAPPS_INTERFACE_VERSION008` 4 are of
-Fallout Shelter (588430) and Linsips (4301370); no other game in
-`tools/shim/games.json` (main list or `extra`) calls it. This plan
+**Third caller of `GetCurrentGameLanguage`:** Linsips (4301370) and
+Fallout Shelter (588430) are the only recorded callers of
+`STEAMAPPS_INTERFACE_VERSION008` 4 that are linked to a game
+(`coverage.md`, row `STEAMAPPS_INTERFACE_VERSION008`: "4 (LS, FS)");
+nine further local logs call it but are not linked to a game in
+`starts.log`, so they name no third game. This plan
 therefore runs two games for it, and `GameLanguage` cannot reach three
 games here.
 

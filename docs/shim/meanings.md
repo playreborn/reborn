@@ -9214,3 +9214,115 @@ until the definitions arrive (4702) and then the game's item definitions,
 which also come from Valve's inventory service. Reborn cannot compute
 either answer without an inventory request to Valve, which `rebornd`
 does not make; that is a separate decision.
+
+## `SteamUser020` and `SteamUser023` position 12: no separating experiment (loop iteration 31)
+
+Gap rows `SteamUser020` 12 (2 games) and `SteamUser023` 12 (1 game), both
+"narrowed: `GetVoiceOptimalSampleRate`" by experiments 18 and 26. Page
+re-read 2026-12-01: <https://partner.steamgames.com/doc/api/ISteamUser>
+(one read). Experiment number 49 was reserved for these rows and is **not
+used**: no experiment that only observes the game's own calls rules out
+what experiments 18 and 26 left to judgement (below). No game was run for
+this iteration.
+
+### Why the rows were only narrowed
+
+Experiments 18 and 26 ruled out, by the value and the page, the
+true/false functions, `GetHSteamUser`, `GetGameBadgeLevel` (the page's
+limits 5 and 1), `GetSteamID` and the call-handle functions. Left to
+judgement ("Residual judgement" under `SteamUser020` position 12 and
+`SteamUser023` position 12 above): `GetPlayerSteamLevel` (the page gives
+no upper limit), the functions returning an enum whose values the page
+does not list (`UserHasLicenseForApp`, `GetVoice`; for 023 also
+`BeginAuthSession`, `DecompressVoice`, `GetAvailableVoice`), for 023
+`InitiateGameConnection` and the ticket-handle functions
+(`GetAuthSessionTicket`, `GetAuthTicketForWebApi`), and the functions
+without a result, whose result register is a leftover.
+
+### What is recorded
+
+Every log of the recorder's data folder that has the position
+(`tools/shim/observelog.py`), 26 logs from 2026-11-21 to 2026-12-01:
+
+- **Cave Crawlers (2143030), `SteamUser020`, 17 logs:** `rdx` 0xf in all
+  17; `r8` a heap address and `r9` 0x33a in 16, `r8` 0x30000003b and `r9`
+  0x18 in one.
+- **Outcore: Desktop Adventure (1275670), `SteamUser020`, 7 logs:** `rdx`
+  an address on the game's stack, `r8` a small number (0x9, 0x19, 0x29 or
+  0x39), `r9` a 0x7ff… address (the same low 16 bits in all 7).
+- **VPet-Simulator (1920960), `SteamUser023`, 2 logs:** `rdx` a stack
+  address, `r8` a 32-bit value above 0x10000000, `r9` a heap address.
+- **In all 26:** exactly one call, on the game's first thread, 83 to 117
+  ms after the proxy loaded, directly after the game asked
+  `SteamClient020`/`021` position 12 for the interface a second time (it
+  had called position 2, `GetSteamID`, through the same object about 30
+  ms earlier). The result is **one and the same value in all 26 logs**,
+  upper 32 bits zero, from 11025 to 48000 (still not written here: as long
+  as `GetPlayerSteamLevel` is not ruled out by a fact, it could be the
+  account's Steam level).
+- **Neighbours:** none of the voice functions appears. Across all 188 logs
+  of the data folder, the only `SteamUser` positions ever called are 1, 2,
+  7, 8, 9 and 12, and no call has the value position 12 returned in an
+  argument register (as `DecompressVoice`'s `nDesiredSampleRate` would
+  take it). The call right after position 12 is the next interface
+  request (`STEAMUSERSTATS_INTERFACE_VERSION011` or `…013`); in Cave
+  Crawlers and Outcore its position 0 follows at once, the same "one call
+  right after the interface" pattern.
+
+### Every function on the page with the recorded shape
+
+The page lists 32 functions. The recorded shape: a result in the
+register, the same value from 11025 to 48000 in every call, whatever the
+arguments.
+
+| Function (page) | Result | Status |
+| --- | --- | --- |
+| `GetVoiceOptimalSampleRate()` | `uint32`, "the native sample rate of the Steam voice decoder"; `DecompressVoice`: "The decoder supports any sample rate from 11025 to 48000" | fits |
+| `GetPlayerSteamLevel()` | `int`, the current user's level (paraphrased: the page describes it as the Steam level shown on the user's community profile) | not ruled out by the page (no limit); a constant for one account, as the recorded value is |
+| `UserHasLicenseForApp( steamID, appID )` | `EUserHasLicenseForAppResult`, values not on the page | not ruled out by the page (0xf and a stack address are not Steam IDs, but the page does not say what it returns then) |
+| `GetVoice( bWantCompressed, pDestBuffer, … )` | `EVoiceResult`, values not on the page | not ruled out by the page (without recording it names `k_EVoiceResultNotRecording`, whose value it does not give; Outcore's `r8` 0x29 is not a buffer, which matters only if it writes) |
+| `BeginAuthSession`, `DecompressVoice`, `GetAvailableVoice`, `InitiateGameConnection` | enum or `int` | ruled out for Cave Crawlers by the pointer argument 0xf (read or written by each), not for 023 (judgement, experiment 26) |
+| `GetAuthSessionTicket`, `GetAuthTicketForWebApi` | `HAuthTicket` | ruled out for Cave Crawlers by 0xf; for 023 only by judgement (experiment 26) |
+| `AdvertiseGame`, `CancelAuthTicket`, `EndAuthSession`, `StartVoiceRecording`, `StopVoiceRecording`, `TerminateGameConnection`, `TrackAppUsageEvent` | none (`void`) | not ruled out by the page; a leftover equal in 26 logs, three games and different arguments stays a judgement |
+| the other 15 (`BIsBehindNAT`, `BIsPhoneIdentifying`, `BIsPhoneRequiringVerification`, `BIsPhoneVerified`, `BIsTwoFactorEnabled`, `BLoggedOn`, `BSetDurationControlOnlineState`, `GetEncryptedAppTicket`, `GetUserDataFolder`, `GetHSteamUser`, `GetGameBadgeLevel`, `GetSteamID`, `GetDurationControl`, `RequestEncryptedAppTicket`, `RequestStoreAuthURL`) | | ruled out as in experiments 18 and 26 |
+
+### Why no experiment separates them
+
+- **More runs:** `GetVoiceOptimalSampleRate` (a property of the decoder)
+  and `GetPlayerSteamLevel` (a property of the one test account) both
+  predict the same constant in every run of every game; the 26 logs
+  already show it. The enum and `void` alternatives are excluded only by
+  judgement, and more equal values do not turn a judgement into a page
+  fact: the page lists no enum values to compare with and says nothing
+  about the result register of a `void` function.
+- **Neighbours:** no recorded game records or plays voice, so no later
+  call ties the value to the decoder.
+- **Reads (ADR 0053):** every candidate returns in the register; the
+  ones that fit do not write through an argument, so a read shows
+  nothing.
+- **Changing conditions:** the page does not say what any candidate
+  returns with the client offline, so such a run (which also changes the
+  sign-in state, stop and ask under `LOOP.md`) would have no prediction.
+  A second account with a different Steam level would separate
+  `GetPlayerSteamLevel`, but the loop has one test account.
+- **Comparing with the account's Steam level:** a yes/no check "is the
+  test account's Steam level equal to the recorded value" (ADR 0043) would
+  rule out `GetPlayerSteamLevel` by a fact. Reborn has no call that
+  fetches the level (`crates/cm`; no source, no fixture), and reading it
+  from the profile means contacting Valve outside this iteration. It
+  would also leave the enum and `void` alternatives as judgements, so the
+  rows would stay "narrowed" either way. Not planned.
+- **The shim:** answering position 12 with a different value would show
+  nothing either: no recorded game uses the value afterwards.
+
+### Status
+
+- `SteamUser020` 12 and `SteamUser023` 12 stay **candidates**, "narrowed:
+  `GetVoiceOptimalSampleRate`" (experiments 18 and 26), now with "no
+  separating experiment, loop iteration 31". Both rows are skipped by the
+  loop until a new recording exists (`LOOP.md` step 1).
+- Not in the shim: only confirmed meanings are answered (ADR 0012).
+- What would decide it: a recorded game that uses voice (calls
+  `DecompressVoice` with the returned value, or `GetVoice` and
+  `GetAvailableVoice` around it), or, for `GetPlayerSteamLevel` alone, the
+  yes/no comparison above.

@@ -13,6 +13,18 @@ first, so the maintainer can read a day's work quickly and stop anything.
 
 ## Log
 
+- 2026-12-01: loop iteration 31 (branch `loop/plan-31-voice-rate`):
+  `SteamUser020` 12 and `SteamUser023` 12: no separating experiment. All
+  26 recorded calls (Cave Crawlers 17, Outcore 7, VPet-Simulator 2) return
+  one and the same value in the decoder's range, whatever the arguments;
+  no voice function is ever called. `GetPlayerSteamLevel` (one account,
+  also a constant), the enum functions (values not on the page), the
+  `void` functions and, for 023 only, `InitiateGameConnection` and the
+  ticket-handle functions (`GetAuthSessionTicket`,
+  `GetAuthTicketForWebApi`) stay excluded by judgement only, and no
+  observation of the game's own calls changes that. Experiment 49 not
+  used. Both rows stay "narrowed: `GetVoiceOptimalSampleRate`" and are
+  skipped until a new recording (a game that uses voice).
 - 2026-12-01: experiment 47 **mixed** (PR #83, loop iteration 29): Cave
   Crawlers `observe-66580`, Bongo Cat `observe-59980`.
   `STEAMINVENTORY_INTERFACE_V003` 1 confirmed as `GetResultItems` (P1 to

@@ -369,7 +369,7 @@
     ],
     "12": [
       "candidate",
-      "narrowed: GetVoiceOptimalSampleRate (experiment 18)"
+      "narrowed: GetVoiceOptimalSampleRate (experiment 18; no separating experiment, loop iteration 31)"
     ]
   },
   "SteamUser021": {
@@ -399,7 +399,7 @@
     ],
     "12": [
       "candidate",
-      "narrowed: GetVoiceOptimalSampleRate (experiment 26)"
+      "narrowed: GetVoiceOptimalSampleRate (experiment 26; no separating experiment, loop iteration 31)"
     ]
   },
   "STEAMUSERSTATS_INTERFACE_VERSION012": {

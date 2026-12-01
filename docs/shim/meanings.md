@@ -8870,6 +8870,10 @@ The elimination is experiment 38's, unchanged: R with C1 rules out the
 
 ### Experiment 48 (planned 2026-12-01, before the runs)
 
+Plan time: 2026-12-01 05:25:14 +0100 (local committer time of commit
+`98aa2fb` on `loop/plan-30-steam-id-021-022`, the plan after review;
+`PLAN_COMMITTED` in the script). Logs started earlier are rejected.
+
 **Tool:** experiment 38's, unchanged (ADR 0063; `Shadow::SteamId`,
 `steam_id_digest_at`, `callback_steam_id_at`; `compare_steam_id`;
 `rebornd`'s `steam_id_answer`; `CompareSteamId`, shim protocol 0.5 or

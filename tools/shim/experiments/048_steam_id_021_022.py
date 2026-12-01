@@ -97,7 +97,7 @@ import re
 import sys
 import tempfile
 from collections import Counter
-from datetime import datetime  # noqa: F401  (for PLAN_COMMITTED)
+from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -113,7 +113,7 @@ GAMES = {
     TW: ("The Thief, the Witch, the Toad, and the Mushroom.", "SteamUser022"),
 }
 VERSIONS = ("SteamUser021", "SteamUser022")
-PLAN_COMMITTED = None  # set in a follow-up commit (local committer time of the plan commit)
+PLAN_COMMITTED = datetime(2026, 12, 1, 5, 25, 14)  # commit 98aa2fb on loop/plan-30-steam-id-021-022 (plan after review, local committer time)
 MATCH, MISMATCH = "match", "MISMATCH"
 
 METHOD = re.compile(r"^(\d+) ms ThreadId\((\d+)\) (\S+?)#(\d+) (call|return) (\d+) (.*)$")

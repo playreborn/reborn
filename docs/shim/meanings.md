@@ -13644,3 +13644,110 @@ earlier does not satisfy K1.
 
 **Status:** planned, not run. No `status.json` change, no change to
 `reborn-shim-protocol`.
+
+**Result of experiment 57: not decided (the controller was not reported)**
+(agent runs by the main session on 2026-12-01 after the plan time
+11:28:25, proxy built from the run branch
+`loop/run-57-input-init-forwarded` at `b9a3973` (draft pull request #100,
+label `do-not-merge`), `--pre-run`, `--post-run` and the evaluation from
+the plan checkout at `098400d`; no `rebornd`; no input in any game,
+nothing clicked in a game, no client setting changed):
+
+- **Setup (steps 3 to 5):** at the session's request the maintainer
+  connected one Xbox controller at about 11:30, before the first
+  `--pre-run`, and did not touch it until the runs were over.
+  `--controllers` printed `xinput 1, hid 1 -> seen`. The screenshot after
+  plugging in showed no dialog of the official client. Its library page
+  showed, for the game selected there at that moment (The Thief, not one
+  of this plan's games), an inline panel "Controller: Controllers Not
+  Supported — This game wasn't designed to support controllers"; that is
+  part of the page, not a dialog, and nothing was closed.
+- **Per game, in the plan's order:** `--pre-run` printed `-> run`
+  (`StateFlags` 4, controller seen), `run.sh` ran from the run worktree
+  in the background, the screenshot about 30 s after `[S_API]`
+  (Chronigma its main menu, HoloCure its intro) and the after-run
+  screenshot showed no dialog and were deleted, `--post-run` printed
+  `still seen`, and the conditions line was `dialog none`. Chronigma
+  `observe-60036` (11:32), HoloCure - Save the Fans! `observe-51580`
+  (11:35); both loaded the proxy and closed normally.
+
+Checked by the script (it prints only counts, classes, position labels
+and verdicts):
+
+```text
+observe-60036.log (Chronigma) K: holds (StateFlags 4, a controller seen before and after the run, no dialog, checked after the plan commit and not after the game's start)
+observe-60036.log (Chronigma) S1: 1 logged calls of SteamInput006 0, 0 answered by Reborn, 1 with a result line -> match
+observe-60036.log (Chronigma) S2: 65 logged calls of SteamInput006 6, 65 with one after-and-before line after the result on the call's thread, 0 plain after lines -> match
+observe-60036.log (Chronigma) S3: 65 logged calls of position 6 (at least 20) -> match
+observe-60036.log (Chronigma) S4: 0 change lines, 0 malformed, repeated or for a logged call number, cap of 500 reached: no -> match
+observe-60036.log (Chronigma) P0: 65 observations, 0 with a non-zero result -> not reported
+observe-60036.log (Chronigma) G: G1 65 of 65 results a count of 0 to 16; G2 0 of 0 results of 1 to 16 with a non-zero first handle after; G3 0 calls with a non-zero result that wrote a non-zero first handle -> ruled out
+observe-60036.log (Chronigma) B: B1 65 of 65 results with the lowest byte 0 or 1; B2 65 of 65 calls left the bytes unchanged -> consistent
+observe-60036.log (Chronigma) C: C1 65 of 65 results within the page's four bits; C2 65 of 65 calls left the bytes unchanged -> consistent
+observe-60036.log (Chronigma) survey: first non-zero result at none; results zero 65, one 0, two to 16 0, above 16 0; other SteamInput or SteamController positions called: SteamController008#2; their calls with rdx equal to a written handle: 0; Init shadow lines: match 1, other 0
+observe-60036.log (Chronigma): not decided (the controller was not reported)
+observe-51580.log (HoloCure - Save the Fans!) K: holds (StateFlags 4, a controller seen before and after the run, no dialog, checked after the plan commit and not after the game's start)
+observe-51580.log (HoloCure - Save the Fans!) S1: 1 logged calls of SteamInput006 0, 0 answered by Reborn, 1 with a result line -> match
+observe-51580.log (HoloCure - Save the Fans!) S2: 51 logged calls of SteamInput006 6, 51 with one after-and-before line after the result on the call's thread, 0 plain after lines -> match
+observe-51580.log (HoloCure - Save the Fans!) S3: 51 logged calls of position 6 (at least 20) -> match
+observe-51580.log (HoloCure - Save the Fans!) S4: 0 change lines, 0 malformed, repeated or for a logged call number, cap of 500 reached: no -> match
+observe-51580.log (HoloCure - Save the Fans!) P0: 51 observations, 0 with a non-zero result -> not reported
+observe-51580.log (HoloCure - Save the Fans!) G: G1 51 of 51 results a count of 0 to 16; G2 0 of 0 results of 1 to 16 with a non-zero first handle after; G3 0 calls with a non-zero result that wrote a non-zero first handle -> ruled out
+observe-51580.log (HoloCure - Save the Fans!) B: B1 51 of 51 results with the lowest byte 0 or 1; B2 51 of 51 calls left the bytes unchanged -> consistent
+observe-51580.log (HoloCure - Save the Fans!) C: C1 51 of 51 results within the page's four bits; C2 51 of 51 calls left the bytes unchanged -> consistent
+observe-51580.log (HoloCure - Save the Fans!) survey: first non-zero result at none; results zero 51, one 0, two to 16 0, above 16 0; other SteamInput or SteamController positions called: SteamController008#2, SteamInput006#38; their calls with rdx equal to a written handle: 0; Init shadow lines: match 1, other 0
+observe-51580.log (HoloCure - Save the Fans!): not decided (the controller was not reported)
+SteamInput006 6 with a controller: decided in 0 games, not decided in 2, not run in 0
+experiment 57: not decided (no game decided)
+```
+
+**Reading** (as fixed before the runs): both games are **not reported**
+(K and S1 to S4 hold, but position 6 returned 0 in every observation and
+no `change` line was written), so no game is decided and experiment 57
+is **not decided**. "Not reported" counts neither for nor against any
+candidate; the per-candidate lines above (`ruled out` for G, `consistent`
+for B and C) come from results of 0 only and are not a ruling. Position
+6 stays **narrowed** to `GetConnectedControllers`, `BNewDataAvailable`
+or `GetSessionInputConfigurationSettings` (experiment 42); no
+`status.json` change.
+
+The plan cannot tell the possible causes apart; all of them, as listed
+before the runs:
+
+- The controller was not connected, or not seen by the official client.
+  Windows saw it before and after each run (`xinput 1, hid 1`), so "not
+  connected" is unlikely; whether the official client saw it is not
+  recorded.
+- Steam Input is not enabled for its type (Xbox) in the maintainer's
+  settings or in these games' defaults. The page: "Developers can opt in
+  controllers by type (ex: Xbox/PlayStation/etc) via the Steam Input
+  settings on the Steamworks site, or users can opt in in their
+  controller settings in Steam", and `GetConnectedControllers`
+  enumerates only "Steam Input enabled devices". Consistent with this,
+  but not evidence for these two games: the official client's library
+  page showed "Controllers Not Supported" for another game (The Thief).
+- Position 6 is `BNewDataAvailable`, which the page says returns true
+  for new data only "since the last time action data was accessed via
+  GetDigitalActionData or GetAnalogActionData"; with a controller nobody
+  touches (as here: no input under this plan) it may return 0 on every
+  call even when the controller is reported.
+
+**Survey:** HoloCure called `SteamInput006` position 38, which no
+reference log recorded (`coverage.md` lists `SteamInput006` 0, 3 and 6
+only): it is **new**. It is seen in this run's log `observe-51580` only
+and is not yet in `coverage.md` or `gaps.md` (HoloCure's reference log
+in `games.json` stays `observe-11624`); recording it is left to a later
+iteration. Chronigma called only `SteamController008` 2 (`RunFrame`,
+confirmed) besides `SteamInput006` 0 and 6. `Init` was forwarded and
+its shadow matched once in each game.
+
+**For a later plan:** a repeat with the same predictions needs a game
+that supports Steam Input or declares controller support, chosen only
+from local data (`games.json` has no controller information; the
+official client's local app data or its library page, never a request
+to the store or to Valve), and possibly a controller type the
+maintainer has opted in to Steam Input in the official client (their
+decision; the agent changes no setting). Even then, separating
+`BNewDataAvailable` without input needs care: an untouched controller
+may give no new data. The run branch (draft pull request #100) is never
+merged and is closed after this result.

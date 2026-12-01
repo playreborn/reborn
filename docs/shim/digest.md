@@ -10,16 +10,34 @@ first, so the maintainer can read a day's work quickly and stop anything.
   sign-in state.
 - Implementing `SetRichPresence`, `GetFriendCount`, `GetFriendByIndex` in
   the shim (account and friends data).
-- Experiment 57 (`SteamInput006` 6 with a controller, branch
-  `loop/plan-42-controller`): the session will ask you to plug in one
-  game controller (an Xbox controller if you have one, else PlayStation;
-  by cable if possible) before its two runs, and to leave it untouched
-  until it says the runs are over.
+- `SteamInput006` 6 with a controller (experiment 57, PR #102): you
+  connected the Xbox controller and the runs are over (you may unplug
+  it); the result is not decided, because the controller was not
+  reported to either game. Possible causes (from the plan): Steam Input
+  not enabled for these games or for the Xbox type (the official
+  client's library showed "Controllers Not Supported" for another game,
+  The Thief), or position 6 being `BNewDataAvailable`, which reports
+  nothing for a controller nobody touches. A later plan needs a game
+  with Steam Input support (chosen from local data only); whether you
+  want to opt in Xbox controllers to Steam Input in the official
+  client's settings is your decision (the agent changes no setting).
 - Note: Aperture Desk Job needs a controller to start, so it is
   unsuitable for runs without input; later plans skip it.
 
 ## Log
 
+- 2026-12-01: experiment 57 (PR #102, branch `loop/plan-42-controller`,
+  run proxy from draft PR #100 at `b9a3973` with `Init` forwarded):
+  not decided (the controller was not reported). One Xbox controller
+  connected by the maintainer and untouched, seen by Windows before and
+  after each run, no dialog. `SteamInput006` 6 returned 0 in all 65
+  observations in Chronigma and all 51 in HoloCure, no write at `rdx`,
+  no change line; setup checks and conditions held in both. Causes
+  recorded first: Steam Input not enabled for these games or the Xbox
+  type, or `BNewDataAvailable` with an untouched controller. Position 6
+  stays narrowed (experiment 42). HoloCure also called `SteamInput006`
+  38, new (not yet in `coverage.md`). No input, no `rebornd`. Plan time
+  2026-12-01 11:28:25.
 - 2026-12-01 (morning): the maintainer closed the "Grab your
   controller!" dialog, uninstalled Battle for Wesnoth, and The Thief
   now has `StateFlags` 4 (no update pending), so those three waiting

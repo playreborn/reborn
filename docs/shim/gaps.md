@@ -24,8 +24,6 @@ Of these, called by the M4 games: 205; confirmed: 158; open: 47.
 | not known | 1 | `STEAMUSERSTATS_INTERFACE_VERSION012` | 2 |  |
 | not known | 1 | `STEAMUSERSTATS_INTERFACE_VERSION013` | 8 |  |
 | not known | 1 | `SteamGameServer012` | 7 |  |
-| not known | 1 | `SteamMatchMakingServers002` | 10 |  |
-| not known | 1 | `SteamNetworking005` | 7 |  |
 | not known | 1 | `SteamUtils010` | 10 |  |
 | not known | 1 | `SteamUtils010` | 18 |  |
 | not known | 1 | `SteamUtils010` | 26 |  |
@@ -57,6 +55,8 @@ Of these, called by the M4 games: 205; confirmed: 158; open: 47.
 | candidate | 1 | `SteamFriends018` | 6 | a text by Steam ID (GetFriendPersonaName, GetPlayerNickname and others) |
 | candidate | 1 | `SteamFriends018` | 9 | one of many Steam ID functions returning 0 |
 | candidate | 1 | `SteamFriends018` | 36 | RequestUserInformation, HasFriend or another (Steam ID, 0) call |
+| candidate | 1 | `SteamMatchMakingServers002` | 10 | narrowed: a function taking only a server list or server query handle (CancelQuery, CancelServerQuery, GetServerCount, IsRefreshing, RefreshQuery or ReleaseRequest; under A1; no separating experiment, loop iteration 36) |
+| candidate | 1 | `SteamNetworking005` | 7 | narrowed: AllowP2PPacketRelay, AcceptP2PSessionWithUser, CloseP2PSessionWithUser, GetMaxPacketSize or GetSocketConnectionType (under A1; no separating experiment, loop iteration 36) |
 | candidate | 1 | `SteamUser021` | 1 | BLoggedOn, another no-argument bool, GetHSteamUser or others (one call) |
 | candidate | 1 | `SteamUser022` | 2 | GetSteamID |
 | candidate | 1 | `SteamUser023` | 12 | narrowed: GetVoiceOptimalSampleRate (experiment 26; no separating experiment, loop iteration 31) |

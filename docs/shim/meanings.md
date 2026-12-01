@@ -10901,6 +10901,184 @@ experiment 51 (not run: The Thief, the Witch, the Toad, and the Mushroom.): matc
   the client's language names that has no source; left for a later
   decision.
 
+## Remaining single-game rows (loop iteration 36)
+
+A survey of the "not known" rows of `gaps.md` that one game each calls
+and that no iteration had handled. No game was run, no experiment is
+planned (number 52 stays free), and nothing was read beyond the logs
+already on the recorder's computer. Pages read on 2026-12-01, once each:
+<https://partner.steamgames.com/doc/api/ISteamGameServer> (44
+functions), <https://partner.steamgames.com/doc/api/ISteamMatchmakingServers>
+(18 functions) and <https://partner.steamgames.com/doc/api/ISteamNetworking>
+(22 functions; the page calls the interface deprecated). Only the
+signatures and the page's own remarks are used; positions come from the
+recordings, never from the page order.
+
+**Assumptions:** A1 as in experiment 31 (a `bool`, an enum or an 8- to
+32-bit argument arrives with the upper 32 bits of its register zero, a
+`bool` as 0 or 1 in the lowest byte; about the compiled code, not from
+the pages). P: a function that reads or writes through a pointer argument
+gets NULL or an address of at least 0x10000 below 0x800000000000 (as A3
+of experiment 34, extended to reads); 0x7ffffffffffffffc is not a usable
+address on x64 (about the processor, not from the pages), so a function
+that touched it would have crashed the game.
+
+### Rows an earlier iteration already settled (skipped)
+
+`LOOP.md` step 1: these rows ended with "no candidate", "no separating
+experiment" or a deferral before. The local logs now hold more runs of them
+(`STEAMREMOTESTORAGE_INTERFACE_VERSION014` 21 and 22: 19 logs;
+`…VERSION016` 22: 9; `STEAMUGC_INTERFACE_VERSION016` 67: 6;
+`STEAMUGC_INTERFACE_VERSION020` 74: 5; `STEAMUSERSTATS_INTERFACE_VERSION012`
+2: 9 logs, 243 calls; `…VERSION013` 8: 14), all with the shapes and
+results recorded before and no read by the proxy, so they add nothing.
+
+- `STEAMREMOTESTORAGE_INTERFACE_VERSION014` 21 and 22, `…VERSION016` 22,
+  `STEAMUGC_INTERFACE_VERSION016` 67: no separating experiment (loop
+  iteration 17a, above).
+- `STEAMUGC_INTERFACE_VERSION020` 74: no candidate, no experiment
+  ("`STEAMUGC_INTERFACE_VERSION020` position 74 (Pixel Puzzles)", above).
+- `STEAMUSERSTATS_INTERFACE_VERSION012` 2 and `…VERSION013` 8: every
+  read-by-name function fits and output bytes would not separate them
+  while the values are 0 ("Rows looked at and not planned here", above).
+- `STEAMINVENTORY_INTERFACE_V003` 2: deferred, because a read of what it
+  writes could hand back an account identifier (loop iteration 16a and
+  the experiment 34 plan, above). Unchanged; no account data is read.
+
+All eight stay not known.
+
+### What is recorded for the three new rows
+
+Every log of the recorder's data folder (`tools/shim/observelog.py`):
+Dark Deception (332950) 16 logs, Gravitas (1067310) 10 logs; Gravitas's
+reference run (`observe-496`) has none of these calls, so `coverage.md`
+counts Dark Deception only. The shapes are the same in every log:
+
+- **`SteamNetworking005` 7** (both games): called twice at about 0.13 s,
+  right after the game asked for the interface for the user (pipe 1) and
+  for the game server (pipe 2): first on the user's object with `rdx` 1,
+  `r8` 0x7ffffffffffffffc, `r9` 0x12, then on the game server's object
+  with `rdx` 1, `r8` a heap address, `r9` small; both return 1. No other
+  position of `SteamNetworking005` is called in any log.
+- **`SteamMatchMakingServers002` 10** (Dark Deception only): once, when
+  the game closes (about 129 s in `observe-44940`), right after it asks
+  for the interface again; `rdx` 0, `r8` 0x7ffffffffffffffc, `r9` 0x1a,
+  result 0. Then `ReleaseUser` and `BReleaseSteamPipe` on pipe 1. The
+  game's only call of this interface.
+- **`SteamGameServer012` 7** (Dark Deception only): once, right after
+  that, between `BShutdownIfAllPipesClosed` on pipe 1 and `ReleaseUser`
+  on pipe 2: `rdx` 3, `r8` 0x7ffffffffffffffc, `r9` 0x12, result 0. The
+  only other position called is 0 (`InitGameServer`, confirmed). Gravitas
+  calls position 8 at the same place instead (`rdx` 2, `r9` an address,
+  result 0) and never 7; 8 is not a gap row (not in its reference run).
+
+The proxy's shape lines count 44 table entries for the
+`SteamGameServer012` object, 22 for `SteamNetworking005` and 17 for
+`SteamMatchMakingServers002`; the pages list 44, 22 and 18 functions.
+
+Evidence (Dark Deception, `observe-44940`; floating-point registers and
+the `rcx` note left out):
+
+```text
+125 ms ThreadId(1) SteamNetworking005#7 call 1 rcx=0x1e0d4ab0380 rdx=0x1 r8=0x7ffffffffffffffc r9=0x12
+125 ms ThreadId(1) SteamNetworking005#7 return 1 rax=0x1
+125 ms ThreadId(1) SteamNetworking005#7 call 1 rcx=0x1e0d4ab0400 rdx=0x1 r8=0x1e0cd7b1680 r9=0x24
+133 ms ThreadId(1) SteamNetworking005#7 return 1 rax=0x1
+128956 ms ThreadId(1) SteamMatchMakingServers002#10 call 1 rcx=0x1e0d4ab0370 rdx=0x0 r8=0x7ffffffffffffffc r9=0x1a
+128956 ms ThreadId(1) SteamMatchMakingServers002#10 return 1 rax=0x0
+128990 ms ThreadId(1) SteamGameServer012#7 call 1 rcx=0x1e0d6830c20 rdx=0x3 r8=0x7ffffffffffffffc r9=0x12
+128990 ms ThreadId(1) SteamGameServer012#7 return 1 rax=0x0
+```
+
+### `SteamNetworking005` 7: every function of the page
+
+The first call's `r8` rules out every function with a pointer or a
+second 8- to 32-bit argument: a function that returned true after
+filling or reading the buffer at `r8` would have touched it (P), and a
+second `bool`, `int`, `uint16` or `uint32` would have its upper 32 bits
+zero (A1).
+
+| Function (page) | Status |
+| --- | --- |
+| `AllowP2PPacketRelay( bool bAllow )` | fits: `rdx` 1 is true, result true |
+| `AcceptP2PSessionWithUser( CSteamID )`, `CloseP2PSessionWithUser( CSteamID )` | fit if `rdx` 1 is the Steam ID (the page does not say what they return for such an ID) |
+| `GetMaxPacketSize( SNetSocket_t )` (`int`), `GetSocketConnectionType( SNetSocket_t )` (enum) | fit if 1 is a socket handle; no call creates one |
+| `CloseP2PChannelWithUser`, `DestroySocket`, `DestroyListenSocket`, `CreateConnectionSocket`, `CreateListenSocket`, `CreateP2PConnectionSocket` | A1: a second argument of 32 bits or less (`int`, `bool`, `uint16`, `uint32`) in `r8` |
+| `GetListenSocketInfo`, `GetSocketInfo`, `GetP2PSessionState`, `IsDataAvailable`, `IsDataAvailableOnSocket`, `RetrieveData`, `RetrieveDataFromSocket`, `SendDataOnSocket`, `SendP2PPacket` | P: a pointer in `r8` that a successful call (result 1) writes or reads |
+| `IsP2PPacketAvailable`, `ReadP2PPacket` | P: a pointer in `rdx` (1) |
+
+**No separating experiment:** the five remaining functions all predict
+the same observation (one call per object at start, result 1, nothing
+written), no later call uses 1 as a handle or Steam ID, and no argument
+is an output the proxy could read. Recorded as a candidate,
+"narrowed: `AllowP2PPacketRelay`, `AcceptP2PSessionWithUser`,
+`CloseP2PSessionWithUser`, `GetMaxPacketSize` or
+`GetSocketConnectionType` (under A1; no separating experiment)". That
+the call is a setting made once on each object at start fits
+`AllowP2PPacketRelay` best, but that is a judgement, not a source.
+
+### `SteamMatchMakingServers002` 10: every function of the page
+
+| Function (page) | Status |
+| --- | --- |
+| `CancelQuery`, `RefreshQuery`, `ReleaseRequest` (`HServerListRequest`, no result), `CancelServerQuery` (`HServerQuery`, no result) | fit: a handle 0, a leftover 0 |
+| `GetServerCount( HServerListRequest )` | fits: "Returns 0 if hRequest is invalid" |
+| `IsRefreshing( HServerListRequest )` | fits: false |
+| `GetServerDetails( hRequest, int iServer )`, `RefreshServer( hRequest, int iServer )` | A1: an `int` in `r8` |
+| `PingServer`, `PlayerDetails`, `ServerRules`, `ServerFriends` (`uint32` IP, `uint16` port, a response object) | A1: a `uint16` in `r8`; P: a response pointer of 0x1a in `r9` |
+| `RequestFavoritesServerList`, `RequestFriendsServerList`, `RequestHistoryServerList`, `RequestInternetServerList`, `RequestSpectatorServerList` | P: a filter pointer in `r8` with a count of 0x1a |
+| `RequestLANServerList( AppId_t, response )` | P: the response pointer in `r8` |
+
+**No separating experiment:** the six remaining functions take only a
+handle, the handle is 0 (no request is ever made in any log), and their
+results (none, 0, false) all look the same; it is the game's only call.
+Recorded as a candidate, "narrowed: a function taking only a server list
+or server query handle (`CancelQuery`, `CancelServerQuery`,
+`GetServerCount`, `IsRefreshing`, `RefreshQuery` or `ReleaseRequest`;
+under A1; no separating experiment)". The page lists 18 functions and the
+object has 17 counted entries, so the page's list may not be version
+002's list exactly.
+
+### `SteamGameServer012` 7: every function of the page
+
+- **Ruled out:** a text or buffer pointer first (`rdx` 3, P):
+  `BeginAuthSession`, `GetAuthSessionTicket`, `GetNextOutgoingPacket`,
+  `HandleIncomingPacket`, `LogOn`, `SetGameData`, `SetGameDescription`,
+  `SetGameTags`, `SetKeyValue`, `SetMapName`, `SetModDir`, `SetProduct`,
+  `SetRegion`, `SetServerName`, `SetSpectatorServerName`; a pointer in
+  `r8` (P): `BUpdateUserData`, `SendUserConnectAndAuthenticate`; an
+  `AppId_t` in `r8` (A1): `UserHasLicenseForApp`; one `bool` (3 is not 0
+  or 1, A1): `EnableHeartbeats`, `SetDedicatedServer`,
+  `SetPasswordProtected`. `InitGameServer` is position 0.
+- **Fit (22):** the no-argument functions (`BLoggedOn`, `BSecure`,
+  `WasRestartRequested` false; `ClearAllKeyValues`, `ForceHeartbeat`,
+  `GetGameplayStats`, `LogOff`, `LogOnAnonymous` with a leftover 0;
+  `GetPublicIP`, `GetServerReputation`, `GetSteamID`,
+  `CreateUnauthenticatedUserConnection` returning 0), the one-number
+  functions with 3 (`SetBotPlayerCount`, `SetMaxPlayerCount`,
+  `SetHeartbeatInterval`, `SetSpectatorPort`, `CancelAuthTicket`), and the
+  Steam ID functions with 3 (`EndAuthSession`, `SendUserDisconnect`,
+  `AssociateWithClan`, `ComputeNewPlayerCompatibility`, and
+  `RequestUserGroupStatus` with a second Steam ID in `r8`).
+
+**No separating experiment:** one call when the game closes, result 0,
+no output pointer, no later call on the object. A shutdown call such as
+`LogOff` fits the place best, but 21 others fit the shape. Left as not
+known; no candidate recorded in `status.json`.
+
+### Status
+
+- `SteamNetworking005` 7 and `SteamMatchMakingServers002` 10: candidates
+  (narrowed, no separating experiment); `SteamGameServer012` 7 and the
+  eight skipped rows: not known. The loop skips all eleven until a new
+  recording adds something (`LOOP.md` step 1). Matchmaking, networking
+  and UGC calls stay observed only; nothing in the shim.
+- What would decide them: a recorded game that calls other positions of
+  these objects with shapes that pin the table (a request call before
+  `SteamMatchMakingServers002` 10, a socket or P2P call after
+  `SteamNetworking005` 7), or a game server that sets its rules before
+  `SteamGameServer012` 7.
+
 ## Shadow validation of entries below three games (experiment 52)
 
 LOOP.md step 7: "Answer mode only after shadow mode matched in three

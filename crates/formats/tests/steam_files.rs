@@ -80,6 +80,7 @@ fn reads_app_manifest() {
                 manifest_id: 1_000_000_000_000_000_003,
                 size: 1_234_567,
             }],
+            language: Some("english".to_owned()),
         }
     );
     assert!(manifest.is_fully_installed());

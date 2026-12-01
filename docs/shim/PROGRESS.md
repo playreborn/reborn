@@ -6,7 +6,7 @@ saves on a computer where the official Steam client was never
 installed. Written for people, not for tools; the detailed records are
 linked at the end.
 
-**Last updated:** 2026-12-01 (the shim answers `GetSteamID`, `SteamUser020` and `023` position 2, with the account's Steam ID from `rebornd`, ADR 0068; before that controller `RunFrame` and `SteamInput006` `Init`).
+**Last updated:** 2026-12-01 (the shim answers `GetSteamID`, `SteamUser020` and `023` position 2, with the account's Steam ID from `rebornd`, ADR 0068; experiment 41: `GetCurrentGameLanguage` confirmed and answered by the shim; experiment 40: `SetWarningMessageHook` confirmed on `SteamClient020`, `021`, `023` and answered by the shim; experiment 38: `GetSteamID` confirmed for `SteamUser020` and `023` position 2, and bytes 4..20 of the stats callback 0x44d; the shim answers controller `RunFrame` and `SteamInput006` `Init`).
 
 ## In one sentence
 
@@ -18,8 +18,8 @@ but no game runs fully without Steam yet: **M4 is about 15 to 20 % done**
 
 | Area | State | Roughly |
 | --- | --- | --- |
-| Steam functions whose meaning is confirmed | 141 of the 205 positions our 20 M4 games call (this percentage counts the M4 games only; with the 2 recorded games outside the M4 list, ADR 0056: 151 of 220, 69 %) | **69 %** |
-| Of those, answered by the shim itself | connecting to Steam, handing out the interfaces, cleaning up at exit, the app ID, the battery level, accepting the warning hook (`SteamUtils009` 16), the per-frame controller calls (`RunFrame`), starting controller input (`SteamInput006` `Init`) and the account's Steam ID (`GetSteamID`, `SteamUser020` and `023` 2, from `rebornd`) | **about 40 %** of all positions |
+| Steam functions whose meaning is confirmed | 147 of the 205 positions our 20 M4 games call (this percentage counts the M4 games only; with the 2 recorded games outside the M4 list, ADR 0056: 157 of 220, 71 %) | **72 %** |
+| Of those, answered by the shim itself | connecting to Steam, handing out the interfaces, cleaning up at exit, the app ID, the battery level, accepting the warning hook (`SteamUtils009` 16 and `SteamClient020` 34, `021` 32, `023` 30), the per-frame controller calls (`RunFrame`), starting controller input (`SteamInput006` `Init`), the game's language (`GetCurrentGameLanguage`, from the app manifest) and the account's Steam ID (`GetSteamID`, `SteamUser020` and `023` 2, from `rebornd`) | **about 40 %** of all positions |
 | Callbacks (messages from Steam to the game) | how they are delivered is confirmed (header, polling, freeing), and the shim has that delivery machinery (a queue per handle, handing over and freeing); no callback content is in the shim yet, so it delivers nothing to games; 3 of 15 recorded message types have a confirmed meaning ("stats received", "stats stored", "call completed") | **about 25 %** |
 | Real data from Valve inside the shim (ownership, DLC, achievements, cloud) | ADR 0055 accepted; stage 0 started: `rebornd` answers `AppOwnership` over the shim channel for the game and the DLC its depots name (strict, other apps refused), from the account's licence list loaded at a shim-mode launch; it also answers `RequestStats` for the run's own app (`Accepted`, then the event `StatsReceived` with Valve's result and English achievement names, from `Session::user_stats`, one `ClientGetUserStats` per run, no writes), and the cloud reads `CloudFileSize` and `CloudRead` from the run's cloud folder (`<Reborn data>/cloud/<account>/<app>/`, names checked, no symlinks, quota at most 16 MiB; at a shim-mode launch the folder is filled from Valve's cloud by the L/C/B rules with a base file next to it, a true conflict refuses the launch until the user picks a version (IPC 1.13 `CloudConflict`, GUI question, `reborn-cli daemon launch --cloud`); no writes by the game, no uploads); read-only shadow sessions: `reborn-observe arm --app` registers the game with a signed-in `rebornd`, the proxy claims it and compares `BIsSubscribed` with Reborn's answer (match or mismatch only; any logoff stops it) — first live run matched in 3 of 3 games; it also compares the size, app ID and result of each stats callback 0x44d (ran live in experiment 30: matched), and `GetFileSize` and `FileRead` (size and SHA-1) with a shadow folder `rebornd` fills from Valve once per shadow run (ran live in experiment 33: matched), and the persona name at `SteamFriends017` 0 by digest (ran live in experiment 33: matched); in shim mode the shim now answers `BIsSubscribed` (`STEAMAPPS_INTERFACE_VERSION008` 0) with `rebornd`'s `AppOwnership` for the game itself (maintainer OK; no answer from `rebornd` stops the game), and `GetSteamID` (`SteamUser020` and `023` 2) with the Steam ID of the Valve session the game was launched in (ADR 0068, protocol 0.6; signed out or another account stops the game); DLC (position 7), stats, stores and cloud writes still to come, and the shim does not send the cloud requests yet, so no game runs on it yet | **about 10 %** (estimate; one ownership call and the Steam ID answered by Reborn in the shim, not yet run in a game) |
 | Games that run with no Steam installed | not tested on a clean computer yet | **0 of 20** |
@@ -44,7 +44,8 @@ first two rows are counts from [`coverage.md`](coverage.md).
   [`LOOP.md`](LOOP.md)).
 - **In the shim** (`crates/shim`):
   - `SteamClient020`, `021`, `023`: the connection to Steam, handing out
-    the other interfaces, cleaning up when the game closes;
+    the other interfaces, cleaning up when the game closes, and accepting
+    the warning hook (never called, Reborn's choice; experiment 40);
   - `SteamClient018`, `019` (Gravitas, Dark Deception): the same, plus
     the second (game server) pipe the games open and close; nothing is
     handed out over that pipe yet, and positions 7 and 34, which both
@@ -57,8 +58,11 @@ first two rows are counts from [`coverage.md`](coverage.md).
     `SteamInput001` has no object;
   - `STEAMAPPS_INTERFACE_VERSION008` position 0 (`BIsSubscribed`): whether
     the account owns the game, asked from `rebornd` per call (ADR 0055;
-    the first real account data in the shim); every other position of
-    that object, DLC included, still stops the game;
+    the first real account data in the shim); position 4
+    (`GetCurrentGameLanguage`): the language the official client keeps
+    for the game in its app manifest (no manifest language stops the
+    game); every other position of that object, DLC included, still
+    stops the game;
   - `SteamUser020` and `023` position 2 (`GetSteamID`): the account's
     Steam ID, asked from `rebornd` per call (ADR 0068; confirmed and
     shadow-matched in three games by experiment 38); every other
@@ -81,7 +85,7 @@ first two rows are counts from [`coverage.md`](coverage.md).
 2. **Real data from Valve.** Ownership, DLC, achievements and cloud must
    come from the user's account through `rebornd`. This touches sign-in
    and the account, so the maintainer decides each step.
-3. **The other 75 positions**, mostly friends, the user's own data (such
+3. **The other 66 open positions**, mostly friends, the user's own data (such
    as the Steam ID) and controllers. Many of them look the same as other
    functions on Valve's pages or involve account data, so they go slower.
 4. **A real test** on a computer (a virtual machine) where Steam was never

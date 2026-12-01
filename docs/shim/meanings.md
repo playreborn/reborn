@@ -720,6 +720,8 @@ confirmed for the shim.
 - **Fit:** the page documents a function that takes a pointer to a
   function and returns nothing. Not part of experiment 7: the proxy
   does not check whether the address is code.
+- **Later:** confirmed in experiment 40 (34 of 020, 32 of 021, 30 of
+  023, under A1 and A2; "`ISteamClient` warning hook" below).
 
 ### Experiment 7 (planned 2026-11-22, before the runs)
 
@@ -1040,7 +1042,8 @@ experiment 10: match
 - **Fit:** the same functions as for `SteamClient020`: `ReleaseUser`,
   `BReleaseSteamPipe`, `BShutdownIfAllPipesClosed`
   (<https://partner.steamgames.com/doc/api/ISteamClient>); 32 and 30 are
-  candidates for `SetWarningMessageHook`, not tested.
+  candidates for `SetWarningMessageHook`, not tested (later confirmed in
+  experiment 40, under A1 and A2).
 
 ### Experiment 11 (planned 2026-11-22, before the runs)
 
@@ -6158,6 +6161,105 @@ Option 1 above (whether the order depends on the account) comes next;
 nothing in the shim, the proxy or `rebornd` changes because of this
 result.
 
+**Result of experiment 37, repeated with both clients on the test account
+(valid).** The first result above does not count: its runs had the
+official client signed in to another account (see "Effect on experiment
+37" under experiment 38). Agent runs by the main session on 2026-12-01,
+after the plan time 2026-12-01 02:38:39 that both scripts now hold
+(commit a3d12e1, "Freshness cutoff moved" under experiment 38). Before
+every run, `check_account.py` (called by `run.sh`) printed ok: the
+official client and `rebornd` were signed in to the same test account.
+
+- **Deviation, binaries:** built from `main` at the merge commit 1996c8e
+  (PR #70) instead of this plan's branch. `main` holds everything this
+  plan needs (the schema survey lines of PR #61, in protocol 0.5) plus
+  the Steam ID shadow of PR #70; the survey lines and the script are
+  those of the plan, so the predictions are not affected.
+- **`rebornd`:** its own instance after experiment 38's had been shut
+  down (log `rebornd-037.log`, local), signed in with the stored login,
+  no prompt; the status check of experiment 38's step 4 printed `1`
+  before and after every run; no `connection to Steam lost`, `signed out`
+  or `reconnecting failed` line in its log; shut down after the runs;
+  `reborn-observe status` said not armed.
+- **Outcore (1275670):** the game's launch-option window had to be
+  answered ("Play Outcore", the default). Two starts, at 02:58:43 and
+  03:00:45, did **not** count: no log was recorded. `run.sh` printed its
+  capture only after the 60 s capture, so the agent waited too long to
+  see the window, and `shot.ps1` saves screenshots at half the screen
+  size while `click.ps1` takes full-size coordinates, so the first click
+  missed. That late click then started Outcore without the proxy (the
+  official DLL, no proxy log); the agent closed it normally (`taskkill`
+  without `/F`, exited in about 10 s). After the second start the agent
+  cancelled the dialog, which was still open. The third start, 03:02:27,
+  counted: `observe-62208`. The plan allows one repeat of a game that
+  does not start; Outcore was started a third time, a deviation recorded
+  here. Neither earlier start produced a log, so no result was set
+  aside. Both tooling causes are fixed in the same pull request
+  (`run.sh` also writes the capture to `run-live.txt` while it runs;
+  `docs/shim/tools/README.md` notes the factor 2).
+- **One's Own Exile (3086720):** `observe-25120` (start 03:05:39),
+  normal.
+- No dialog on the screenshots after the runs; they were deleted at once.
+
+Script output without `--local`, as printed:
+
+```text
+observe-62208.log (Outcore: Desktop Adventure) S: versions ['011'], calls {'011 #14': 30, '011 #15': 29}, per-call notes [011 #14 match: 30, 011 #15 match: 3, 011 #15 mismatch: 26], 0 notes without a call
+observe-62208.log (Outcore: Desktop Adventure) A: calls with a result line {'011 #14': 30, '011 #15': 29} -> match
+observe-62208.log (Outcore: Desktop Adventure) B: survey lines {'map': 1, 'normalised': 1, 'set': 1}, all after their call's result on its thread: True, official count from 14: 29, N in the set line: 29 -> match
+observe-62208.log (Outcore: Desktop Adventure) C: 29 indices with one per-call note checked against the map, 0 disagree -> match
+observe-62208.log (Outcore: Desktop Adventure) set: official 29 (distinct 29, no text 0), Reborn 29 (distinct 29); shared 29, official-only 0, Reborn-only 0
+observe-62208.log (Outcore: Desktop Adventure) set normalised: shared 29, official-only 0, Reborn-only 0
+observe-62208.log (Outcore: Desktop Adventure) reading: order differs
+observe-62208.log (Outcore: Desktop Adventure) finding: mapping pattern: 3 fixed points of 29, reversal: no, rotation: no, 5 cycles
+observe-62208.log (Outcore: Desktop Adventure) (1 line(s) of experiment 36 with index pairs held back; --local shows them)
+observe-62208.log (Outcore: Desktop Adventure) D: schema lines {'pairs': 1, 'summary': 1}, 0 without a prefix, set reading: order differs, M 29 -> match
+observe-62208.log (Outcore: Desktop Adventure) schema summary: stats 1, ascending by stat then bit: yes
+observe-62208.log (Outcore: Desktop Adventure) E R1 "schema document order": holds: no (26 of 29 indices differ)
+observe-62208.log (Outcore: Desktop Adventure) E R2 "ascending stat, then bit": holds: no (26 of 29 indices differ)
+observe-62208.log (Outcore: Desktop Adventure) E R3 "descending stat, then bit": holds: no (28 of 29 indices differ)
+observe-62208.log (Outcore: Desktop Adventure) E R4 "ascending bit, then stat": holds: no (26 of 29 indices differ)
+observe-62208.log (Outcore: Desktop Adventure) E R5 "ascending stat, then bit as text": holds: no (29 of 29 indices differ)
+observe-62208.log (Outcore: Desktop Adventure) E R6 "stat as text, then bit as text": holds: no (29 of 29 indices differ)
+observe-62208.log (Outcore: Desktop Adventure): match
+observe-25120.log (One's Own Exile) S: versions ['012'], calls {'012 #14': 1, '012 #15': 16}, per-call notes [012 #14 match: 1, 012 #15 match: 1, 012 #15 mismatch: 15], 0 notes without a call
+observe-25120.log (One's Own Exile) A: calls with a result line {'012 #14': 1, '012 #15': 16} -> match
+observe-25120.log (One's Own Exile) B: survey lines {'map': 1, 'normalised': 1, 'set': 1}, all after their call's result on its thread: True, official count from 14: 16, N in the set line: 16 -> match
+observe-25120.log (One's Own Exile) C: 16 indices with one per-call note checked against the map, 0 disagree -> match
+observe-25120.log (One's Own Exile) set: official 16 (distinct 16, no text 0), Reborn 16 (distinct 16); shared 16, official-only 0, Reborn-only 0
+observe-25120.log (One's Own Exile) set normalised: shared 16, official-only 0, Reborn-only 0
+observe-25120.log (One's Own Exile) reading: order differs
+observe-25120.log (One's Own Exile) finding: mapping pattern: 1 fixed points of 16, reversal: no, rotation: no, 3 cycles
+observe-25120.log (One's Own Exile) (1 line(s) of experiment 36 with index pairs held back; --local shows them)
+observe-25120.log (One's Own Exile) D: schema lines {'pairs': 1, 'summary': 1}, 0 without a prefix, set reading: order differs, M 16 -> match
+observe-25120.log (One's Own Exile) schema summary: stats 1, ascending by stat then bit: yes
+observe-25120.log (One's Own Exile) E R1 "schema document order": holds: no (15 of 16 indices differ)
+observe-25120.log (One's Own Exile) E R2 "ascending stat, then bit": holds: no (15 of 16 indices differ)
+observe-25120.log (One's Own Exile) E R3 "descending stat, then bit": holds: no (13 of 16 indices differ)
+observe-25120.log (One's Own Exile) E R4 "ascending bit, then stat": holds: no (15 of 16 indices differ)
+observe-25120.log (One's Own Exile) E R5 "ascending stat, then bit as text": holds: no (15 of 16 indices differ)
+observe-25120.log (One's Own Exile) E R6 "stat as text, then bit as text": holds: no (15 of 16 indices differ)
+observe-25120.log (One's Own Exile): match
+experiment 37: survey complete
+rules holding in both games: none
+```
+
+**Reading, as fixed beforehand: none holds.** No rule of R1 to R6 holds
+in both games, and none holds in either game. The counts and the mapping
+patterns are those of the first run (29 and 16 shared names, 3 fixed
+points in 5 cycles and 1 fixed point in 3 cycles). With both clients on
+the test account, the official order again differs from Reborn's and
+from every schema-only rule of the list, so the account difference of
+the first run is **ruled out as the explanation** of that result. As
+the plan fixes it: no schema-only rule of this list explains the order,
+recorded as such. What the official client orders by stays unknown and
+needs a new source or a new plan; the plan names the account question
+(option 1 above: does the order differ between two test accounts with
+different unlock states) as the next one. This repeat used one account,
+so it does not answer that question. The pairs stay local (ADR 0061,
+0062), and nothing in the shim, the proxy or `rebornd` changes because
+of this result.
+
 ## The account's Steam ID: `SteamUser` position 2 and callback 0x44d (loop iteration 19)
 
 Two open questions need the same comparison with the account's own Steam
@@ -6614,3 +6716,533 @@ is unset. The plans' predictions are unchanged; a later cutoff only
 rejects more logs. The `reborn_dev` prefix in `check_account.py` stays:
 it names the kind of account (a secondary test account, AGENTS.md
 section 6), not a person; decided by the agent under ADR 0060.
+
+**Result of experiment 38 (repeat, valid): match**
+
+Agent runs by the main session on 2026-12-01, after the plan time
+2026-12-01 02:38:39 that the script now holds (commit a3d12e1, "Freshness
+cutoff moved" above), with the same plan. Before every run,
+`check_account.py` (called by `run.sh`) printed ok: the official client
+and `rebornd` were signed in to the same test account.
+
+- **Deviation, binaries:** built from `main` at the merge commit 1996c8e
+  (PR #70) instead of this plan's branch. `main` is a superset of the
+  plan branch: protocol 0.5, the schema survey lines of PR #61 and the
+  Steam ID shadow of PR #70. The compared code is that of the plan, so the
+  predictions are not affected.
+- **`rebornd`:** its own instance (log `rebornd-038.log`, local), signed
+  in with the stored login, no prompt; the status check of step 4 printed
+  `1` before and after every run; no `connection to Steam lost`, `signed
+  out` or `reconnecting failed` line in its log; shut down after the three
+  runs (step 6); `reborn-observe status` said not armed.
+- **Dark Deception (332950):** `observe-67144` (start 02:49:59); the game
+  closed normally about 10 s after the close request. The crash at close
+  of the first run (`observe-12448`) did not recur.
+- **Gravitas (1067310):** `observe-51924` (start 02:53:12); the capture
+  showed no `[S_API]` line, so `run.sh` found the log through the game's
+  processes; the game closed normally.
+- **A Park Full of Cats (2610090):** `observe-24432` (start 02:55:25),
+  normal.
+- No dialog on the screenshot after any run; each was deleted at once.
+
+Script output (`038_steam_id_shadow.py`, the three logs), as printed:
+
+```text
+observe-67144.log (Dark Deception) S: calls of position 2 {'SteamUser020': 7}
+observe-67144.log (Dark Deception) A1: 7 calls of SteamUser020 #2 with a result line -> match
+observe-67144.log (Dark Deception) R: 7 of 7 calls returned the address rdx held -> match
+observe-67144.log (Dark Deception) B1: 7 of 7 calls with exactly one shadow line after the result on the same thread, 0 shadow lines without a call, 0 calls without a result line -> match
+observe-67144.log (Dark Deception) C1: shadow notes {'match': 7} -> match
+observe-67144.log (Dark Deception) A2: 1 callbacks 0x44d, 1 with payload size 24 -> match
+observe-67144.log (Dark Deception) B2: 1 of 1 callbacks with exactly one bytes 12..20 line, 0 lines without a callback -> match
+observe-67144.log (Dark Deception) C2: bytes 12..20 notes {'match': 1} -> match
+observe-67144.log (Dark Deception) G: bytes 4..8 zero in 1 of 1 callbacks (0 without 24 logged bytes) -> match
+observe-67144.log (Dark Deception) Z: bytes 20..24 per callback ['zero']; all equal: n/a (fewer than two)
+observe-67144.log (Dark Deception): SteamUser part match, 0x44d part match
+observe-51924.log (Gravitas) S: calls of position 2 {'SteamUser020': 4}
+observe-51924.log (Gravitas) A1: 4 calls of SteamUser020 #2 with a result line -> match
+observe-51924.log (Gravitas) R: 4 of 4 calls returned the address rdx held -> match
+observe-51924.log (Gravitas) B1: 4 of 4 calls with exactly one shadow line after the result on the same thread, 0 shadow lines without a call, 0 calls without a result line -> match
+observe-51924.log (Gravitas) C1: shadow notes {'match': 4} -> match
+observe-51924.log (Gravitas) A2: 1 callbacks 0x44d, 1 with payload size 24 -> match
+observe-51924.log (Gravitas) B2: 1 of 1 callbacks with exactly one bytes 12..20 line, 0 lines without a callback -> match
+observe-51924.log (Gravitas) C2: bytes 12..20 notes {'match': 1} -> match
+observe-51924.log (Gravitas) G: bytes 4..8 zero in 1 of 1 callbacks (0 without 24 logged bytes) -> match
+observe-51924.log (Gravitas) Z: bytes 20..24 per callback ['not zero']; all equal: n/a (fewer than two)
+observe-51924.log (Gravitas): SteamUser part match, 0x44d part match
+observe-24432.log (A Park Full of Cats) S: calls of position 2 {'SteamUser023': 2}
+observe-24432.log (A Park Full of Cats) A1: 2 calls of SteamUser023 #2 with a result line -> match
+observe-24432.log (A Park Full of Cats) R: 2 of 2 calls returned the address rdx held -> match
+observe-24432.log (A Park Full of Cats) B1: 2 of 2 calls with exactly one shadow line after the result on the same thread, 0 shadow lines without a call, 0 calls without a result line -> match
+observe-24432.log (A Park Full of Cats) C1: shadow notes {'match': 2} -> match
+observe-24432.log (A Park Full of Cats) A2: 1 callbacks 0x44d, 1 with payload size 24 -> match
+observe-24432.log (A Park Full of Cats) B2: 1 of 1 callbacks with exactly one bytes 12..20 line, 0 lines without a callback -> match
+observe-24432.log (A Park Full of Cats) C2: bytes 12..20 notes {'match': 1} -> match
+observe-24432.log (A Park Full of Cats) G: bytes 4..8 zero in 1 of 1 callbacks (0 without 24 logged bytes) -> match
+observe-24432.log (A Park Full of Cats) Z: bytes 20..24 per callback ['zero']; all equal: n/a (fewer than two)
+observe-24432.log (A Park Full of Cats): SteamUser part match, 0x44d part match
+SteamUser part: match
+0x44d part: match
+experiment 38: match
+```
+
+**Reading, as fixed beforehand.**
+
+- **SteamUser part: match in all three games.** On `SteamUser020`
+  (Dark Deception 7 calls, Gravitas 4) and `SteamUser023` (A Park Full of
+  Cats 2), every logged call of position 2 returned the address `rdx`
+  held, and right after the return the 8 bytes there were the account's
+  Steam ID as `rebornd` has it from its own Valve session. Of the page's
+  32 functions only `GetSteamID` returns the account's Steam ID; the 24
+  with a result in `rax` are ruled out by R together with C1. The 7
+  without a result are ruled out only under **assumption A1**: *the 8
+  bytes at the address are what the call wrote, not a Steam ID the game
+  had already stored in that stack slot, and `rax` is not left equal to
+  `rdx` by a function without a result at every call.* A1 is about the
+  compiled code and comes from no page. With A1, **`SteamUser020` and
+  `SteamUser023` position 2 are confirmed as "`GetSteamID` (experiment
+  38, under A1)"** (`status.json` carries that tag). `SteamUser021` and
+  `022` position 2 were not run and stay candidates `GetSteamID`, as the
+  plan says.
+- **0x44d part: match in all three games.** In the 0x44d answering the
+  game's own `RequestCurrentStats`, **bytes 12..20 are the account's own
+  Steam ID and bytes 4..8 are zero** (confirmed). Together with
+  experiment 21 that fixes bytes 0..20 of a 0x44d for the game's own
+  stats: the app ID, four zero bytes, the `EResult` and the account's
+  Steam ID.
+- **Assumption A2** (the 8 bytes are a little-endian 64-bit number) is
+  not sourced, but a wrong A2 could only have given a mismatch, so it
+  cannot have produced this match.
+- **Survey Z (no verdict):** bytes 20..24 were zero in Dark Deception
+  and A Park Full of Cats and not zero in Gravitas, one 0x44d per run, so
+  no comparison within a run. Next to the earlier recordings (Dark
+  Deception not zero in 8 of 9 runs, Gravitas zero in 6 of 6), both
+  values now occur in both games. What the shim writes there stays open.
+- The first run's mismatch (`observe-12448`) stays not counted; the
+  match with both clients on one account agrees with the account
+  difference found there.
+
+**What stays open,** as the plan lists it: bytes 20..24 of 0x44d; a
+0x44d for another user (not compared); answering `GetSteamID` in the
+shim and writing bytes 12..20, which needs the account's Steam ID in the
+shim session, an amendment of ADR 0055 (ADR 0063, "Not decided here");
+answer mode in the proxy, never (ADR 0046); `SteamUser021` and `022`
+position 2, no run yet.
+
+## `ISteamClient` warning hook (loop iteration 21)
+
+`python tools/shim/coverage.py` on `main` (2026-12-01): the candidate rows
+`SteamClient020` 34 (9 games), `SteamClient021` 32 (8 games),
+`SteamClient023` 30 (3 games) and `SteamClient018`/`019` 34 (1 game each),
+all "candidate `SetWarningMessageHook`" since iteration 5 and experiment 24
+and never tested: the proxy did not check whether `rdx` is code.
+Experiment 31 made that check (ADR 0058, `Read::Executable`) for
+`SteamUtils009` 16 and confirmed `SetWarningMessageHook` there; this plan
+does the same for the `ISteamClient` rows. Page read on 2026-12-01 (one
+fetch): <https://partner.steamgames.com/doc/api/ISteamClient>. Argument
+registers as in experiment 7 (Microsoft x64 convention); "wide" means
+non-zero upper 32 bits.
+
+### What is recorded
+
+Every log in the recorder's data folder whose game asked for one of these
+versions (142 logs: reference runs and every later `run.sh` run; raw logs
+stay there):
+
+| Version, position | Logs | Calls per log | First call | Later call |
+| --- | --- | --- | --- | --- |
+| `SteamClient018` 34 | 9 (Gravitas) | 1 | about 65 ms, right after 9 (`GetISteamUtils`), before 5 | none |
+| `SteamClient019` 34 | 14 (Dark Deception) | 1 | the same | none |
+| `SteamClient020` 34 | 53 | 2 in 46 logs, 1 in 7 (HoloCure, UNBEATABLE) | 54 to 103 ms, right after the first 12, before 5 | `rdx` 0; either about 2 ms later right after 5, or 30 to 70 ms later between two calls of 12 (then `r8` 1) |
+| `SteamClient021` 32 | 48 | 2 in 19 logs (Bongo Cat, Chronigma, Fallout Shelter, VPet-Simulator), 1 in 29 | 53 to 102 ms, after 5 | `rdx` 0, at once (VPet-Simulator) or 30 to 45 ms later |
+| `SteamClient023` 30 | 18 | 2 | 57 to 79 ms, after 5 | `rdx` 0, at once (Linsips) or 30 to 50 ms later (Cartapli, Coin Maker Simulator) |
+
+- At every first call `rdx` lies where Windows loads program modules
+  (upper bits 0x7ffd or 0x7ffe), with the same low 16 bits in every run of
+  a game, and the same low 16 bits in different games that seem to ship
+  the same `steam_api64` (for example 0x3820 in Cave Crawlers, Outcore and
+  UNBEATABLE); so the address most likely lies in the game's
+  `steam_api64`, not in `steamclient64` (whose objects lie at 0x7ffc...).
+  This is an observation, not a prediction. The proxy logged no text
+  behind `rdx`, `r8` or `r9` at any call. `r8` is wide at most first calls
+  (a heap address); in The Thief, the Witch, the Toad, and the Mushroom.
+  and Pixel Puzzles it is a 32-bit value above 0x10000.
+- Every later call has `rdx` exactly 0.
+- `rax` is 0 after every call in all 142 logs.
+- No call of the game into a hook is visible: the proxy sees calls from the
+  game into `steamclient64`, not the other way.
+
+### Every function of the page against the recorded shape
+
+The page lists 31 functions; 22 of them are interface accessors.
+
+| Function (page) | Shape on the page | Ruled out by (experiment 40) |
+| --- | --- | --- |
+| `SetWarningMessageHook` | `SteamAPIWarningMessageHook_t` (a function); void; "Passing NULL unhooks" | fits W1 and W2 (a function first, NULL later) |
+| `GetISteamApps`, `GetISteamController`, `GetISteamFriends`, `GetISteamGameServer`, `GetISteamGameServerStats`, `GetISteamGenericInterface`, `GetISteamHTMLSurface`, `GetISteamHTTP`, `GetISteamInventory`, `GetISteamMatchmaking`, `GetISteamMatchmakingServers`, `GetISteamMusic`, `GetISteamMusicRemote`, `GetISteamNetworking`, `GetISteamRemoteStorage`, `GetISteamScreenshots`, `GetISteamUGC`, `GetISteamUnifiedMessages`, `GetISteamUser`, `GetISteamUserStats`, `GetISteamVideo` | user, pipe, version text; interface pointer | W1 (no text at `r9`); `GetISteamGenericInterface` is also confirmed at 12 |
+| `GetISteamUtils` | pipe, version text; pointer | W1 (no text at `r8`; `rdx` wide, not an `int32` pipe, A1); confirmed at 9 |
+| `BReleaseSteamPipe`, `ConnectToGlobalUser` | pipe (`int32`); `bool`, `HSteamUser` | W1 under A1 (first `rdx` wide); confirmed at 1 and 2 |
+| `ReleaseUser` | pipe, user (`int32`); void | W1 under A1; confirmed at 4 |
+| `SetLocalIPBinding` | `uint32` IP, `uint16` port; void | W1 under A1 |
+| `CreateLocalUser` | `HSteamPipe *`, `EAccountType`; `HSteamUser`; "Only used by game servers" | W3 under A1 (a wide `r8` is not an enum); also W2 (`HSteamPipe *` points to data, not code) |
+| `CreateSteamPipe`, `BShutdownIfAllPipesClosed`, `GetIPCCallCount` | no arguments; `HSteamPipe`, `bool`, `uint32` | W2 under A2 (the game set `rdx` to executable memory outside `steamclient64`); the first two are also confirmed at 0 and 23 (22 for 023) |
+
+The result separates nothing: every function that returns a value can
+return 0 (false, a failed handle, a NULL pointer, no IPC calls), so no
+prediction is made on `rax` (unlike experiment 31, where the leftover was
+not 0).
+
+**Candidate (unchanged):** `SetWarningMessageHook` for `SteamClient020`
+34, `SteamClient021` 32 and `SteamClient023` 30; the later call with
+`rdx` 0 fits the page's "Passing NULL unhooks".
+
+### Experiment 40 (planned 2026-12-01, before the runs)
+
+**Needs READS** (`crates/shim-observe`, ADR 0053 and 0058), added on this
+plan's branch: `("SteamClient020", 34, Read::Executable("rdx"))`,
+`("SteamClient021", 32, Read::Executable("rdx"))` and
+`("SteamClient023", 30, Read::Executable("rdx"))`. After each call the
+proxy logs `after rdx: executable (outside steamclient64)`, `after rdx:
+executable (in steamclient64)` or `after rdx: not executable` (also for
+`rdx` 0). Only the page protection is asked for (`VirtualQuery`); no byte
+at the address is read. A yes or no about page protection carries no
+account data. The read kind exists since ADR 0058 ("Later plans may use
+both kinds for other calls under ADR 0053"), so no new ADR is needed; the
+reserved number 0065 is not used. No change to `reborn-shim-protocol`.
+
+**Assumptions** (as in experiment 31): A1, a `bool`, 8-, 16- or 32-bit
+argument (a handle, an enum, a `uint16` port) arrives with the upper 32
+bits of its register zero (about the compiled code, not from the page).
+A2, a register the game did not set for the call does not point into
+executable memory outside `steamclient64` at the first call of every run.
+This experiment cannot detect a false A2: if a function without arguments
+such as `GetIPCCallCount` were called while `rdx` still held a stale code
+pointer into the game's `steam_api64`, W2 would match anyway; that is why
+the confirmation is stated "under A1 and A2".
+
+**Predictions** (`tools/shim/experiments/040_client_warning_hook.py`), per
+game, with `V` its version and `N` its position:
+
+- W0: the game asked for `V` (`observelog.first_steam_client`).
+- W1: `V` position `N` is called at least once; the first call's `rdx` is
+  wide; every call's `rdx` is 0 or wide; no call has a text at `rdx`, `r8`
+  or `r9`.
+- W2: the first call, and every call with a non-zero `rdx`, logged exactly
+  `after rdx: executable (outside steamclient64)`; every call with `rdx` 0
+  logged exactly `after rdx: not executable`.
+- W3: at least one call has a wide `r8`.
+- W4: every call returned (a result line); its value is not predicted.
+
+If W0 to W4 match in all three games, `SteamClient020` 34,
+`SteamClient021` 32 and `SteamClient023` 30 are confirmed as
+"`SetWarningMessageHook` (experiment 40, under A1 and A2)";
+`meanings.md`, `status.json` and any shim comment must carry that
+wording. A mismatch leaves the candidate as it is, with the mismatch noted
+here; a mismatch of only W2 leaves "narrowed: `SetWarningMessageHook` or
+`GetIPCCallCount`" (`CreateSteamPipe` and `BShutdownIfAllPipesClosed`
+already hold other positions, which also rests on the assumption that a
+function has one position); a mismatch of only W3 leaves the candidate
+as it is, with the mismatch noted here (no narrowing to `CreateLocalUser`:
+W2 already excludes it, its first argument `HSteamPipe *` points to data,
+not code).
+
+The script rejects a log given twice, maps each log to its game through
+`starts.log` (`observelog.app_of`), needs one log of each of the three
+games and rejects a log whose start (`observelog.start_of`) is earlier
+than the plan commit (`PLAN_COMMITTED`, the local committer time of the
+final plan commit on `loop/plan-21-warning-hook`, set in a follow-up
+commit: 2026-12-01 02:51:18, commit `c5385af`, the plan after review). It prints only positions,
+counts and match/MISMATCH, no address, register value or text.
+`--self-check` runs made-up logs through every point and through the log
+checks (duplicate, missing game, unknown game, early or missing start,
+unset plan time).
+
+**Already seen** (script with the plan time lifted, on the last `run.sh`
+log of each game: `observe-45060` Cave Crawlers, `observe-27548` Bongo
+Cat, `observe-22200` Cartapli): W0, W1, W3 and W4 match in all three; W2
+mismatches in all three, as expected without the new reads. The
+predictions were written from these logs, so they are not the test; only
+fresh runs after the plan commit are.
+
+**Runs** (proxy rebuilt from this branch first, `cargo build -p
+reborn-shim-observe`): `tools/shim/run.sh 2143030` (Cave Crawlers,
+`SteamClient020`), `tools/shim/run.sh 3419430` (Bongo Cat,
+`SteamClient021`) and `tools/shim/run.sh 4314560` (Cartapli : Fold Quest,
+`SteamClient023`), one run each with the default wait and the normal close
+request, at least one minute apart (ADR 0045, 0052). All calls of these
+positions happen in the first 150 ms, so a longer run adds nothing; no
+input in the games is needed. Each of the three made two calls (a
+function, then NULL) in every earlier run, so the NULL branch of W2 is
+likely exercised in each, though W2 does not require it.
+
+**What stays open:**
+
+- `SteamClient018` and `019` 34 (Gravitas 1067310, Dark Deception 332950):
+  the same shape, one call each, never NULL. Not in this plan (at most
+  three games); a later plan can add the same `READS` entries and run both
+  games with these predictions. Even if 34 is confirmed there, 7
+  ("narrowed: `SetLocalIPBinding` or `SetWarningMessageHook` with a null
+  pointer", experiment 24) is left with `SetLocalIPBinding` only under the
+  assumption that each function holds one position.
+- Whether the game ever receives a message through the hook: the page says
+  warnings are sent when running under a debugger and info messages only
+  with `-debug_steamapi`, and the proxy does not see calls into the game.
+  No recording shows what a hook call carries; a shim answer (accept and
+  return nothing, as for `SteamUtils009` 16) would be Reborn's choice.
+
+**Result of experiment 40: match** (agent runs by the main session on
+2026-12-01 after the plan time 02:51:18, proxy built from the plan branch
+at `27ecd4c`; logs recorded by `run.sh` with the default wait:
+`observe-48464` Cave Crawlers (03:10), `observe-15652` Bongo Cat (03:12),
+`observe-53416` Cartapli : Fold Quest (03:15); no `rebornd` (the arm said
+it could not reach `rebornd` for a shadow session, which this plan does
+not need); each game loaded the proxy and exited about 10 s after the
+normal close request; no input), checked by the script:
+
+```text
+observe-48464.log (Cave Crawlers) W0: asked for SteamClient020, expected SteamClient020 -> match
+observe-48464.log (Cave Crawlers) W1: 2 calls of position 34 (1 with rdx 0), first rdx wide: True, 0 with a missing or 32-bit non-zero rdx, 0 with a text -> match
+observe-48464.log (Cave Crawlers) W2: first call executable outside steamclient64: True, 0 calls without the expected 'after rdx' line -> match
+observe-48464.log (Cave Crawlers) W3: 2 calls with a wide r8 -> match
+observe-48464.log (Cave Crawlers) W4: 0 calls without a result line -> match
+observe-48464.log (Cave Crawlers): match
+observe-15652.log (Bongo Cat) W0: asked for SteamClient021, expected SteamClient021 -> match
+observe-15652.log (Bongo Cat) W1: 2 calls of position 32 (1 with rdx 0), first rdx wide: True, 0 with a missing or 32-bit non-zero rdx, 0 with a text -> match
+observe-15652.log (Bongo Cat) W2: first call executable outside steamclient64: True, 0 calls without the expected 'after rdx' line -> match
+observe-15652.log (Bongo Cat) W3: 1 calls with a wide r8 -> match
+observe-15652.log (Bongo Cat) W4: 0 calls without a result line -> match
+observe-15652.log (Bongo Cat): match
+observe-53416.log (Cartapli : Fold Quest) W0: asked for SteamClient023, expected SteamClient023 -> match
+observe-53416.log (Cartapli : Fold Quest) W1: 2 calls of position 30 (1 with rdx 0), first rdx wide: True, 0 with a missing or 32-bit non-zero rdx, 0 with a text -> match
+observe-53416.log (Cartapli : Fold Quest) W2: first call executable outside steamclient64: True, 0 calls without the expected 'after rdx' line -> match
+observe-53416.log (Cartapli : Fold Quest) W3: 1 calls with a wide r8 -> match
+observe-53416.log (Cartapli : Fold Quest) W4: 0 calls without a result line -> match
+observe-53416.log (Cartapli : Fold Quest): match
+experiment 40: match
+```
+
+As fixed beforehand: `SteamClient020` 34, `SteamClient021` 32 and
+`SteamClient023` 30 are confirmed as "`SetWarningMessageHook`
+(experiment 40, under A1 and A2)". Per the table above: the getters are
+ruled out by W1's text checks without an assumption; A1 rules out the
+functions whose arguments are a pipe, user, IP, port or account type
+(`BReleaseSteamPipe`, `ConnectToGlobalUser`, `ReleaseUser`,
+`SetLocalIPBinding`, `CreateLocalUser`) through the wide `rdx` or `r8`;
+and A2 rules out the functions without arguments (`CreateSteamPipe`,
+`BShutdownIfAllPipesClosed`, `GetIPCCallCount`) by taking the executable
+`rdx` as set by the game for this call. This experiment cannot detect a false A2: a stale code pointer
+left in `rdx` before a call of `GetIPCCallCount` would match W2 as well.
+In all three games the NULL branch of W2 was exercised (one call with
+`rdx` 0 each, logged `after rdx: not executable`), which fits the page's
+"Passing NULL unhooks". `SteamClient018` and `019` 34 stay candidates, as
+the plan says (not in this experiment); 7 of 018 and 019 stays "narrowed".
+
+Now in the shim (`crates/shim/src/objects.rs`,
+`client_set_warning_message_hook`): the three positions accept the hook
+pointer or NULL and return nothing; the hook is never called and not
+stored. The page says warnings reach the hook under a debugger and info
+messages only with `-debug_steamapi`; Reborn does not emulate that, which
+is Reborn's choice, not a recorded behaviour (no recording shows what a
+hook call carries). No proxy shadow entry: the function returns nothing,
+so there is no result to compare.
+
+## `STEAMAPPS_INTERFACE_VERSION008` positions 4 and 6 (experiment 41)
+
+- **Page:** <https://partner.steamgames.com/doc/api/ISteamApps>, read
+  again 2026-12-01 (one fetch); its constant is still
+  `STEAMAPPS_INTERFACE_VERSION008`.
+- **Recorded, position 4** (`observelog.py` over the logs of
+  `games.json` and every other local log that has the call, 14 runs from
+  2026-11-22 on): Linsips and Fallout Shelter call it exactly once per
+  run, about 330 to 420 ms after start, on thread 1. `rdx` is `0x0` in
+  the runs `starts.log` ties to Linsips and `0x18` in those it ties to
+  Fallout Shelter (the other runs show one of the two patterns), `r8` a heap
+  address, `r9` `0x12` or `0x1`: leftovers, not arguments a function
+  could read through (A3 of experiment 34). The result was
+  `0x7ffcead1e120` in all 14 runs of both games: an address inside
+  `steamclient64.dll`'s image (the objects it hands out lie at
+  `0x7ffceac3....`), the same in every process, so a constant or a
+  static buffer of the DLL, not a per-call object. No `shape:` line
+  follows, and no READS note so far.
+- **Every function on the page, by the recorded shape** (no argument the
+  function reads; a 64-bit result pointing into `steamclient64`):
+  - return `bool`, `int` or `uint32` (upper 32 bits zero, A1 of
+    experiment 34; ruled out by the result): `BGetDLCDataByIndex`,
+    `BIsAppInstalled`, `BIsCybercafe`, `BIsDlcInstalled`, `BIsLowViolence`,
+    `BIsSubscribed`, `BIsSubscribedApp`, `BIsSubscribedFromFamilySharing`,
+    `BIsSubscribedFromFreeWeekend`, `BIsTimedTrial`, `BIsVACBanned`,
+    `GetAppBuildId`, `GetAppInstallDir`, `GetCurrentBetaName`,
+    `GetNumBetas`, `GetBetaInfo`, `SetActiveBeta`, `GetDLCCount`,
+    `GetDlcDownloadProgress`, `GetEarliestPurchaseUnixTime`,
+    `GetInstalledDepots`, `GetLaunchCommandLine`, `MarkContentCorrupt`;
+  - return nothing (`InstallDLC`, `RequestAllProofOfPurchaseKeys`,
+    `RequestAppProofOfPurchaseKey`, `SetGamePerformanceSetting`,
+    `SetGameRenderResolution`, `UninstallDLC`): `rax` would be a
+    leftover; ruled out by L2 below (a leftover that is the game's
+    language text);
+  - `GetAppOwner` (`CSteamID`) and `GetFileDetails(const char *)`
+    (`SteamAPICall_t`): a Steam ID or call handle is no address that is
+    the same in every run of two games, and `GetFileDetails` would read a
+    file name at `0x18`; ruled out by the result and L2;
+  - `GetLaunchQueryParam(const char *pchKey)` (`const char *`): the key
+    would be read at `0x18` in Fallout Shelter; `run.sh` starts games
+    without a `steam://run` query, so a value equal to the game's language
+    setting is not expected; ruled out by L2;
+  - `GetCurrentGameLanguage()` (`const char *`): "Gets the current
+    language that the user has set", "Always returns one of the languages
+    returned by GetAvailableGameLanguages";
+  - `GetAvailableGameLanguages()` (`const char *`): "Gets a comma
+    separated list of the languages the current app supports".
+- **Telling the two apart:** the text. The official client keeps the
+  language chosen per game in `steamapps/appmanifest_<app id>.acf`,
+  `UserConfig` -> `language` (a local file). On 2026-12-01 the manifests
+  of Fallout Shelter and Linsips name two different languages. The current
+  language is one name equal to that setting in each game; the list
+  holds a comma for a game with more than one language. The values are a
+  client setting, not account data; the script and this file still print
+  only yes/no.
+- **New READS entry** (ADR 0053): `("STEAMAPPS_INTERFACE_VERSION008", 4,
+  Read::ResultText)` in `crates/shim-observe`. Neither candidate (nor any
+  function the shape leaves) can hand back a ticket, a token, a password
+  or an account identifier; the read logs only 2 to 64 printable ASCII
+  characters, so a list longer than 64 characters gives `result: no
+  text`. Positions 0, 6 and 7 (ownership) are not read.
+
+### Position 6: no experiment
+
+- **Recorded:** only Plant Therapy, more often than noted above: 9 calls
+  in the reference log, 50 and more in later runs, every one with `rdx`
+  2505120 (the game's own app ID), `r8` `0x2`, `r9` a stack address, and
+  result 1.
+- **By shape:** `r8` `0x2` is no pointer, which rules out
+  `GetAppInstallDir`, `GetInstalledDepots` and `GetDlcDownloadProgress`
+  (A3). Left: `BIsSubscribedApp`, `BIsAppInstalled` and `BIsDlcInstalled`
+  (one app ID, `bool`; the page says `BIsAppInstalled` "only works for
+  base applications" and `BIsDlcInstalled` is for DLC),
+  `GetEarliestPurchaseUnixTime` (a purchase time of 1 is not expected),
+  and the `void` calls taking an app ID (`InstallDLC`, `UninstallDLC`,
+  `RequestAppProofOfPurchaseKey`) with a leftover of 1.
+- **Why no plan:** for the game's own app ID, owned and installed,
+  "subscribed" and "installed" are both true. Separating them needs a
+  call about an app owned but not installed, or installed but not owned;
+  no game in `games.json` makes one. The answer is ownership data (red
+  line 3, ADR 0055): nothing about it goes into the shim or the proxy's
+  answers from this note. It stays a candidate until a recording asks
+  about another app.
+
+### Experiment 41 (planned 2026-12-01, before the runs)
+
+One agent run (ADR 0044) of each game with `tools/shim/run.sh`, the
+proxy built from this plan's branch (with the READS entry), each to its
+first screen and closed normally: Fallout Shelter (588430), then, at
+least one minute later (ADR 0045), Linsips (4301370). No input beyond
+what reaching the first screen needs (ADR 0049); no language setting is
+changed. Then `python tools/shim/experiments/041_apps_language.py
+<log> <log>` with both logs.
+
+**Assumptions:** A1 as in experiment 34 (a `bool`, 8-, 16- or 32-bit
+result has the upper 32 bits of `rax` zero). A2: each game offers more
+than one language, so its list would hold a comma; checked by the script
+(L0), no longer by hand. A3: `UserConfig` -> `language` of the app
+manifest is the language the official client starts the game in.
+
+**Predictions** (per game; `A` = `STEAMAPPS_INTERFACE_VERSION008`):
+
+- **L0.** The game's entry in the official client's local app info cache
+  (`appcache/appinfo.vdf`, `common` -> `supported_languages`, counting the
+  languages whose entry holds `supported` "true") lists at least two
+  languages, and the manifest's `UserConfig` -> `language` is one of
+  them. The script reads the cache itself (format 41, magic `0x07564429`,
+  also called "v29" after its low byte: header, string table, one binary
+  KeyValues entry per app; and the shard files of format 42, in case the
+  official client splits the cache before the runs). Sources, in the
+  script: SteamDatabase/SteamAppInfo `README.md` and
+  `SteamAppInfoParser/AppInfo.cs`, ValveResourceFormat/ValveKeyValue
+  `KV1BinaryReader.cs` (all MIT), and the value types of Reborn's
+  `crates/formats/src/binary.rs`. It prints yes/no and counts only;
+  `--l0` runs this check alone, without logs. On 2026-12-01, before the
+  plan time, `--l0` gave a match for both games.
+- **L1.** Position 4 is called at least once; every call returns a result
+  with non-zero upper 32 bits and has exactly one READS note.
+- **L2.** Every note is a text of lower-case letters `a`-`z` only (one
+  language name, no comma), the same in every call of the log, and equal
+  to `UserConfig` -> `language` in the game's app manifest.
+- **L3** (both games). The two manifests name different languages, so no
+  constant text can pass L2 in both.
+
+**Reading, fixed beforehand:** L0 to L3 match: `GetCurrentGameLanguage`
+is confirmed for position 4 (L0 makes A2 a scripted check: the list would
+hold a comma in both games; every other function on the page is ruled out
+above). L1 to L3 match but L0 mismatches in a game: the result stays
+"narrowed" (to `GetCurrentGameLanguage`, or the list of a game with one
+language), not confirmed, and the script says so. A text with a comma whose items include the manifest language:
+`GetAvailableGameLanguages` (L2 mismatches; confirmed if it does so in
+both games). `result: no text` in a game: not decided (a list longer than
+64 characters); a narrower read would need its own plan. Anything else is
+a mismatch for both candidates and is recorded as such.
+
+The script rejects a log given twice, a log `starts.log` does not tie to
+one of the two games (one log per game), and a log whose start is earlier
+than `PLAN_COMMITTED` (left `None` until the final plan commit); it prints
+only counts, yes/no and match or mismatch, never the text, the language
+or addresses. `--self-check` runs it on made-up logs.
+
+**Plan time:** 2026-12-01 03:01:06 (local committer time of commit
+f6fd01a on `loop/plan-22-apps-language`, the plan after review);
+`PLAN_COMMITTED` holds it, so only logs started later count.
+
+**Result of experiment 41: match** (agent runs by the main session on
+2026-12-01 after the plan time 03:01:06, proxy built from the plan branch
+at ed8f384; logs recorded by `run.sh` with its default wait:
+`observe-69620` Fallout Shelter at 03:18, `observe-20260` Linsips at
+03:21; no `rebornd` needed; both loaded the proxy and closed after the
+normal close request, after about 10 s and 5 s; no input, no language
+setting changed). Checked by the script:
+
+```text
+observe-69620.log (Fallout Shelter) L0: app info read: True, 6 supported languages, manifest language found: True, among them: True -> match
+observe-69620.log (Fallout Shelter) L1: 1 calls of 4, 1 returned, all results 64-bit: True, one note each: True -> match
+observe-69620.log (Fallout Shelter) L2: 1 texts, 0 without text, one lower-case word each: True, all the same: True, manifest language found: True, equal to it: True, texts with a comma: 0 -> match
+observe-69620.log (Fallout Shelter) reading: language name
+observe-20260.log (Linsips) L0: app info read: True, 2 supported languages, manifest language found: True, among them: True -> match
+observe-20260.log (Linsips) L1: 1 calls of 4, 1 returned, all results 64-bit: True, one note each: True -> match
+observe-20260.log (Linsips) L2: 1 texts, 0 without text, one lower-case word each: True, all the same: True, manifest language found: True, equal to it: True, texts with a comma: 0 -> match
+observe-20260.log (Linsips) reading: language name
+L3: the two manifests name different languages: True -> match
+reading: GetCurrentGameLanguage confirmed
+experiment 41: match
+```
+
+As fixed beforehand: L0 to L3 matched in both games, so
+`STEAMAPPS_INTERFACE_VERSION008` position 4 is confirmed as
+`GetCurrentGameLanguage` (experiment 41, under A1 and A3; A2 is no longer
+an assumption: L0 checked from the app info cache that both games offer
+more than one language, 6 and 2, so their lists would hold a comma, and
+no text had one). Every other function on the page was ruled out by the
+recorded shape above, `GetAvailableGameLanguages` by L2 with L0, and a
+constant text by L3 (the two manifests name different languages and
+each game returned its own). Position 6 stays an observation note as
+planned: no experiment, no shim answer, no shadow entry (ownership data,
+ADR 0055).
+
+**In the shim since 2026-12-01** (`crates/shim/src/objects.rs`,
+`current_game_language`, `game_language`): position 4 returns a pointer
+to a NUL-terminated language name that stays valid and the same for the
+process lifetime (computed once, as the recorded result was the same
+address in every call). The name is `UserConfig` -> `language` of the
+app manifest (A3) of the library the game's executable lies in
+(`<library>/steamapps/appmanifest_<app id>.acf` for an executable below
+`<library>/steamapps/common/<installdir>/`; the manifest's `appid` must
+be the session's app and its `installdir` the game's folder;
+`reborn_formats::app_manifest::game_language`), and it must be one word
+of `a`-`z` as L2 recorded. Without such a manifest or language, or with
+another shape, the process stops with the reason: no recorded behaviour
+says what the official client answers then, so no language is made up
+(no "english" fallback). Manifests Reborn writes have an empty
+`UserConfig`, so a game Reborn installed itself gets no answer until
+Reborn keeps a language setting. `rebornd` is not asked: the shim
+protocol has no language request. Shadow entry in the proxy
+(`Shadow::GameLanguage`, the same steps for the app given by
+`reborn-observe arm --app`, compared with the text the official client's
+result points to; the log says only match, mismatch or why not); not
+run yet.

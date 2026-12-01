@@ -71,7 +71,7 @@ GAMES = {  # run order of meanings.md
     FH: "Forza Horizon 5",
 }
 CODES = {SS: "SS", ST: "ST", SF: "SF", SA: "SA", CP: "CP", FH: "FH"}  # games.json codes
-PLAN_COMMITTED = None  # set to the local committer time of the plan after review
+PLAN_COMMITTED = datetime(2026, 12, 1, 12, 8, 8)  # commit 46c3747 on loop/plan-43-popular-wave1 (plan after review, local committer time)
 MISMATCH = "MISMATCH"
 LINE = re.compile(r"^(\d+) ms ThreadId\((\d+)\) (\S+?)#(\d+) (call|return) (\d+) (.*)$")
 CLIENT = re.compile(r'CreateInterface call \d+ .*?rcx->"(SteamClient\d+)"')

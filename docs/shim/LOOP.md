@@ -64,4 +64,5 @@ for the maintainer" and continue with the next row.
 An informational dialog of the official client (a controller hint, a
 notice with only OK, Cancel or close) is no stop: the agent may close it
 under ADR 0070 and records it in the run's result; the run still follows
-its plan's counting rule.
+its plan's counting rule. A dialog that changes a setting (for example
+the Steam Input opt-in, Big Picture, or a cloud conflict) stays a stop.

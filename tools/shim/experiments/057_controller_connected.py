@@ -66,9 +66,12 @@ Setup checks (any failing: not decided, a setup error):
      logged (above 50 and not a multiple of 10000), and not a repeat.
 
 P0 (reported): at least one observation has a non-zero result (low 32
-bits). Otherwise the controller was not reported to the game (not
-connected, not seen by the official client, or Steam Input not enabled for
-it) and the game is not decided.
+bits). Otherwise the game is "not reported" and not decided. Possible
+causes: the controller was not connected, not seen by the official client,
+or Steam Input is not enabled for it; or position 6 is BNewDataAvailable,
+which the page says reports new data only "since the last time action
+data was accessed via GetDigitalActionData or GetAnalogActionData", so
+with an untouched controller it may return 0 on every call.
 
 Per candidate, over all observations of a reported game:
   GetConnectedControllers (G):
@@ -93,7 +96,9 @@ Reading (fixed in meanings.md before the runs), over the decided games:
   - both games decided and exactly one candidate consistent with both:
     "confirmed <candidate>";
   - both decided and more than one consistent with both: "narrowed to
-    ...";
+    ..." (with a PlayStation controller, bitmask 1, this is the best
+    possible outcome for B and C; an Xbox controller, bitmask 2,
+    separates them);
   - at least one decided game and no candidate consistent with all
     decided games: "no candidate fits" (recorded; position 6 goes back to
     the page);

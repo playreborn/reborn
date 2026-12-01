@@ -13228,8 +13228,11 @@ functions left by experiment 42 (quoted, nothing from memory):
   Xbox/PlayStation/etc) via the Steam Input settings on the Steamworks
   site, or users can opt in in their controller settings in Steam."
 - `bool BNewDataAvailable();` "Returns true if new data has been received
-  since the last time action data was accessed"; returns "true if new
-  data is available; otherwise false."
+  since the last time action data was accessed via GetDigitalActionData
+  or GetAnalogActionData. The game will still need to call RunFrame or
+  SteamAPI_RunCallbacks() before this to update the data stream."; returns
+  "true if new data is available; otherwise false." (This entry re-read
+  once on 2026-12-01 for the review of PR #102.)
 - `uint16 GetSessionInputConfigurationSettings();` "Get a bitmask of the
   Steam Input Configuration types opted in for the current session";
   returns "A bitmask of ESteamInputConfigurationEnableType values":
@@ -13419,8 +13422,9 @@ decided):
   logged (above 50 and not a multiple of 10000) and not repeated.
 
 **P0 (reported):** at least one observation has a non-zero result (low 32
-bits). Otherwise the controller was not reported to the game, and the game
-is not decided.
+bits). Otherwise the game is "not reported" (every result 0; the reading
+lists the possible causes, `BNewDataAvailable` with an untouched
+controller among them) and is not decided.
 
 **Predictions per candidate** (over all observations of a reported game;
 the script's labels):
@@ -13469,7 +13473,12 @@ match, P0 reported):
   no write): position 6 is **narrowed** to those two (experiment 57);
   `GetConnectedControllers` is ruled out under H1 and H3. A later plan
   needs a controller of a type whose bit is not 1 (an Xbox controller,
-  bit 2), if the maintainer has one.
+  bit 2), if the maintainer has one. With a PlayStation controller this
+  is the best possible outcome for those two: its bitmask is 1, which the
+  `bool` also returns, so a PlayStation run can confirm or rule out
+  `GetConnectedControllers` but never separate `BNewDataAvailable` from
+  `GetSessionInputConfigurationSettings`; it ends at "narrowed" at most.
+  That is why step 3 asks for an Xbox controller first.
 - **At least one decided game and no candidate consistent with every
   decided game** (also when the two games disagree): **no candidate
   fits**; the difference is recorded (labels and counts only), position
@@ -13477,15 +13486,23 @@ match, P0 reported):
   again, assumptions first), and nothing is confirmed.
 - **Otherwise not decided:** a rejected log or conditions file; a game
   not run, stopped, with K not holding (also a closed dialog), with a
-  setup error, or not reported (all results 0: the controller was not
-  connected, not seen by the official client, or Steam Input is not
-  enabled for its type in the maintainer's settings or the game's
-  defaults); or only one game decided (its consistent candidates are
-  recorded as an indication only). The missing game is run under a new
-  plan with the same predictions. If both games say "not reported", the
-  digest asks the maintainer whether they want to enable Steam Input for
-  that controller type in the official client's settings or use another
-  controller (their decision; the agent changes no setting).
+  setup error, or not reported (all results 0); or only one game decided
+  (its consistent candidates are recorded as an indication only). The
+  missing game is run under a new plan with the same predictions.
+  "Not reported" has more than one possible cause, and the result lists
+  them all: the controller was not connected, not seen by the official
+  client, or Steam Input is not enabled for its type in the maintainer's
+  settings or the game's defaults; or position 6 is `BNewDataAvailable`,
+  which the page says reports new data only "since the last time action
+  data was accessed via GetDigitalActionData or GetAnalogActionData", so
+  with a controller nobody touches it may return 0 on every call even
+  when the controller is reported. The plan cannot tell these apart, so
+  "not reported" never counts against or for any candidate. If both
+  games say "not reported", the digest first records these causes, the
+  `BNewDataAvailable` one included, and only then asks the maintainer
+  whether they want to enable Steam Input for that controller type in
+  the official client's settings or use another controller (their
+  decision; the agent changes no setting).
 
 The script rejects a log given twice, a log `starts.log` does not tie to
 one of the two games, a second log of a game, more than two logs, and a
@@ -13541,8 +13558,12 @@ outside the repository; nothing there is committed):
    armed.
 3. **Now, before the first `--pre-run`, the session asks the maintainer
    to plug in the controller** and waits for their answer. The request
-   says: one controller, Xbox or PlayStation, by USB cable if possible
-   (a wireless one may switch itself off when idle); no other controller
+   says: one controller, preferably an Xbox controller (its bitmask, 2,
+   separates `BNewDataAvailable` from
+   `GetSessionInputConfigurationSettings`), a PlayStation controller only
+   if there is no Xbox one (then the result can at most be "narrowed" for
+   those two, see the reading), by USB cable if possible (a wireless one
+   may switch itself off when idle); no other controller
    connected; please do not press any button or move a stick until the
    session says both runs are over (that would be input to the game, and
    some buttons open the official client's overlay); please change no

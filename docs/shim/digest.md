@@ -12,8 +12,9 @@ first, so the maintainer can read a day's work quickly and stop anything.
   the shim (account and friends data).
 - Experiment 57 (`SteamInput006` 6 with a controller, branch
   `loop/plan-42-controller`): the session will ask you to plug in one
-  game controller (Xbox or PlayStation, by cable if possible) before its
-  two runs, and to leave it untouched until it says the runs are over.
+  game controller (an Xbox controller if you have one, else PlayStation;
+  by cable if possible) before its two runs, and to leave it untouched
+  until it says the runs are over.
 - Note: Aperture Desk Job needs a controller to start, so it is
   unsuitable for runs without input; later plans skip it.
 

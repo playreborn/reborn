@@ -127,6 +127,30 @@ def started_at(path):
     return found
 
 
+def image_of(path):
+    """The process image name `run.sh` recorded for this log (with
+    `EXE=…`, experiment 59): the `image` line directly before the log's
+    last `log` line in `starts.log`, for the same app and log name, or
+    None (no such line, for example a run without `EXE`, or an older
+    run's line for a reused log name)."""
+    name = Path(path).name
+    try:
+        lines = open(log_dir() / "starts.log", encoding="utf-8").read().splitlines()
+    except OSError:
+        return None
+    for at in range(len(lines) - 1, -1, -1):
+        parts = lines[at].split()
+        if len(parts) == 5 and parts[2] == "log" and parts[4] == name:
+            if at == 0:
+                return None
+            before = lines[at - 1].split(maxsplit=5)
+            if (len(before) == 6 and before[2] == "image" and before[3] == parts[3]
+                    and before[4] == name):
+                return before[5]
+            return None
+    return None
+
+
 def first_steam_client(path) -> str:
     """The `SteamClient…` version (other than 017) the game asked for."""
     for raw in open(path, encoding="utf-8", errors="replace"):

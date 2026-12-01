@@ -170,6 +170,15 @@ Scripts the shim loop (`docs/shim/LOOP.md`) uses instead of typed steps:
   never reach games. Its capture is printed only after it ends; while it
   runs, `run-live.txt` in the same folder shows it (`launched`, the
   `[S_API]` lines), for a game that waits at a launch-option window.
+  By default the run counts the process of the first `[S_API]` line;
+  with `EXE=<image name>` it counts the first `[S_API]` process of that
+  image name (`pick_pid.py`, experiment 59: a stub or launcher that
+  loads the Steam API before the game) and writes an `image` line before
+  the `log` line in `starts.log`.
+- `pick_pid.py`: picks that process for `run.sh` from the capture's
+  process IDs and their image names (`tasklist /FO CSV`, which prints
+  long names in full); `--self-check` checks the parsing and the choice
+  on made-up data.
 - `observelog.py`: reads proxy logs for the scripts above and for
   experiment checks in `experiments/`.
 - `dbwin.ps1`, `shot.ps1`, `crop.ps1`, `click.ps1`: debug output capture,
@@ -178,4 +187,14 @@ Scripts the shim loop (`docs/shim/LOOP.md`) uses instead of typed steps:
   full size), while `click.ps1` takes full-size coordinates: a point at
   (x, y) in a screenshot is clicked with `click.ps1 -X 2x -Y 2y`
   (experiment 37: the first click at screenshot coordinates missed).
+- `key.ps1 -Image <image name> [-Key Enter|Space]`: one key press to the
+  foreground window, sent only if that window belongs to a process of
+  the given image name, otherwise "not sent" (experiment 59; input as a
+  plan names it under ADR 0072). It never brings a window forward.
+- `same_screen.py A.png B.png --region X,Y,W,H [--region ...] [--max-diff N]
+  [--max-changed P] [--max-age S]`: the screen guard before a key or click
+  (experiment 59): "same" if the regions of a fresh screenshot B still
+  match the screenshot A the agent looked at: mean absolute RGB
+  difference at most 12 and at most 1 % of pixels changed by more than
+  40, B a newer file than A and at most 5 s old. `--self-check`.
 

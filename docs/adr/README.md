@@ -49,27 +49,28 @@ it is accepted; a new ADR supersedes it instead.
 | [0041](0041-stand-ins-for-nested-objects.md) | Stand-ins for objects returned through stand-ins (step 3c) | Accepted |
 | [0042](0042-meanings-and-callbacks.md) | How recorded calls get a meaning, and observing callbacks (stage 4) | Accepted |
 | [0043](0043-reading-results-for-experiments.md) | Reading result texts and output bytes for planned experiments (step 4c) | Accepted |
-| [0044](0044-agent-run-observation-runs.md) | Observation runs carried out by an AI agent | Accepted, amended by 0045, 0049, 0051, 0060, 0070 |
+| [0044](0044-agent-run-observation-runs.md) | Observation runs carried out by an AI agent | Accepted, amended by 0045, 0049, 0051, 0060, 0070, 0071, 0072 |
 | [0045](0045-higher-limits-for-agent-runs.md) | Higher limits for agent-run observation runs | Accepted, amended by 0052 |
 | [0046](0046-shadow-and-answer-mode.md) | Shadow and answer mode, the first step from proxy to shim (stage 5) | Accepted |
 | [0047](0047-shim-daemon-connection.md) | How the shim talks to rebornd | Accepted |
 | [0048](0048-loading-the-shim.md) | How games find the shim when Reborn starts them | Accepted |
-| [0049](0049-agent-input-in-games.md) | Input in games during agent runs | Accepted |
+| [0049](0049-agent-input-in-games.md) | Input in games during agent runs | Accepted, amended by 0071, 0072 |
 | [0050](0050-reading-callback-payloads.md) | Reading what a callback carries (step 4d) | Accepted |
 | [0051](0051-autonomous-development.md) | Autonomous development of the shim | Accepted |
-| [0052](0052-no-daily-start-cap.md) | No daily start cap, 1 minute between starts, 50 free games a day | Accepted |
+| [0052](0052-no-daily-start-cap.md) | No daily start cap, 1 minute between starts, 50 free games a day | Accepted, amended by 0071 |
 | [0053](0053-agent-adds-reads.md) | The agent adds proxy reads itself | Accepted |
 | [0054](0054-agent-lists-callbacks.md) | The agent lists callback numbers itself | Accepted |
 | [0055](0055-real-account-data-for-the-shim.md) | Real account data for the shim | Accepted, amended by 0059, 0061, 0063, 0068 |
-| [0056](0056-call-results-persona-name-extra-recordings.md) | Call results, the persona name, and recordings of other games | Accepted |
+| [0056](0056-call-results-persona-name-extra-recordings.md) | Call results, the persona name, and recordings of other games | Accepted, amended by 0071 |
 | [0057](0057-shim-mode-notice.md) | The notice before the first shim-mode launch | Accepted |
 | [0058](0058-executable-check-and-narrow-stack-read.md) | An executable check and a narrow stack read for the proxy | Accepted |
 | [0059](0059-achievement-names-and-leaderboards-in-the-shim.md) | Achievement names and leaderboards in the shim | Accepted, amended by 0061 |
-| [0060](0060-maintainer-delegation-and-hung-games.md) | The maintainer's standing delegation, and games that do not close | Accepted |
+| [0060](0060-maintainer-delegation-and-hung-games.md) | The maintainer's standing delegation, and games that do not close | Accepted, amended by 0072 |
 | [0061](0061-achievement-list-survey-in-the-shadow.md) | A set and index survey of the achievement-name shadow | Accepted, amended by 0062 |
 | [0062](0062-schema-positions-in-the-achievement-survey.md) | Schema stat ID and bit in the achievement survey | Accepted |
 | [0063](0063-steam-id-shadow-comparison.md) | Comparing the account's Steam ID in the shadow (`SteamUser` position 2 and callback 0x44d) | Accepted |
 | [0068](0068-steam-id-in-the-shim.md) | The account's Steam ID in the shim | Accepted |
 | [0069](0069-output-bytes-before-and-after.md) | Output bytes read before and after a listed call | Accepted |
 | [0070](0070-closing-harmless-dialogs.md) | Closing harmless dialogs of the official client | Accepted |
-| [0071](0071-popular-games.md) | A second game list: popular games | Accepted |
+| [0071](0071-popular-games.md) | A second game list: popular games | Accepted, amended by 0072 |
+| [0072](0072-any-in-game-input-for-the-shim.md) | Any in-game input that serves the shim | Accepted |

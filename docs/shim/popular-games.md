@@ -12,10 +12,12 @@ with its reference recording; from then on it counts in `coverage.md`,
 
 ## Rules in short
 
-The full rules are in ADR 0071, section 4. In short: the test account
-only; one reference run per game to the main menu, all calls forwarded
-(`NOAPP=1`); no input except past a launcher, settings, language or
-title screen; never online play, servers or multiplayer menus. A
+The full rules are in ADR 0071, section 4, with input under ADR 0072.
+In short: the test account only; one reference run per game, all calls
+forwarded (`NOAPP=1`); any in-game input that serves the shim (Start or
+Play, a save, a new game, playing), as the plan names it (ADR 0072);
+never joining an online session, server or lobby with other players,
+and no messages to people. A
 purchase, a sign-in or linking of any third-party account, an agreement
 or an administrator prompt is a stop for the maintainer. A required
 third-party account or separate EULA named on the store page makes the
@@ -42,10 +44,10 @@ feature list and the notice for third-party accounts and agreements.
 
 | # | App | Name | Installed | Size on disk | 64-bit | Anti-cheat in install folder | Store page checked | State |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | 1091500 | Cyberpunk 2077 | yes (`StateFlags` 4) | 73 GB | yes (`steam_api64.dll`) | none found | 2026-12-01: single-player, Family Sharing, no anti-cheat named; **requires agreement to a 3rd-party EULA** | planned: the proxy log was of `REDlauncher.exe` (experiment 58); after the launcher's Play button `Cyberpunk2077.exe` crashed before it loaded the Steam API; EULA allowed below |
-| 2 | 1551360 | Forza Horizon 5 | yes (`StateFlags` 4) | 190 GB | yes (`steam_api64.dll`) | none found | 2026-12-01: single-player, online PvP and co-op, Family Sharing, no anti-cheat named; requires a 3rd-party account (Xbox Live; allowed below) and **agreement to a 3rd-party EULA** | planned: menu not reached in experiment 58 (wait 120 s); it stayed at its title screen, whose Start (by the agent's prior knowledge, not seen) continues into the save (not pressed); sign-in and EULA allowed below |
+| 1 | 1091500 | Cyberpunk 2077 | yes (`StateFlags` 4) | 73 GB | yes (`steam_api64.dll`) | none found | 2026-12-01: single-player, Family Sharing, no anti-cheat named; **requires agreement to a 3rd-party EULA** | planned: the proxy log was of `REDlauncher.exe` (experiment 58); after the launcher's Play button `Cyberpunk2077.exe` crashed before it loaded the Steam API; EULA allowed below; experiment 59: a start without the proxy first, to see whether it crashes regardless |
+| 2 | 1551360 | Forza Horizon 5 | yes (`StateFlags` 4) | 190 GB | yes (`steam_api64.dll`) | none found | 2026-12-01: single-player, online PvP and co-op, Family Sharing, no anti-cheat named; requires a 3rd-party account (Xbox Live; allowed below) and **agreement to a 3rd-party EULA** | planned: menu not reached in experiment 58 (wait 120 s); it stayed at its title screen, whose Start (by the agent's prior knowledge, not seen) continues into the save (not pressed); sign-in and EULA allowed below; experiment 59 presses Start (ADR 0072) |
 | 3 | 252490 | Rust | yes (`StateFlags` 4) | 56 GB | yes (`steam_api64.dll`) | `EasyAntiCheat` folder with an installer | not needed | not observed: anti-cheat (ADR 0071); not run |
-| 4 | 526870 | Satisfactory | yes (`StateFlags` 4) | 30 GB | yes (`steam_api64.dll`) | none found | 2026-12-01: single-player, online co-op, cross-platform multiplayer, Family Sharing; no anti-cheat, third-party account or EULA named | stopped: data-collection consent screen (experiment 58; the game's own consent dialog at the start; the proxy log was of the stub `FactoryGameSteam.exe`) |
+| 4 | 526870 | Satisfactory | yes (`StateFlags` 4) | 30 GB | yes (`steam_api64.dll`) | none found | 2026-12-01: single-player, online co-op, cross-platform multiplayer, Family Sharing; no anti-cheat, third-party account or EULA named | planned (experiment 59): experiment 58 stopped at the game's own data-collection consent dialog, which the maintainer has since closed in person (below), and its first `[S_API]` process was the stub `FactoryGameSteam.exe`; if the dialog shows again it is a stop |
 | 5 | 2670630 | Supermarket Simulator | yes (`StateFlags` 4) | 2.2 GB | yes (`steam_api64.dll`) | none found | 2026-12-01: single-player, online co-op, Family Sharing; no anti-cheat, third-party account or EULA named | recorded (experiment 58) |
 | 6 | 1326470 | Sons Of The Forest | yes (`StateFlags` 4) | 16 GB | yes (`steam_api64.dll`) | none found | 2026-12-01: single-player, online co-op, Family Sharing; no anti-cheat, third-party account or EULA named | recorded (experiment 58) |
 | 7 | 2709570 | Supermarket Together | yes (`StateFlags` 4) | 12 GB | yes (`steam_api64.dll`) | none found | 2026-12-01: single-player, online co-op, Family Sharing; no anti-cheat, third-party account or EULA named | recorded (experiment 58) |
@@ -76,21 +78,26 @@ available).
 ## Allowed by the maintainer
 
 Third-party accounts or agreements the maintainer has allowed for a
-named game (ADR 0071, section 4). Only an entry here counts as an
-allowance.
+named game (ADR 0071, section 4), and dialogs of a game the maintainer
+has dealt with in person. Only an entry here counts as an allowance.
 
 | App | Name | Allowed | Date | Maintainer's words |
 | --- | --- | --- | --- | --- |
 | 1551360 | Forza Horizon 5 | the Xbox (Microsoft) account sign-in; the maintainer signed in in person | 2026-12-01 | "Ich habe die Anmeldung für Forza mitgemacht" |
 | 1551360 | Forza Horizon 5 | the separate third-party EULA; accepted by the maintainer (account and place not stated) | 2026-12-01 | "Ich hab die eula von cyberpunk und forza angenommen" |
 | 1091500 | Cyberpunk 2077 | the separate third-party EULA; accepted by the maintainer (account and place not stated) | 2026-12-01 | "Ich hab die eula von cyberpunk und forza angenommen" |
+| 526870 | Satisfactory | the game's own data-collection consent dialog (seen in experiment 58); handled by the maintainer in person; which choice the maintainer made is not stated | 2026-12-01 | "Den Dialog von Satisfactory habe ich geschlossen, das sollte sich also erledigt haben." |
 
 No other game is allowed yet. The agent itself still never accepts an
-agreement: an EULA or other agreement shown during a run stays a stop
-(ADR 0060, 0071). The Forza Horizon 5 run may go online with
-the maintainer's Xbox account; that is the maintainer's decision. The
-agent still never joins a session, never opens a multiplayer or online
-menu and sends no input beyond what ADR 0071 allows.
+agreement or a consent: an EULA, other agreement, privacy notice or
+data-collection consent shown during a run stays a stop (ADR 0060, 0071,
+0072). The Satisfactory entry records only that the maintainer dealt
+with the dialog in person; it does not let the agent answer it. If the
+dialog shows again, that run is a stop. The Forza Horizon 5 run may go
+online with the maintainer's Xbox account; that is the maintainer's
+decision. The agent still never joins a session, server or lobby with
+other players, never picks an online or multiplayer option, and gives
+only the input its plan names (ADR 0072).
 
 ## Adding a game
 

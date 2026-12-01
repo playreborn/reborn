@@ -18,6 +18,13 @@ first, so the maintainer can read a day's work quickly and stop anything.
 
 ## Log
 
+- 2026-12-01: answer mode (PR #97, branch
+  `loop/run-55-input-init-answer`): the proxy's `ANSWERS` now lists
+  `SteamInput006` 0 (`Init`, true), with experiment 42's `READS` entry
+  for position 6 kept as evidence, after experiment 55 (PR #98) matched
+  it in answer mode in 3 of 3 games (runs without a controller only);
+  experiment 54's mismatch stays recorded. Merged only after its own
+  review pass (ADR 0051).
 - 2026-12-01: experiment 55 (PR #98, branch
   `loop/plan-40-input-init-repeat`, run proxy from draft PR #97 at
   `043d0f8`): match. Repeat of experiment 54 with D fixed in advance as

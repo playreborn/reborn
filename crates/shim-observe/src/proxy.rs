@@ -471,7 +471,9 @@ const READS: &[(&str, usize, Read)] = &[
     // handles into the array at the address in `rdx` (not account data).
     // Experiments 54 and 55 read the same 16 bytes again to see whether they
     // stay as experiment 42 recorded them (zero) once `Init` is answered by
-    // Reborn; the script prints only their kind.
+    // Reborn; the scripts print only their kind. In experiment 55 they did
+    // (E4 matched in 3 of 3 games), so the read stays as evidence next to
+    // the `Init` entry in `ANSWERS`.
     ("SteamInput006", 6, Read::OutputBytes("rdx")),
 ];
 
@@ -674,14 +676,17 @@ const ANSWERS: &[(&str, usize, Shadow)] = &[
     // `SteamUtils009` 14 has matched in one game (Dark Deception).
     ("SteamUtils010", 14, Shadow::BatteryPower),
     // `docs/shim/meanings.md`: confirmed `Init` (experiment 13, part B);
-    // shadow mode matched in 3 of 3 games in experiment 52 (PR #92). Only
-    // on this branch, for the runs of experiment 55 (a repeat of experiment
-    // 54, the first answer-mode run, ADR 0046): `Init` has side effects, so
-    // whether the entry goes to `main` is decided by that experiment's
-    // result (a match: a follow-up merges it after a review pass; a
-    // mismatch: it is dropped, as after experiment 54's mismatch). The OK
-    // for those runs decided by the main session under the maintainer's
-    // delegation of 2026-11-23 (ADR 0060).
+    // shadow mode matched in 3 of 3 games in experiment 52 (PR #92).
+    // `Init` has side effects, so its answer mode needed a planned
+    // answer-mode run (ADR 0046): experiment 54 mismatched on its
+    // single-screenshot first-screen check in HoloCure only (recorded, not
+    // reinterpreted); its repeat, experiment 55 (PR #98), matched in 3 of 3
+    // games (Baldi's Basics Classic Remastered, Chronigma, HoloCure): the
+    // same other calls, results of positions 3 and 6 and first screen as
+    // with the official client's `Init`. Covers runs without a controller
+    // connected only; answering with a controller connected needs its own
+    // experiment. The OK decided by the main session under the
+    // maintainer's delegation of 2026-11-23 (ADR 0060).
     ("SteamInput006", 0, Shadow::InputInit),
 ];
 
@@ -714,9 +719,10 @@ extern "C" fn answer_battery_power(_this: usize) -> u8 {
 
 /// Reborn's `SteamInput006` `Init` in answer mode: [`INPUT_INIT_ANSWER`]
 /// (true), the value shadow mode compared (experiment 52), in place of the
-/// official client's function. Neither the object in `rcx` nor the
-/// true/false argument in `rdx` is needed (experiment 13 recorded `rdx` 0
-/// or 1 and the result 1 for both).
+/// official client's function (validated without a controller by
+/// experiment 55). Neither the object in `rcx` nor the true/false argument
+/// in `rdx` is needed (experiment 13 recorded `rdx` 0 or 1 and the result 1
+/// for both).
 extern "C" fn answer_input_init(_this: usize) -> u8 {
     INPUT_INIT_ANSWER
 }
@@ -732,8 +738,8 @@ fn answer_for(interface: &str, slot: usize) -> Option<usize> {
         Shadow::BatteryPower => Some(answer_battery_power as *const () as usize),
         // `Init` has side effects (once the proxy answers it, the official
         // client's input system is never initialised while the game keeps
-        // calling positions 3 and 6), so its first answer-mode run is a
-        // planned experiment (ADR 0046; experiments 54 and 55 in
+        // calling positions 3 and 6); answered since experiment 55 matched
+        // in 3 of 3 games without a controller (ADR 0046,
         // `docs/shim/meanings.md`).
         Shadow::InputInit => Some(answer_input_init as *const () as usize),
         // Not in ANSWERS: shadow mode matched in two games only
@@ -3376,7 +3382,7 @@ mod tests {
     }
 
     #[test]
-    fn experiment_54_reads() {
+    fn experiments_54_55_reads() {
         // The read of experiment 42 (PR #75), used again by experiments 54
         // and 55.
         let registers = saved(0x1111_0000, 0x2222_0000, 0x3333_0000);
@@ -3558,7 +3564,7 @@ mod tests {
             Some(answer_battery_power as *const () as usize)
         );
         assert_eq!(answer_battery_power(0), battery_power());
-        // Experiment 55's runs: `SteamInput006` `Init`, true, the value
+        // `SteamInput006` `Init` (experiment 55 matched): true, the value
         // shadow mode compared; no app ID is needed.
         assert_eq!(
             answer_for("SteamInput006", 0),

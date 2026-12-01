@@ -90,7 +90,7 @@ observelog = exp036.observelog
 
 V011, V012, GAMES = exp036.V011, exp036.V012, exp036.GAMES
 verdict = exp036.verdict
-PLAN_COMMITTED = None  # set in a follow-up commit (plan after review, local committer time)
+PLAN_COMMITTED = datetime(2026, 12, 1, 1, 34, 49)  # commit 93dbe8f on shim/schema-positions (plan after review, local committer time)
 
 USAGE = ("usage: python tools/shim/experiments/037_achievement_order_rules.py [--local] <log> <log>\n"
          "       python tools/shim/experiments/037_achievement_order_rules.py --self-check")

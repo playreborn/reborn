@@ -12503,3 +12503,85 @@ changes), the self-check fails each time (22 of 22 caught).
 review, as `run.sh` writes `starts.log`): 2026-12-01 09:21:53 (commit
 `dd5cd5e`, the plan after review). A log started earlier is rejected,
 and a pre-run check written earlier does not satisfy R.
+
+**Result of experiment 55: match** (agent runs by the main session on
+2026-12-01 after the plan time 09:21:53, proxy built from the run branch
+`loop/run-55-input-init-answer` at `043d0f8` (draft pull request #97),
+`--pre-run` and the evaluation from the plan checkout at `3ea19f7`; no
+`rebornd`; logs recorded by `run.sh` with the default wait, no input, in
+the plan's order and with the plan's per-game steps: `--pre-run` printed
+`StateFlags 4 -> run`, `run.sh` ran in the background, the two
+screenshots were taken by a timer at `t` + 30.0 s and `t` + 38.0 s after
+the `[S_API]` line's time stamp `t`, each judged alone against the
+plan's expected first screen and deleted, and the after-run screenshot
+showed no dialog and was deleted: `observe-57728` Baldi's Basics Classic
+Remastered (09:24), `observe-25040` Chronigma (09:27), `observe-55196`
+HoloCure - Save the Fans! (09:30); all three closed normally after the
+close request). Screenshot offsets from `t` per game: Baldi's Basics
+30.0 s and 38.0 s, Chronigma 30.0 s and 38.0 s, HoloCure 30.0 s and
+38.0 s. The screens file had `first-screen-1 yes` and
+`first-screen-2 yes` for all three games: Baldi's Basics showed its
+title window both times, Chronigma its main menu both times, HoloCure
+its intro story pictures with text both times. No game was skipped or
+stopped. Checked by the script (it prints only counts, labels and match
+or mismatch):
+
+```text
+observe-57728.log (Baldi's Basics Classic Remastered) A: 1 logged calls of SteamInput006 0, 1 in the reference, 1 with one answered line on the call's thread, 1 with a result line, 1 answered between call and result, 1 with the result true, 0 answered lines without a call, 0 shadow lines, 0 other lines -> match
+observe-57728.log (Baldi's Basics Classic Remastered) B1: 36 other positions called in the first 10000 ms, 36 in the reference -> match
+observe-57728.log (Baldi's Basics Classic Remastered) B2: 36 positions in both, 0 with a count outside the tolerance -> match
+observe-57728.log (Baldi's Basics Classic Remastered) B3: first-call order before the first callback compared over 34 positions -> match
+observe-57728.log (Baldi's Basics Classic Remastered) E1: SteamInput006#3 called with 50 logged calls up to 50, called with 50 in the reference; SteamInput006#6 called with 1 logged calls up to 50, called with 1 in the reference -> match
+observe-57728.log (Baldi's Basics Classic Remastered) E2: SteamInput006#3 80 of 80 calls with one result line; SteamInput006#6 1 of 1 calls with one result line, 1 with the result exactly 0 -> match
+observe-57728.log (Baldi's Basics Classic Remastered) E3: SteamInput006#3 rdx kinds one, zero, in the reference one, zero; SteamInput006#6 rdx kinds address-like, in the reference address-like -> match
+observe-57728.log (Baldi's Basics Classic Remastered) E4: 1 logged calls of SteamInput006#6, 1 with one after-rdx line on the call's thread after the result, 1 with 16 zero bytes, 0 with non-zero bytes, 0 not readable, 0 other lines of positions 3 and 6 -> match
+observe-57728.log (Baldi's Basics Classic Remastered) C: last three calls the same as the reference's, 3 of 3 with a result line, log ends with the last result -> match
+observe-57728.log (Baldi's Basics Classic Remastered) G: run.sh output does not say the game was already gone before the close request -> match
+observe-57728.log (Baldi's Basics Classic Remastered) D: first-screen-1 yes, first-screen-2 yes; first screen reached: yes -> match
+observe-57728.log (Baldi's Basics Classic Remastered) R: StateFlags 4, checked after the plan commit and not after the game's start
+observe-57728.log (Baldi's Basics Classic Remastered) S: positions after the window the same
+observe-57728.log (Baldi's Basics Classic Remastered): matched
+observe-25040.log (Chronigma) A: 1 logged calls of SteamInput006 0, 1 in the reference, 1 with one answered line on the call's thread, 1 with a result line, 1 answered between call and result, 1 with the result true, 0 answered lines without a call, 0 shadow lines, 0 other lines -> match
+observe-25040.log (Chronigma) B1: 33 other positions called in the first 10000 ms, 33 in the reference -> match
+observe-25040.log (Chronigma) B2: 33 positions in both, 0 with a count outside the tolerance -> match
+observe-25040.log (Chronigma) B3: first-call order before the first callback compared over 30 positions -> match
+observe-25040.log (Chronigma) E1: SteamInput006#3 called with 50 logged calls up to 50, called with 50 in the reference; SteamInput006#6 called with 50 logged calls up to 50, called with 50 in the reference -> match
+observe-25040.log (Chronigma) E2: SteamInput006#3 66 of 66 calls with one result line; SteamInput006#6 66 of 66 calls with one result line, 66 with the result exactly 0 -> match
+observe-25040.log (Chronigma) E3: SteamInput006#3 rdx kinds zero, in the reference zero; SteamInput006#6 rdx kinds address-like, in the reference address-like -> match
+observe-25040.log (Chronigma) E4: 66 logged calls of SteamInput006#6, 66 with one after-rdx line on the call's thread after the result, 66 with 16 zero bytes, 0 with non-zero bytes, 0 not readable, 0 other lines of positions 3 and 6 -> match
+observe-25040.log (Chronigma) C: last three calls the same as the reference's, 3 of 3 with a result line, log ends with the last result -> match
+observe-25040.log (Chronigma) G: run.sh output does not say the game was already gone before the close request -> match
+observe-25040.log (Chronigma) D: first-screen-1 yes, first-screen-2 yes; first screen reached: yes -> match
+observe-25040.log (Chronigma) R: StateFlags 4, checked after the plan commit and not after the game's start
+observe-25040.log (Chronigma) S: positions after the window the same
+observe-25040.log (Chronigma): matched
+observe-55196.log (HoloCure - Save the Fans!) A: 1 logged calls of SteamInput006 0, 1 in the reference, 1 with one answered line on the call's thread, 1 with a result line, 1 answered between call and result, 1 with the result true, 0 answered lines without a call, 0 shadow lines, 0 other lines -> match
+observe-55196.log (HoloCure - Save the Fans!) B1: 16 other positions called in the first 10000 ms, 16 in the reference -> match
+observe-55196.log (HoloCure - Save the Fans!) B2: 16 positions in both, 0 with a count outside the tolerance -> match
+observe-55196.log (HoloCure - Save the Fans!) B3: first-call order before the first callback compared over 13 positions -> match
+observe-55196.log (HoloCure - Save the Fans!) E1: SteamInput006#3 called with 50 logged calls up to 50, called with 50 in the reference; SteamInput006#6 called with 50 logged calls up to 50, called with 50 in the reference -> match
+observe-55196.log (HoloCure - Save the Fans!) E2: SteamInput006#3 51 of 51 calls with one result line; SteamInput006#6 51 of 51 calls with one result line, 51 with the result exactly 0 -> match
+observe-55196.log (HoloCure - Save the Fans!) E3: SteamInput006#3 rdx kinds one, zero, in the reference one, zero; SteamInput006#6 rdx kinds address-like, in the reference address-like -> match
+observe-55196.log (HoloCure - Save the Fans!) E4: 51 logged calls of SteamInput006#6, 51 with one after-rdx line on the call's thread after the result, 51 with 16 zero bytes, 0 with non-zero bytes, 0 not readable, 0 other lines of positions 3 and 6 -> match
+observe-55196.log (HoloCure - Save the Fans!) C: last three calls the same as the reference's, 3 of 3 with a result line, log ends with the last result -> match
+observe-55196.log (HoloCure - Save the Fans!) G: run.sh output does not say the game was already gone before the close request -> match
+observe-55196.log (HoloCure - Save the Fans!) D: first-screen-1 yes, first-screen-2 yes; first screen reached: yes -> match
+observe-55196.log (HoloCure - Save the Fans!) R: StateFlags 4, checked after the plan commit and not after the game's start
+observe-55196.log (HoloCure - Save the Fans!) S: positions after the window the same
+observe-55196.log (HoloCure - Save the Fans!): matched
+SteamInput006 0 in answer mode: matched in 3 games, mismatch in 0, not decided in 0, not run in 0
+InputInit answer mode may be merged (SteamInput006 0; follow-up pull request with a review pass)
+experiment 55: match
+```
+
+**Reading** (as fixed before the runs): all three games matched, so
+**`InputInit` answer mode may be merged**: the answer mode for
+`SteamInput006` 0 (`Init`) in the proxy goes in through the follow-up
+pull request #97 (marked ready, merged after its own review pass,
+ADR 0051), with `PROGRESS.md` updated there. The match covers runs
+without a controller connected only; answering `Init` with a controller
+connected needs its own experiment before anything relies on it.
+Experiment 54's mismatch stays in this file as recorded. No
+`status.json` change: the meaning was confirmed by experiment 13, and
+this plan claims no new meaning. The shim's unconditional `true`
+(`crates/shim`, `input_init`) is not changed by this result.

@@ -10,15 +10,252 @@ first, so the maintainer can read a day's work quickly and stop anything.
   sign-in state.
 - Implementing `SetRichPresence`, `GetFriendCount`, `GetFriendByIndex` in
   the shim (account and friends data).
-- `SteamInput006` position 6 (narrowed by experiment 42 to
-  `GetConnectedControllers`, `BNewDataAvailable` or
-  `GetSessionInputConfigurationSettings`): telling the three apart needs
-  one run of Baldi's Basics, Chronigma or HoloCure with a game controller
-  connected. Only if the maintainer has a controller; otherwise the
-  position stays narrowed.
+- `SteamInput006` position 6 (narrowed by experiment 42): the maintainer
+  has a controller and will connect it when the agent asks; experiment
+  57 is being planned for that run.
+- Note: Aperture Desk Job needs a controller to start, so it is
+  unsuitable for runs without input; later plans skip it.
 
 ## Log
 
+- 2026-12-01 (morning): the maintainer closed the "Grab your
+  controller!" dialog, uninstalled Battle for Wesnoth, and The Thief
+  now has `StateFlags` 4 (no update pending), so those three waiting
+  items are done. The maintainer allows the agent to close harmless
+  dialogs of the official client in future (ADR 0070 being written).
+- 2026-12-01: experiment 56 (PR #99, branch
+  `loop/plan-41-language-third-caller`): no third caller, stopped.
+  Classic Marathon (added and installed, run once without input, ended
+  under ADR 0060 after not closing) calls `STEAMAPPS_INTERFACE_VERSION008`
+  18 only, not 4; recorded as extra entry `MA` in `games.json`. Battle
+  for Wesnoth dropped (no Steam API library); Aperture Desk Job stopped
+  the experiment with the official client's "Grab your controller!"
+  dialog at launch (left open); Jigsaw Puzzle Dreams and vivid/stasis not
+  run. `GetCurrentGameLanguage` stays shadow-only at two games. No
+  `rebornd`. Plan time 2026-12-01 09:56:49.
+- 2026-12-01: answer mode (PR #97, branch
+  `loop/run-55-input-init-answer`): the proxy's `ANSWERS` now lists
+  `SteamInput006` 0 (`Init`, true), with experiment 42's `READS` entry
+  for position 6 kept as evidence, after experiment 55 (PR #98) matched
+  it in answer mode in 3 of 3 games (runs without a controller only);
+  experiment 54's mismatch stays recorded. Merged only after its own
+  review pass (ADR 0051).
+- 2026-12-01: experiment 55 (PR #98, branch
+  `loop/plan-40-input-init-repeat`, run proxy from draft PR #97 at
+  `043d0f8`): match. Repeat of experiment 54 with D fixed in advance as
+  two screenshots (`t` + 30.0 s and `t` + 38.0 s after `[S_API]`; all six
+  screenshot lines `yes`). `SteamInput006` 0 (`Init`) answered
+  by the proxy in Baldi's Basics, Chronigma and HoloCure; every
+  prediction matched in all three. `InputInit` answer mode may be merged
+  via the follow-up PR #97 with a review pass; covers runs without a
+  controller only. Three runs, no input, no `rebornd`, no dialog. Plan
+  time 2026-12-01 09:21:53.
+- 2026-12-01: experiment 54 (PR #96, branch
+  `loop/plan-39-input-init-answer`, run proxy from draft PR #95 at
+  `3b95789`): mismatch (D in HoloCure). `SteamInput006` 0 (`Init`)
+  answered by the proxy in Baldi's Basics, Chronigma and HoloCure; all
+  predictions matched in the first two, and everything except D in
+  HoloCure, whose screenshot about 30 s after `[S_API]` was entirely
+  black (a later screenshot, not used for the result, showed its intro
+  as normal: most likely a fade). `InputInit` stays shadow-only; PR #95
+  is closed unmerged. A repeat should fix a two-screenshot D in
+  advance. Three runs, no input, no `rebornd`, no dialog. Plan time
+  2026-12-01 08:47:22.
+- 2026-12-01: experiment 53 (PR #94, branch
+  `loop/plan-38-battery-answer`, first answer-mode run, ADR 0046):
+  match. `SteamUtils010` 14 (`GetCurrentBatteryPower`) answered by the
+  proxy in 5 of 5 games (Baldi's Basics, Chronigma, HoloCure, Fallout
+  Shelter, Linsips), all on AC power: every game reached its first
+  screen, made the same other calls as its experiment 52 reference and
+  closed normally. Battery answer mode stays; the on-battery branch
+  stays uncompared. Five runs, no input, no `rebornd`, no dialog. Plan
+  time 2026-12-01 07:58:12.
+- 2026-12-01: answer mode (PR #93, branch
+  `shim/answer-mode-input-battery`): the proxy's `ANSWERS` now lists
+  `SteamUtils010` 14 (`GetCurrentBatteryPower`, live value), after
+  experiment 52 (PR #92) matched it in shadow mode in 5 of 5 games (on
+  AC power only); the OK decided by the main session under ADR 0060.
+  `SteamInput006` 0 (`Init`) stays shadow-only after the independent
+  review: it has side effects, so it waits for a planned answer-mode
+  experiment (decision recorded in `meanings.md`). `GameLanguage` (two
+  games), `SteamUtils009` 14 and the Steam ID stay shadow-only. No run.
+- 2026-12-01: experiment 52 (PR #92, shadow validation): match.
+  `InputInit` (`SteamInput006` 0) matched in 3 of 3 games (Baldi's
+  Basics, Chronigma, HoloCure) and `BatteryPower` (`SteamUtils010` 14,
+  on AC power) in 5 of 5: the three-game condition is met; answer mode
+  for each may follow as a separate reviewed PR. `GameLanguage`
+  (`STEAMAPPS_INTERFACE_VERSION008` 4) matched in 2 of 2 (Fallout
+  Shelter, Linsips, the only recorded callers): stays shadow-only until
+  a third caller is recorded. Five runs, no input, no `rebornd`, no
+  dialog; no mismatch. Plan time 2026-12-01 07:08:07.
+- 2026-12-01: loop iteration 36 (branch `loop/survey-36-single-rows`):
+  survey of the remaining single-game "not known" rows, no run, no
+  experiment (52 stays free). `SteamNetworking005` 7: candidate, narrowed
+  to `AllowP2PPacketRelay`, `AcceptP2PSessionWithUser`,
+  `CloseP2PSessionWithUser`, `GetMaxPacketSize` or
+  `GetSocketConnectionType`; `SteamMatchMakingServers002` 10: candidate,
+  narrowed to six handle-only functions; `SteamGameServer012` 7: 22
+  functions fit, not known. All three: no separating experiment. Eight
+  rows skipped as settled earlier (RemoteStorage 014 21/22, 016 22, UGC
+  016 67, 020 74, UserStats 012 2, 013 8, Inventory 2); newer logs add
+  nothing.
+- 2026-12-01: experiment 51 run (PR #90): `SteamUtils010` 4
+  `GetIPCountry` and 23 `GetSteamUILanguage` confirmed (under A1), 17
+  narrowed (no separating experiment), 10, 18 and 26 not run (The Thief
+  skipped, `StateFlags` 6). Two runs each of Fallout Shelter and One's
+  Own Exile, no dialog. No shim answer: the country is location data
+  from Valve, and Reborn has no UI language setting yet.
+- 2026-12-01: experiment 50 run (PR #88): `STEAMINVENTORY_INTERFACE_V003`
+  6 with 4700/4701 mismatch, 11 and 13 not decided. H1 to H3 matched in
+  Cave Crawlers and two Bongo Cat logs, but the third Bongo Cat run never
+  called 6, 11 or 13 and still got a 4701 and four 4700s. All rows stay
+  as they are; a later plan has to handle runs without inventory calls.
+- 2026-12-01: loop iteration 34 (branch `loop/plan-34-input001`):
+  `SteamInput001` 2: no separating experiment. 54 logs (3017 logged
+  calls; Cave Crawlers, Dark Deception, Gravitas, Outcore, UNBEATABLE
+  [white label]) show it once per frame between `GetCurrentBatteryPower`
+  and `SteamController007` `RunFrame`, no other `SteamInput001` position
+  ever called, `rdx` a constant aligned address (lowest byte never 0 or
+  1, so not the page's `RunFrame(bool)` argument), result a leftover. The
+  object has 35 table entries against the page's 48 functions, so the
+  page does not describe version 001; a no-argument `RunFrame`,
+  `EnableDeviceCallbacks` and the void handle functions predict the same
+  observation, and equal-position reasoning would need a source for
+  version 001's table. Experiment 51 not used. The row stays "narrowed"
+  and is skipped until a new recording (a game calling other
+  `SteamInput001` positions).
+- 2026-12-01: loop iteration 33, experiment 50 planned (branch
+  `loop/plan-33-inventory-followup`): `STEAMINVENTORY_INTERFACE_V003` 6
+  with callbacks 4700/4701, and 11 and 13, after experiment 47. The logs
+  show why 47 mismatched: Cave Crawlers reads 6's handle right after the
+  4701, before its 4700 (H3 now asks for a read after the call); in Bongo
+  Cat the game clears each handle slot first, and the third 4700 carries
+  exactly the value 13's unchanged slot held, so 13 either wrote a handle
+  equal to the cleared value or writes none. Lists re-derived from the
+  page for both shapes (handle at `rdx` / no handle). One Cave Crawlers
+  and three Bongo Cat runs; 13 is decided only if a run gives it (or the
+  third result) a value other than the cleared one, else "not decided".
+  No new reads, no ADR. Plan time 2026-12-01 06:00:05 (`c8a6068`).
+- 2026-12-01: loop iteration 32 (branch `loop/plan-32-screenshots`):
+  `STEAMSCREENSHOTS_INTERFACE_VERSION003` 3: no separating experiment
+  without input. All 11 recorded runs (HoloCure 6, Pixel Puzzles 5) call
+  position 3 once at start with lowest `rdx` byte 1 and never call any
+  other position (no `IsScreenshotsHooked` to read the state back); no
+  callback number outside the 19 of the 169 logs without the interface
+  arrives at any time in a run. `TriggerScreenshot` stays excluded by
+  judgement only (the page gives no callback numbers and does not say a
+  screenshot is taken before the game has a window). Only the screenshot
+  hotkey would separate them (`ScreenshotRequested_t` is sent only with
+  hooking on); not planned (main session's decision). Experiment 49 not used. The row stays
+  "narrowed: `HookScreenshots`" and is skipped until a new recording.
+- 2026-12-01: experiment 39 repeat of the Bongo Cat group (runs
+  `observe-47032`, `observe-70060`, no input): not decided again, run A
+  set none of the names run B reads. `…VERSION013` 1 and 3 stay
+  "narrowed (experiment 39)"; group BC is not repeated without a new
+  plan (red line 4: no playing to provoke stat writes), PR #86.
+- 2026-12-01: experiment 48 **match (021); 022 not run** (PR #85, loop
+  iteration 30): Baldi's Basics Classic Remastered `observe-39144`,
+  HoloCure `observe-7888`, `rebornd` signed in. `SteamUser021` position 2
+  confirmed as `GetSteamID` (experiment 48, under A1); 0x44d bytes 12..20
+  and 4..8 matched in both games too. The Thief, the Witch, the Toad, and
+  the Mushroom. was skipped (update pending), so `SteamUser022` stays a
+  candidate. The shim now answers `SteamUser021` position 2 with
+  `rebornd`'s Steam ID (ADR 0068), every other position stops. Now 166 of
+  220 (M4 alone: 156 of 205, 76 %).
+- 2026-12-01: loop iteration 31 (branch `loop/plan-31-voice-rate`):
+  `SteamUser020` 12 and `SteamUser023` 12: no separating experiment. All
+  26 recorded calls (Cave Crawlers 17, Outcore 7, VPet-Simulator 2) return
+  one and the same value in the decoder's range, whatever the arguments;
+  no voice function is ever called. `GetPlayerSteamLevel` (one account,
+  also a constant), the enum functions (values not on the page), the
+  `void` functions and, for 023 only, `InitiateGameConnection` and the
+  ticket-handle functions (`GetAuthSessionTicket`,
+  `GetAuthTicketForWebApi`) stay excluded by judgement only, and no
+  observation of the game's own calls changes that. Experiment 49 not
+  used. Both rows stay "narrowed: `GetVoiceOptimalSampleRate`" and are
+  skipped until a new recording (a game that uses voice).
+- 2026-12-01: experiment 47 **mixed** (PR #83, loop iteration 29): Cave
+  Crawlers `observe-66580`, Bongo Cat `observe-59980`.
+  `STEAMINVENTORY_INTERFACE_V003` 1 confirmed as `GetResultItems` (P1 to
+  P3, P5; under A8, A9 and AS) and 21 as `GetItemDefinitionIDs` (C2 to
+  C5; under A1 for Cave Crawlers and A3), each decided by its own checks
+  as the plan fixed. 6 with 4700/4701 (H3 in Cave Crawlers: no read by 1
+  or 3 after the 4700; B2, B3) and 11/13 (B1: 13 wrote no handle by the
+  plan's definition) mismatched and stay as they were. No shim answer:
+  both need an inventory request to Valve (account items, item
+  definitions). Now 165 of 220 (M4 alone: 155 of 205, 76 %).
+- 2026-12-01: experiment 46 plan review (PR #82, loop iteration 28):
+  `STEAMUSERSTATS_INTERFACE_VERSION012` 10 corrected from the public page
+  alone (no run) to "narrowed: StoreStats, ResetAllStats or
+  GetTrophySpaceRequiredBeforeInstall"; the runs also wait for PR #78
+  (READS entry for 012 6) and a proxy rebuilt from it.
+- 2026-12-01: experiment 44 matched (PR #81, loop iteration 27): Coin
+  Maker runs A and B, Bongo Cat. `STEAMUSERSTATS_INTERFACE_VERSION013` 37
+  confirmed as `RequestGlobalStats`, callback 1112 as
+  `GlobalStatsReceived_t`, 39 as `GetGlobalStat` (overload not separated;
+  Coin Maker only), under A1 and W1 to W3. No shim answer: it needs a
+  `rebornd` global-stats request to Valve, a separate decision. Now 163
+  of 220 (M4 alone: 153 of 205, 75 %).
+- 2026-12-01: experiment 45 matched (PR #80, loop iteration 26):
+  `SteamClient018`/`019` 34 confirmed as `SetWarningMessageHook` (Gravitas,
+  Dark Deception; under A1 and A2); 7 recorded as `SetLocalIPBinding`
+  (experiments 24 and 45, under A1, A2, A3 and A4). The shim accepts the
+  hook (never called) and ignores the IP binding (Reborn's choice); no
+  shadow entry (no result). Now 161 of 220 (M4 alone: 151 of 205, 74 %).
+- 2026-12-01: LOOP step 7 (PR pending, branch `shim/steam-id-answer`):
+  ADR 0068 (agent under ADR 0060, amends ADR 0055) hands the account's
+  Steam ID to shim-mode runs (protocol 0.6, `SteamId`; launch session's
+  ID, refused when signed out or another account; never to shadow
+  sessions); the shim answers `GetSteamID` at `SteamUser020`/`023` 2
+  only (experiment 38 repeat matched in three games). 021/022 and the
+  0x44d callback not yet.
+- 2026-12-01: loop iteration 25 (branch `loop/plan-25-remote-storage-13`):
+  `STEAMREMOTESTORAGE_INTERFACE_VERSION016` 13 and `…VERSION014` 13: no
+  separating experiment. Bongo Cat and Linsips ask for a file the official
+  client does not have (every candidate returns 0 or is not described for
+  that); Cave Crawlers' file exists locally and in the cloud (true for
+  `FileExists`, `FilePersisted` and `FileForget` alike). Separating them
+  needs a write to the account's cloud. Experiment 44 not used; 014 13
+  also gains three candidates the earlier note had not ruled out, 016 13
+  gains `FileReadAsync` (not ruled out) and `FileWriteAsync` (likely
+  ruled out, an inference; review of PR #79). Both rows ended with "no
+  separating experiment" and are skipped until a new recording
+  (`LOOP.md` step 1, extended for this case).
+- 2026-12-01: experiment 43 **not decided** (PR #78, loop iteration
+  24): no MISMATCH, C6 not decided in Cartapli and One's Own Exile, so
+  nothing confirmed. `STEAMUSERSTATS_INTERFACE_VERSION012` 6 narrowed to
+  `GetAchievement` or a function that writes nothing at r8 (C5 matched
+  in One's Own Exile, `GetStat` ruled out); `…VERSION013` 5 narrowed to
+  `GetAchievement`, `GetStat` or such a function (C5 not decided in
+  Cartapli). C6 can only change after normal play by the maintainer (the
+  agent never unlocks achievements). Still 157 of 220 (M4 alone: 147 of
+  205, 72 %).
+- 2026-12-01: experiment 39 (PR #74): not decided. Pixel Puzzles matched
+  (a value set at `STEAMUSERSTATS_INTERFACE_VERSION013` 3 in run A read
+  back at 1 in run B); Bongo Cat not decided (run A set none of the names
+  run B read). As the plan fixed: 1 narrowed `GetStat`, 3 narrowed
+  `SetStat` (experiment 39), not confirmed. Pixel Puzzles hung on close
+  in both runs (force-ended, ADR 0060); Bongo Cat sets its stat names
+  only sometimes.
+- 2026-12-01: loop iteration 20 plan (PR #74, planned, not run):
+  `STEAMUSERSTATS_INTERFACE_VERSION013` 1 candidate `GetStat(int32)`, 3
+  candidate `SetStat(int32)`; experiment 39 checks that a value set at 3
+  in a fresh run A is read back at 1 in a fresh run B of the same game
+  (Pixel Puzzles A, Bongo Cat A, Pixel Puzzles B, Bongo Cat B; one new
+  READS entry, the bytes at `r8` after 1). After review: the 2026-11-23
+  runs predate the account check and are not used.
+- 2026-12-01: experiment 41 matched (PR #73, loop iteration 22):
+  `STEAMAPPS_INTERFACE_VERSION008` 4 confirmed as `GetCurrentGameLanguage`
+  (Fallout Shelter, Linsips; under A1 and A3). The shim answers it with
+  the app manifest's `UserConfig` -> `language` (stable pointer, stops
+  without a manifest language); proxy shadow entry (not run yet).
+  Position 6 stays a note. Now 152 of 220 (M4 alone: 142 of 205, 69 %).
+- 2026-12-01: experiment 40 (PR #72): `SetWarningMessageHook` at
+  `SteamClient020` 34, `021` 32, `023` 30, match in Cave Crawlers, Bongo
+  Cat and Cartapli; confirmed under A1 and A2 (a false A2 is not
+  detectable here). The shim accepts the hook or NULL and never calls it
+  (Reborn's choice); no shadow entry (no result). 018/019 34 stay
+  candidates. 154 of 220 confirmed.
 - 2026-12-01: experiment 42 (`SteamInput006` position 6, PR #75):
   **match** in Baldi's Basics, Chronigma and HoloCure, so position 6 is
   narrowed to `GetConnectedControllers`, `BNewDataAvailable` or

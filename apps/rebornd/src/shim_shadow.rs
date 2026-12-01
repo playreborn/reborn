@@ -175,6 +175,9 @@ impl ShadowSessions {
             ownership: Some(registration.ownership),
             stats: Some(Arc::new(RunStats::default())),
             cloud: registration.cloud,
+            // A shadow session never gets the Steam ID (ADR 0068; the proxy
+            // never answers `GetSteamID`, ADR 0046, 0063).
+            steam_id: None,
             shadow: true,
         };
         inner.last_token += 1;

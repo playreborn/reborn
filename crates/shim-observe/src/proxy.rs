@@ -59,14 +59,24 @@
 //! protection, no byte; ADR 0058), or, from the stack, the low 32 bits of
 //! the sixth argument and whether the seventh points to a text (yes or
 //! no, never the text or the address; ADR 0058). Addresses found on the
-//! stack are never followed for logging. Calls not on the list are logged
-//! as before.
+//! stack are never followed for logging. For some entries the same 16
+//! bytes are also read as the call starts, so the log shows whether the
+//! call wrote there (ADR 0069). Calls not on the list are logged as
+//! before.
 //!
 //! Step 4d (ADR 0050): at `rdx` the proxy reads 24 bytes instead of 16.
 //! If bytes 8 to 16 hold an address and bytes 16 to 20 a size of at most
 //! 4096 that make a readable range, it logs that size and the SHA-256 of
 //! the range, never its content. Only for callback numbers (bytes 4 to 8)
 //! listed in `PAYLOAD_LISTED` it also logs the first 64 bytes as hex.
+//!
+//! Call results (ADR 0056, decision 1; experiment 44): after a logged
+//! `Steam_GetAPICallResult` call whose size argument (the low 32 bits of
+//! `r9`) is 16 (`CALL_RESULT_READ`) and whose result's lowest byte is 1, the
+//! proxy logs the first 16 bytes at the address `r8` held when the call
+//! started (the game's buffer the official client filled), as
+//! `after r8->[...]`. Nothing is read for other sizes, for a result whose
+//! lowest byte is not 1, or for calls that are not logged.
 //!
 //! Shadow mode (ADR 0046): for confirmed meanings listed in `SHADOWS`,
 //! and only when the call is logged, the proxy compares the official
@@ -100,8 +110,9 @@
 //! this call), not in the return line (only the address) and not as a
 //! `READS` result text; the log says only match, mismatch or why.
 //!
-//! Steam ID (ADR 0063): for `SteamUser020` to `023` position 2 (candidate
-//! `GetSteamID`) the proxy checks, right after the official client
+//! Steam ID (ADR 0063): for `SteamUser020` to `023` position 2
+//! (`GetSteamID`: confirmed for `020` and `023`, experiment 38, under A1;
+//! still a candidate for `021` and `022`) the proxy checks, right after the official client
 //! returns and on the game's thread, that `rax` is the address `rdx` held
 //! when the call started (the recorded shape of a hidden return pointer),
 //! and only then reads the 8 bytes there; for callback 0x44d it reads
@@ -136,9 +147,12 @@
 //! the map and the schema pairs stay in the local log (ADR 0061, 0062).
 //!
 //! Answer mode (ADR 0046): for calls in `ANSWERS` (shadow mode matched in
-//! three games, maintainer's OK) and an app ID given by `reborn-observe arm
-//! --app`, the stub jumps to Reborn's own function instead of the official
-//! client's; the result still goes through the return stub and is logged.
+//! three games, maintainer's OK), unless the session is `--read-only`
+//! (`READ_ONLY_MARKER`), the stub jumps to Reborn's own function instead
+//! of the official client's; the result still goes through the return stub
+//! and is logged. No arm flag turns it on: `answer_for` decides per entry,
+//! and only an entry whose answer needs the app ID (`GetAppID`) also needs
+//! `reborn-observe arm --app`.
 #![allow(unsafe_code)]
 
 use std::cell::RefCell;
@@ -170,6 +184,20 @@ use crate::session::{APP_ID_FILE, READ_ONLY_MARKER, SAVED};
 const CREATE_INTERFACE: usize = 0;
 /// Position of `Steam_BGetCallback` in [`ENTRY_POINTS`].
 const B_GET_CALLBACK: usize = 2;
+/// Position of `Steam_GetAPICallResult` in [`ENTRY_POINTS`].
+const GET_API_CALL_RESULT: usize = 4;
+
+/// The call-result size (low 32 bits of `r9`) after which
+/// `Steam_GetAPICallResult` gets a read of the first [`READ_BYTES`] at
+/// `r8` (`docs/shim/meanings.md`, experiment 44; ADR 0056 decision 1).
+/// Experiment 44's candidates for the 16-byte result of
+/// `STEAMUSERSTATS_INTERFACE_VERSION013` position 37 are
+/// `GlobalStatsReceived_t`, `GlobalAchievementPercentagesReady_t` and
+/// `LeaderboardUGCSet_t` (a game ID or a leaderboard handle and a result
+/// code; no ticket, token or password on the page). A 16-byte result of
+/// another call stays in the local log; the script prints only match or
+/// mismatch.
+const CALL_RESULT_READ: u64 = 16;
 
 /// Bytes logged behind an address: at each of `rdx` and `r8` after
 /// `Steam_BGetCallback` (step 4b, ADR 0042), and for listed calls
@@ -226,6 +254,12 @@ enum Read {
     /// The first [`READ_BYTES`] at the address this argument register
     /// (`rdx`, `r8` or `r9`) held when the call started.
     OutputBytes(&'static str),
+    /// The first [`READ_BYTES`] at the address this argument register held
+    /// when the call started, read twice: as the call starts (before the
+    /// official client runs) and after it returns, so the log shows
+    /// whether the call wrote there (ADR 0069). The same address, the same
+    /// rules and the same number of bytes as [`Read::OutputBytes`].
+    OutputBytesAround(&'static str),
     /// Whether Windows marks the memory at the address this argument
     /// register held as executable, and whether it lies in
     /// `steamclient64`. Only the protection is asked for; no byte there
@@ -267,12 +301,73 @@ const READS: &[(&str, usize, Read)] = &[
         6,
         Read::OutputBytes("r8"),
     ),
+    // `docs/shim/meanings.md`, experiment 43 (ADR 0053): the same kind of
+    // call in the next two versions. The candidates write an unlock flag
+    // (`GetAchievement`), a stat value (`GetStat`), a global total
+    // (`GetGlobalStat`) or a percentage (`GetAchievementAchievedPercent`)
+    // at the address in `r8`; none is a ticket, a token, a password or an
+    // account identifier.
+    (
+        "STEAMUSERSTATS_INTERFACE_VERSION012",
+        6,
+        Read::OutputBytes("r8"),
+    ),
+    (
+        "STEAMUSERSTATS_INTERFACE_VERSION013",
+        5,
+        Read::OutputBytes("r8"),
+    ),
     // `docs/shim/meanings.md`, experiment 14: candidate `GetAllItems`
-    // writes a result handle at the address in `rdx`.
-    ("STEAMINVENTORY_INTERFACE_V003", 6, Read::OutputBytes("rdx")),
+    // writes a result handle at the address in `rdx`. Experiment 47 (ADR
+    // 0069): also read as the call starts, so a small handle at a stack
+    // address the game reuses is not taken for a write.
+    (
+        "STEAMINVENTORY_INTERFACE_V003",
+        6,
+        Read::OutputBytesAround("rdx"),
+    ),
     // `docs/shim/meanings.md`, experiment 14: candidate `GetResultItems`
-    // writes a number of items at the address in `r9`.
-    ("STEAMINVENTORY_INTERFACE_V003", 1, Read::OutputBytes("r9")),
+    // writes a number of items at the address in `r9`. Experiment 47 (ADR
+    // 0069): also read as the call starts, to see whether the call wrote
+    // there (the other candidate, `SerializeResult`, writes a buffer
+    // size; the functions it is told apart from write nothing there).
+    (
+        "STEAMINVENTORY_INTERFACE_V003",
+        1,
+        Read::OutputBytesAround("r9"),
+    ),
+    // `docs/shim/meanings.md`, experiment 47 (ADR 0053, 0069): which call
+    // wrote the result handle each callback 4700 carries. Positions 11
+    // and 13 (Bongo Cat): the page's functions that fit write a result
+    // handle at `rdx`, or (`GetItemsWithPrices`) public item definition
+    // IDs. Position 20 (Cave Crawlers): `SubmitUpdateProperties` would
+    // write a result handle at `r8`, `GetItemPrice` a price; for the
+    // functions without arguments `r8` is a leftover of the game's and
+    // nothing is written. Position 21 (Cave Crawlers): candidate
+    // `GetItemDefinitionIDs` writes the number of the game's item
+    // definitions at `r8` (public game data). No candidate writes a
+    // ticket, a token, a password or an account identifier; the script
+    // uses only bytes 0..4 and prints only match or mismatch.
+    (
+        "STEAMINVENTORY_INTERFACE_V003",
+        11,
+        Read::OutputBytesAround("rdx"),
+    ),
+    (
+        "STEAMINVENTORY_INTERFACE_V003",
+        13,
+        Read::OutputBytesAround("rdx"),
+    ),
+    (
+        "STEAMINVENTORY_INTERFACE_V003",
+        20,
+        Read::OutputBytesAround("r8"),
+    ),
+    (
+        "STEAMINVENTORY_INTERFACE_V003",
+        21,
+        Read::OutputBytesAround("r8"),
+    ),
     // `docs/shim/meanings.md`, experiment 26 (ADR 0053): UGC query results
     // and preview URLs (public Workshop data; the owner's Steam ID lies far
     // beyond the 16 bytes read).
@@ -286,6 +381,24 @@ const READS: &[(&str, usize, Read)] = &[
     ),
     // Experiment 26 (ADR 0056 decision 1): the start of a call result.
     ("SteamUtils010", 13, Read::OutputBytes("r8")),
+    // `docs/shim/meanings.md`, experiment 51 (ADR 0053): positions 4
+    // (Fallout Shelter), 10 (The Thief, the Witch, the Toad, and the
+    // Mushroom.) and 23 (One's Own Exile) return a pointer-sized value.
+    // The only functions on the `ISteamUtils` page that return a text are
+    // `GetIPCountry` (a two-letter country code) and `GetSteamUILanguage`
+    // (the client's language); the others the shape leaves return nothing
+    // (`void` setters, `StartVRDashboard`) or a call handle
+    // (`CheckFileSignature`). None hands back a ticket, a token, a password
+    // or an account identifier; the script prints only the kind of text
+    // (two letters, one lower-case word, other, none), never the text.
+    ("SteamUtils010", 4, Read::ResultText),
+    ("SteamUtils010", 10, Read::ResultText),
+    ("SteamUtils010", 23, Read::ResultText),
+    // Experiment 51 (ADR 0053, 0058): position 26 (The Thief, the Witch,
+    // the Toad, and the Mushroom.) has a module address in `rdx`; of its
+    // candidates only `SetWarningMessageHook` takes an address (a function
+    // of the game, or NULL). Whether it is executable; no byte is read.
+    ("SteamUtils010", 26, Read::Executable("rdx")),
     // `docs/shim/meanings.md`, experiment 24: candidate `CreateLocalUser`
     // writes the new pipe handle at the address in `rdx` (not account
     // data; ADR 0053).
@@ -295,6 +408,19 @@ const READS: &[(&str, usize, Read)] = &[
     // `SetWarningMessageHook` takes a function of the game (whether the
     // address is executable; no account data).
     ("SteamUtils009", 16, Read::Executable("rdx")),
+    // `docs/shim/meanings.md`, experiment 40: candidate
+    // `SetWarningMessageHook` on `ISteamClient` takes a function of the
+    // game or NULL (whether the address is executable; no byte is read, no
+    // account data; ADR 0058).
+    ("SteamClient020", 34, Read::Executable("rdx")),
+    ("SteamClient021", 32, Read::Executable("rdx")),
+    ("SteamClient023", 30, Read::Executable("rdx")),
+    // `docs/shim/meanings.md`, experiment 45: the same candidate and read
+    // for `SteamClient018` and `019` 34 (Gravitas, Dark Deception; one
+    // call each, never NULL so far; no byte is read, no account data;
+    // ADR 0058).
+    ("SteamClient018", 34, Read::Executable("rdx")),
+    ("SteamClient019", 34, Read::Executable("rdx")),
     // `docs/shim/meanings.md`, experiment 31: candidate `InitGameServer`
     // takes the game's app ID and a version text as its sixth and
     // seventh arguments, counting the object; only the app ID's low 32
@@ -308,12 +434,46 @@ const READS: &[(&str, usize, Read)] = &[
     // was listed for experiment 32 too; since ADR 0059 (decision 2) it is
     // shadowed and its text is never logged ([`Shadow::AchievementName`]).
     ("STEAMUSERSTATS_INTERFACE_VERSION013", 23, Read::ResultText),
-    // `docs/shim/meanings.md`, experiment 42 (ADR 0053): candidate
-    // `GetConnectedControllers` writes controller handles into the array
-    // at the address in `rdx` (not account data). The other candidates
-    // left by the plan take no argument; for them `rdx` is the game's own
-    // memory, so the bytes stay in the local log and the script prints
-    // only yes or no about them.
+    // `docs/shim/meanings.md`, experiment 39 (ADR 0053): candidate
+    // `GetStat( name, int32 * )` writes the stat's value at the address in
+    // `r8`. The other candidates write an unlock flag, a global total or a
+    // percentage there; none is a ticket, a token, a password or an
+    // account identifier.
+    (
+        "STEAMUSERSTATS_INTERFACE_VERSION013",
+        1,
+        Read::OutputBytes("r8"),
+    ),
+    // `docs/shim/meanings.md`, experiment 44 (ADR 0053): position 39,
+    // called with a stat name after each result of position 37, writes at
+    // `r8`; its candidates on the `ISteamUserStats` page read a value by
+    // name (a stat, a global stat, an achievement flag or percentage), no
+    // ticket, token, password or account identifier.
+    (
+        "STEAMUSERSTATS_INTERFACE_VERSION013",
+        39,
+        Read::OutputBytes("r8"),
+    ),
+    // `docs/shim/meanings.md`, experiment 41 (ADR 0053): candidates
+    // `GetCurrentGameLanguage` and `GetAvailableGameLanguages`, both
+    // documented on the `ISteamApps` page as returning a language text (a
+    // language name or the game's comma-separated list). The other
+    // functions on the page that return a text or a pointer-sized value
+    // (`GetLaunchQueryParam`, `GetAppOwner`, `GetFileDetails`) are ruled
+    // out by the recorded shape (a non-pointer `rdx`; a result inside
+    // steamclient64, the same in every run of two games), and `ascii_at`
+    // reads printable ASCII only. No ticket, token, password or account
+    // identifier. Result: `GetCurrentGameLanguage` confirmed; the read
+    // stays as evidence next to the shadow entry in `SHADOWS`.
+    ("STEAMAPPS_INTERFACE_VERSION008", 4, Read::ResultText),
+    // `docs/shim/meanings.md`, experiment 42 (ADR 0053; the same entry as
+    // PR #75): candidate `GetConnectedControllers` writes controller
+    // handles into the array at the address in `rdx` (not account data).
+    // Experiments 54 and 55 read the same 16 bytes again to see whether they
+    // stay as experiment 42 recorded them (zero) once `Init` is answered by
+    // Reborn; the scripts print only their kind. In experiment 55 they did
+    // (E4 matched in 3 of 3 games), so the read stays as evidence next to
+    // the `Init` entry in `ANSWERS`.
     ("SteamInput006", 6, Read::OutputBytes("rdx")),
 ];
 
@@ -330,6 +490,14 @@ enum Shadow {
     /// `docs/shim/meanings.md`): Reborn answers true (1, as
     /// `crates/shim` does), compared with the lowest byte.
     InputInit,
+    /// `STEAMAPPS_INTERFACE_VERSION008` position 4,
+    /// `GetCurrentGameLanguage` (experiment 41, under A1 and A3): the
+    /// text the result points to, compared with the language
+    /// `crates/shim` answers: `UserConfig` -> `language` of the app
+    /// manifest of the game's library, for the app given by
+    /// `reborn-observe arm --app` ([`reborn_language`]). A client setting,
+    /// not account data; the log says only match, mismatch or why not.
+    GameLanguage,
     /// `BIsSubscribed`: whether `rebornd` says the account owns the app
     /// given by `reborn-observe arm --app` (ADR 0055: account data comes
     /// from `rebornd`, not from `arm`), compared with the lowest byte.
@@ -342,12 +510,13 @@ enum Shadow {
     /// SHA-256 the proxy sends (ADR 0056). The text is account data: never logged, and the call line
     /// shows no register texts.
     PersonaName,
-    /// `SteamUser020` to `023` position 2, candidate `GetSteamID` (ADR
-    /// 0063, `docs/shim/meanings.md`, experiment 38): whether the 8 bytes
-    /// at the address the call returned, which must be the address `rdx`
-    /// held, are the account's own Steam ID, as `rebornd` says from the
-    /// SHA-256 the proxy sends. A candidate, not a confirmed meaning: the
-    /// comparison is the experiment, as for the persona name (ADR 0056).
+    /// `SteamUser020` to `023` position 2, `GetSteamID` (ADR 0063,
+    /// `docs/shim/meanings.md`): confirmed for `020` and `023` (experiment
+    /// 38, under A1), still a candidate for `021` and `022`. Whether the 8
+    /// bytes at the address the call returned, which must be the address
+    /// `rdx` held, are the account's own Steam ID, as `rebornd` says from
+    /// the SHA-256 the proxy sends. The comparison was the experiment, as
+    /// for the persona name (ADR 0056), and still is for `021` and `022`.
     /// The bytes are account data: never logged, and the call line shows
     /// no register texts.
     SteamId,
@@ -423,6 +592,10 @@ const SHADOWS: &[(&str, usize, Shadow)] = &[
     // `RunFrame` (`SteamInput006` 3, `SteamController007`/`008` 2,
     // experiment 16) is not listed: it has no result to compare.
     ("SteamInput006", 0, Shadow::InputInit),
+    // `docs/shim/meanings.md`: confirmed `GetCurrentGameLanguage`
+    // (experiment 41, under A1 and A3); Reborn's answer from the app
+    // manifest, as `crates/shim` computes it.
+    ("STEAMAPPS_INTERFACE_VERSION008", 4, Shadow::GameLanguage),
     // `docs/shim/meanings.md`: confirmed `BIsSubscribed` (experiment 8);
     // Reborn's answer from `rebornd`'s shadow session (ADR 0055, stage 1).
     // Position 7 is not listed: it is narrowed to two meanings, not
@@ -433,10 +606,11 @@ const SHADOWS: &[(&str, usize, Shadow)] = &[
     // comparison (ADR 0056, decision 2).
     ("SteamFriends017", 0, Shadow::PersonaName),
     // `docs/shim/meanings.md`, "`SteamUser020` to `023` position 2":
-    // candidate `GetSteamID`, the only function on the public `ISteamUser`
-    // page that returns a class through the caller's address (all 554
-    // recorded calls returned the `rdx` they got). ADR 0063 lets this
-    // shadow comparison be its experiment (experiment 38).
+    // `GetSteamID`, the only function on the public `ISteamUser` page that
+    // returns a class through the caller's address (all 554 recorded calls
+    // returned the `rdx` they got). ADR 0063 let this shadow comparison be
+    // its experiment: confirmed for `020` and `023` (experiment 38, under
+    // A1); `021` and `022` stay candidates.
     ("SteamUser020", 2, Shadow::SteamId),
     ("SteamUser021", 2, Shadow::SteamId),
     ("SteamUser022", 2, Shadow::SteamId),
@@ -492,6 +666,28 @@ const ANSWERS: &[(&str, usize, Shadow)] = &[
     // `docs/shim/meanings.md`: shadow mode matched in three games; the
     // maintainer's OK on 2026-11-21 (experiment 4).
     ("SteamUtils010", 9, Shadow::AppId),
+    // `docs/shim/meanings.md`: confirmed `GetCurrentBatteryPower`
+    // (experiment 10); shadow mode matched in 5 of 5 games in experiment
+    // 52 (PR #92). The OK decided by the main session under the maintainer's
+    // delegation of 2026-11-23 (ADR 0060). All runs were on AC power
+    // (255); no run on battery first: Reborn's value comes from the same
+    // documented Windows call in both cases, and a wrong percent only
+    // changes a shown battery level, never account data. Only `010`:
+    // `SteamUtils009` 14 has matched in one game (Dark Deception).
+    ("SteamUtils010", 14, Shadow::BatteryPower),
+    // `docs/shim/meanings.md`: confirmed `Init` (experiment 13, part B);
+    // shadow mode matched in 3 of 3 games in experiment 52 (PR #92).
+    // `Init` has side effects, so its answer mode needed a planned
+    // answer-mode run (ADR 0046): experiment 54 mismatched on its
+    // single-screenshot first-screen check in HoloCure only (recorded, not
+    // reinterpreted); its repeat, experiment 55 (PR #98), matched in 3 of 3
+    // games (Baldi's Basics Classic Remastered, Chronigma, HoloCure): the
+    // same other calls, results of positions 3 and 6 and first screen as
+    // with the official client's `Init`. Covers runs without a controller
+    // connected only; answering with a controller connected needs its own
+    // experiment. The OK decided by the main session under the
+    // maintainer's delegation of 2026-11-23 (ADR 0060).
+    ("SteamInput006", 0, Shadow::InputInit),
 ];
 
 /// The app ID given for shadow and answer mode, read once from the file
@@ -514,6 +710,23 @@ extern "C" fn answer_app_id(_this: usize) -> u32 {
     given_app_id().unwrap_or(0)
 }
 
+/// Reborn's `GetCurrentBatteryPower` in answer mode: the same
+/// [`battery_power`] shadow mode compared (experiment 52), in place of the
+/// official client's function; the object in `rcx` is not needed.
+extern "C" fn answer_battery_power(_this: usize) -> u8 {
+    battery_power()
+}
+
+/// Reborn's `SteamInput006` `Init` in answer mode: [`INPUT_INIT_ANSWER`]
+/// (true), the value shadow mode compared (experiment 52), in place of the
+/// official client's function (validated without a controller by
+/// experiment 55). Neither the object in `rcx` nor the true/false argument
+/// in `rdx` is needed (experiment 13 recorded `rdx` 0 or 1 and the result 1
+/// for both).
+extern "C" fn answer_input_init(_this: usize) -> u8 {
+    INPUT_INIT_ANSWER
+}
+
 /// The function that answers this call itself, if [`ANSWERS`] lists it and
 /// Reborn has the answer (ADR 0046).
 fn answer_for(interface: &str, slot: usize) -> Option<usize> {
@@ -522,8 +735,16 @@ fn answer_for(interface: &str, slot: usize) -> Option<usize> {
         .find(|&&(name, position, _)| name == interface && position == slot)?;
     match answer {
         Shadow::AppId => given_app_id().map(|_| answer_app_id as *const () as usize),
-        // Not in ANSWERS yet: shadow mode first (ADR 0046).
-        Shadow::BatteryPower | Shadow::InputInit => None,
+        Shadow::BatteryPower => Some(answer_battery_power as *const () as usize),
+        // `Init` has side effects (once the proxy answers it, the official
+        // client's input system is never initialised while the game keeps
+        // calling positions 3 and 6); answered since experiment 55 matched
+        // in 3 of 3 games without a controller (ADR 0046,
+        // `docs/shim/meanings.md`).
+        Shadow::InputInit => Some(answer_input_init as *const () as usize),
+        // Not in ANSWERS: shadow mode matched in two games only
+        // (experiment 52), fewer than ADR 0046's three.
+        Shadow::GameLanguage => None,
         // Ownership, the persona name, the Steam ID, cloud files and
         // achievements are never answered by the proxy (ADR 0046, 0055,
         // 0056, 0059, 0063).
@@ -1223,7 +1444,8 @@ struct Pending {
     /// (step 4b).
     outputs: Option<[u64; 2]>,
     /// For a listed call that is logged: what to read when it returns
-    /// (step 4c).
+    /// (step 4c); for a logged `Steam_GetAPICallResult` of the read size,
+    /// the call-result read (experiment 44).
     after: Option<After>,
     /// For a call in [`SHADOWS`] that is logged: Reborn's answer to compare
     /// when it returns (ADR 0046).
@@ -1248,6 +1470,14 @@ enum After {
         register: &'static str,
         address: u64,
     },
+    /// The register's name, the address it held when the call started and
+    /// the first [`READ_BYTES`] there at that moment, if readable (ADR
+    /// 0069).
+    BytesAround {
+        register: &'static str,
+        address: u64,
+        before: Option<[u8; READ_BYTES]>,
+    },
     /// The register's name and the address it held when the call started.
     Executable {
         register: &'static str,
@@ -1259,6 +1489,11 @@ enum After {
     StackAppIdAndText {
         sixth: Option<u32>,
         seventh_is_text: Option<bool>,
+    },
+    /// `Steam_GetAPICallResult` (experiment 44): the address `r8` held
+    /// when the call started, read only if the result's lowest byte is 1.
+    CallResult {
+        address: u64,
     },
 }
 
@@ -1384,6 +1619,11 @@ extern "C" fn observe_call(
             .flatten()
             .map(String::into_boxed_str);
         let outputs = (index == B_GET_CALLBACK).then_some([saved.rdx, saved.r8]);
+        let after = if logged {
+            call_result_after(index, saved)
+        } else {
+            None
+        };
         PENDING.with(|pending| {
             pending.borrow_mut().push(Pending {
                 entry_rsp,
@@ -1393,7 +1633,7 @@ extern "C" fn observe_call(
                 logged,
                 interface,
                 outputs,
-                after: None,
+                after,
                 shadow: None,
                 cloud: None,
                 index: None,
@@ -1998,6 +2238,16 @@ fn after_for(interface: &str, slot: usize, saved: &Saved, entry_rsp: usize) -> O
             register,
             address: register_value(register)?,
         }),
+        Read::OutputBytesAround(register) => {
+            let address = register_value(register)?;
+            // ADR 0069: the same bytes, read now, before the official
+            // client runs; `bytes_at` checks them with VirtualQuery.
+            Some(After::BytesAround {
+                register,
+                address,
+                before: bytes_at(address),
+            })
+        }
         Read::Executable(register) => Some(After::Executable {
             register,
             address: register_value(register)?,
@@ -2064,6 +2314,12 @@ fn describe_shadow(rax: u64, shadow: Shadow, app_id: Option<u32>) -> String {
             };
             format!("shadow {verdict}: client {client}, Reborn {reborn}")
         }
+        Shadow::GameLanguage => {
+            let Some(app_id) = app_id else {
+                return "shadow: no app ID given".to_owned();
+            };
+            compare_language(ascii_at(rax).as_deref(), reborn_language(app_id))
+        }
         // Needs `rebornd`'s answer: compared by the worker thread
         // (`ask`), never here.
         Shadow::Subscribed
@@ -2073,6 +2329,37 @@ fn describe_shadow(rax: u64, shadow: Shadow, app_id: Option<u32>) -> String {
         | Shadow::FileRead
         | Shadow::AchievementCount
         | Shadow::AchievementName => "shadow: asked rebornd".to_owned(),
+    }
+}
+
+/// Reborn's answer to `GetCurrentGameLanguage` for `app_id`, computed once
+/// per process with the steps of `crates/shim`'s `game_language` (change
+/// both together): `reborn_formats::app_manifest::game_language` for this
+/// process's executable, then one lower-case word `a`-`z` only, as
+/// experiment 41 recorded. The `Err` holds the reason, never a path.
+fn reborn_language(app_id: u32) -> &'static Result<String, String> {
+    static LANGUAGE: OnceLock<Result<String, String>> = OnceLock::new();
+    LANGUAGE.get_or_init(|| {
+        let game_file = std::env::current_exe()
+            .map_err(|error| format!("the game's path is not known ({})", error.kind()))?;
+        let language = reborn_formats::app_manifest::game_language(&game_file, app_id)
+            .map_err(|error| error.to_string())?;
+        if language.is_empty() || !language.bytes().all(|byte| byte.is_ascii_lowercase()) {
+            return Err("the manifest language is not one lower-case word".to_owned());
+        }
+        Ok(language)
+    })
+}
+
+/// The shadow note for `GetCurrentGameLanguage`: the official client's text
+/// (`None` if the result pointed to no printable text) against Reborn's.
+/// Only match, mismatch or why there is no comparison; no text.
+fn compare_language(client: Option<&str>, reborn: &Result<String, String>) -> String {
+    match (client, reborn) {
+        (_, Err(why)) => format!("shadow: no Reborn answer, {why}"),
+        (None, Ok(_)) => "shadow mismatch: the client's result is no text".to_owned(),
+        (Some(client), Ok(reborn)) if client == reborn => "shadow match".to_owned(),
+        (Some(_), Ok(_)) => "shadow mismatch".to_owned(),
     }
 }
 
@@ -2109,6 +2396,14 @@ fn describe_after(rax: u64, after: After) -> String {
         After::Bytes { register, address } => {
             format!("after {register}->{}", hex_at(address))
         }
+        After::BytesAround {
+            register,
+            address,
+            before,
+        } => {
+            let before = before.map_or_else(|| "not readable".to_owned(), |bytes| hex(&bytes));
+            format!("after {register}->{} before {before}", hex_at(address))
+        }
         After::Executable { register, address } => {
             let executable = usize::try_from(address).is_ok_and(is_executable);
             let verdict = if executable {
@@ -2131,7 +2426,22 @@ fn describe_after(rax: u64, after: After) -> String {
             };
             format!("stack: slot 6 low 32 bits {sixth}, slot 7 text {seventh}")
         }
+        After::CallResult { address } => {
+            if rax & 0xff == 1 {
+                format!("after r8->{}", hex_at(address))
+            } else {
+                "after r8: not read, result not 1".to_owned()
+            }
+        }
     }
+}
+
+/// The call-result read for entry point `index` (experiment 44, ADR 0056
+/// decision 1): only `Steam_GetAPICallResult` with a size (low 32 bits of
+/// `r9`) of [`CALL_RESULT_READ`], at the address in `r8`.
+fn call_result_after(index: usize, saved: &Saved) -> Option<After> {
+    (index == GET_API_CALL_RESULT && saved.r9 & 0xffff_ffff == CALL_RESULT_READ)
+        .then_some(After::CallResult { address: saved.r8 })
 }
 
 /// Where an executable address lies: in `steamclient64` (`module`, its
@@ -2730,20 +3040,22 @@ mod tests {
             "another version"
         );
         assert_eq!(after_for("SteamUser020", 2, &registers, 0), None);
-        assert_eq!(
+        assert!(matches!(
             after_for("STEAMINVENTORY_INTERFACE_V003", 6, &registers, 0),
-            Some(After::Bytes {
+            Some(After::BytesAround {
                 register: "rdx",
-                address: 0x1111_0000
+                address: 0x1111_0000,
+                ..
             })
-        );
-        assert_eq!(
+        ));
+        assert!(matches!(
             after_for("STEAMINVENTORY_INTERFACE_V003", 1, &registers, 0),
-            Some(After::Bytes {
+            Some(After::BytesAround {
                 register: "r9",
-                address: 0x3333_0000
+                address: 0x3333_0000,
+                ..
             })
-        );
+        ));
         assert_eq!(
             after_for("STEAMINVENTORY_INTERFACE_V003", 2, &registers, 0),
             None
@@ -2752,6 +3064,197 @@ mod tests {
             assert!(
                 after_for(interface, position, &registers, 0).is_some(),
                 "every entry names a known register"
+            );
+        }
+    }
+
+    #[test]
+    fn experiment_44_reads() {
+        let registers = saved(0x1, 0x2222_0000, 0x0);
+        assert_eq!(
+            after_for("STEAMUSERSTATS_INTERFACE_VERSION013", 39, &registers, 0),
+            Some(After::Bytes {
+                register: "r8",
+                address: 0x2222_0000
+            })
+        );
+        assert_eq!(
+            after_for("STEAMUSERSTATS_INTERFACE_VERSION013", 37, &registers, 0),
+            None,
+            "position 37 itself returns a call handle; nothing is read"
+        );
+        assert_eq!(ENTRY_POINTS[GET_API_CALL_RESULT], "Steam_GetAPICallResult");
+        let sixteen = saved(0x5555_0000_0000_0001, 0x2222_0000, 0x10);
+        assert_eq!(
+            call_result_after(GET_API_CALL_RESULT, &sixteen),
+            Some(After::CallResult {
+                address: 0x2222_0000
+            })
+        );
+        let upper = saved(0x1, 0x2222_0000, 0x7ff6_0000_0000_0010);
+        assert_eq!(
+            call_result_after(GET_API_CALL_RESULT, &upper),
+            Some(After::CallResult {
+                address: 0x2222_0000
+            }),
+            "only the low 32 bits of the size count"
+        );
+        for size in [0x0, 0x8, 0x18, 0x20, 0x318] {
+            let other = saved(0x1, 0x2222_0000, size);
+            assert_eq!(
+                call_result_after(GET_API_CALL_RESULT, &other),
+                None,
+                "size {size:#x}"
+            );
+        }
+        for index in [0, 1, B_GET_CALLBACK, 3] {
+            assert_eq!(
+                call_result_after(index, &sixteen),
+                None,
+                "entry point {index}"
+            );
+        }
+        let bytes: [u8; 24] = core::array::from_fn(|index| index as u8);
+        let read = After::CallResult {
+            address: bytes.as_ptr() as u64,
+        };
+        assert_eq!(
+            describe_after(1, read),
+            "after r8->[00010203 04050607 08090a0b 0c0d0e0f]",
+            "only the first 16 bytes"
+        );
+        assert_eq!(
+            describe_after(0xffff_ff01, read),
+            "after r8->[00010203 04050607 08090a0b 0c0d0e0f]",
+            "the lowest byte decides"
+        );
+        assert_eq!(describe_after(0, read), "after r8: not read, result not 1");
+        assert_eq!(
+            describe_after(0x100, read),
+            "after r8: not read, result not 1"
+        );
+        assert_eq!(
+            describe_after(
+                1,
+                After::CallResult {
+                    address: 0x7fff_ffff_0000
+                }
+            ),
+            "after r8->not readable"
+        );
+    }
+
+    #[test]
+    fn experiment_51_reads() {
+        let registers = saved(0x18, 0x2222_0000, 0x2);
+        for position in [4, 10, 23] {
+            assert_eq!(
+                after_for("SteamUtils010", position, &registers, 0),
+                Some(After::ResultText),
+                "position {position}"
+            );
+        }
+        assert_eq!(
+            after_for("SteamUtils010", 26, &registers, 0),
+            Some(After::Executable {
+                register: "rdx",
+                address: 0x18
+            })
+        );
+        // The other positions of the batch (17, 18) and the already
+        // confirmed `GetAppID` and `GetCurrentBatteryPower` are not read.
+        for position in [9, 14, 17, 18] {
+            assert_eq!(
+                after_for("SteamUtils010", position, &registers, 0),
+                None,
+                "position {position}"
+            );
+        }
+        // Not for `SteamUtils009`: no game recorded these positions there.
+        for position in [4, 10, 23, 26] {
+            assert_eq!(after_for("SteamUtils009", position, &registers, 0), None);
+        }
+        // Positions 4, 10, 23 and 26 are neither shadowed nor answered.
+        for position in [4, 10, 23, 26] {
+            assert_eq!(shadow_for("SteamUtils010", position), None);
+            assert_eq!(answer_for("SteamUtils010", position), None);
+        }
+        // A void call's leftover small number is no text; a two-letter
+        // text is logged (the script prints only its kind).
+        assert_eq!(describe_after(0x1, After::ResultText), "result: no text");
+        let code = c"XY";
+        assert_eq!(
+            describe_after(code.as_ptr() as u64, After::ResultText),
+            "result->\"XY\""
+        );
+    }
+
+    #[test]
+    fn experiment_41_reads() {
+        let registers = saved(0x18, 0x2222_0000, 0x1);
+        assert_eq!(
+            after_for("STEAMAPPS_INTERFACE_VERSION008", 4, &registers, 0),
+            Some(After::ResultText)
+        );
+        // The ownership positions are never read: 0 is shadowed as account
+        // data, 6 and 7 take an app ID and return true or false.
+        for position in [0, 6, 7] {
+            assert_eq!(
+                after_for("STEAMAPPS_INTERFACE_VERSION008", position, &registers, 0),
+                None,
+                "position {position}"
+            );
+        }
+        assert!(!hides_texts("STEAMAPPS_INTERFACE_VERSION008", 4));
+        // Confirmed by experiment 41: shadowed since, never answered.
+        assert_eq!(
+            shadow_for("STEAMAPPS_INTERFACE_VERSION008", 4),
+            Some(Shadow::GameLanguage)
+        );
+        assert_eq!(answer_for("STEAMAPPS_INTERFACE_VERSION008", 4), None);
+        // A language text is logged as is; a list longer than `MAX_TEXT`
+        // gives no text.
+        let language = c"english";
+        assert_eq!(
+            describe_after(language.as_ptr() as u64, After::ResultText),
+            "result->\"english\""
+        );
+        let long = std::ffi::CString::new(vec![b'a'; MAX_TEXT + 1]).unwrap_or_default();
+        assert_eq!(
+            describe_after(long.as_ptr() as u64, After::ResultText),
+            "result: no text"
+        );
+    }
+
+    #[test]
+    fn experiment_43_reads() {
+        let registers = saved(0x1111_0000, 0x2222_0000, 0x3333_0000);
+        // The 16 bytes at `r8` after the call returns, for exactly these
+        // two positions.
+        for (interface, position) in [
+            ("STEAMUSERSTATS_INTERFACE_VERSION012", 6),
+            ("STEAMUSERSTATS_INTERFACE_VERSION013", 5),
+        ] {
+            assert_eq!(
+                after_for(interface, position, &registers, 0),
+                Some(After::Bytes {
+                    register: "r8",
+                    address: 0x2222_0000
+                }),
+                "{interface} {position}"
+            );
+        }
+        // Not the neighbouring positions, nor the other version's number.
+        for (interface, position) in [
+            ("STEAMUSERSTATS_INTERFACE_VERSION012", 5),
+            ("STEAMUSERSTATS_INTERFACE_VERSION012", 7),
+            ("STEAMUSERSTATS_INTERFACE_VERSION013", 6),
+            ("STEAMUSERSTATS_INTERFACE_VERSION013", 8),
+        ] {
+            assert_eq!(
+                after_for(interface, position, &registers, 0),
+                None,
+                "{interface} {position}"
             );
         }
     }
@@ -2788,11 +3291,103 @@ mod tests {
     }
 
     #[test]
-    fn experiment_42_reads() {
+    fn experiment_39_reads() {
         let registers = saved(0x1111_0000, 0x2222_0000, 0x3333_0000);
-        let after = after_for("SteamInput006", 6, &registers, 0);
+        // Position 1: the 16 bytes at `r8` after the call returns.
         assert_eq!(
-            after,
+            after_for("STEAMUSERSTATS_INTERFACE_VERSION013", 1, &registers, 0),
+            Some(After::Bytes {
+                register: "r8",
+                address: 0x2222_0000
+            })
+        );
+        // Position 3 (candidate `SetStat`) gets a number in `r8`, not an
+        // address: nothing is read there, nor at position 1 of the other
+        // versions.
+        assert_eq!(
+            after_for("STEAMUSERSTATS_INTERFACE_VERSION013", 3, &registers, 0),
+            None
+        );
+        for interface in [
+            "STEAMUSERSTATS_INTERFACE_VERSION011",
+            "STEAMUSERSTATS_INTERFACE_VERSION012",
+        ] {
+            assert_eq!(after_for(interface, 1, &registers, 0), None, "{interface}");
+        }
+    }
+
+    #[test]
+    fn experiment_40_reads() {
+        let registers = saved(0x1111_0000, 0x2222_0000, 0x3333_0000);
+        for (interface, position) in [
+            ("SteamClient020", 34),
+            ("SteamClient021", 32),
+            ("SteamClient023", 30),
+        ] {
+            assert_eq!(
+                after_for(interface, position, &registers, 0),
+                Some(After::Executable {
+                    register: "rdx",
+                    address: 0x1111_0000
+                }),
+                "{interface} {position}"
+            );
+        }
+        // Only the listed positions: the other `SteamClient…` calls, and
+        // the versions without a plan, are logged as before.
+        assert_eq!(after_for("SteamClient020", 32, &registers, 0), None);
+        assert_eq!(after_for("SteamClient021", 34, &registers, 0), None);
+        assert_eq!(after_for("SteamClient023", 34, &registers, 0), None);
+        // `SteamClient018` and `019` 34 are read since experiment 45
+        // (`experiment_45_reads`).
+        // The NULL the candidate also takes ("Passing NULL unhooks") is
+        // logged as not executable, never read.
+        let null = saved(0, 0x2222_0000, 0x3333_0000);
+        let after = after_for("SteamClient020", 34, &null, 0).unwrap();
+        assert_eq!(describe_after(1, after), "after rdx: not executable");
+    }
+
+    #[test]
+    fn experiment_45_reads() {
+        let registers = saved(0x1111_0000, 0x2222_0000, 0x3333_0000);
+        for interface in ["SteamClient018", "SteamClient019"] {
+            assert_eq!(
+                after_for(interface, 34, &registers, 0),
+                Some(After::Executable {
+                    register: "rdx",
+                    address: 0x1111_0000
+                }),
+                "{interface}"
+            );
+            // Only position 34: position 7 (narrowed, experiment 24) and
+            // the confirmed positions are logged as before; 3 keeps its
+            // output bytes of experiment 24.
+            for position in [0, 1, 2, 4, 5, 6, 7, 9, 12, 23, 26, 38] {
+                assert_eq!(
+                    after_for(interface, position, &registers, 0),
+                    None,
+                    "{interface} {position}"
+                );
+            }
+            assert!(matches!(
+                after_for(interface, 3, &registers, 0),
+                Some(After::Bytes { .. })
+            ));
+        }
+        // The NULL the candidate also takes ("Passing NULL will unhook")
+        // is logged as not executable, never read.
+        let null = saved(0, 0x2222_0000, 0x3333_0000);
+        let after = after_for("SteamClient019", 34, &null, 0).unwrap();
+        assert_eq!(describe_after(1, after), "after rdx: not executable");
+    }
+
+    #[test]
+    fn experiments_54_55_reads() {
+        // The read of experiment 42 (PR #75), used again by experiments 54
+        // and 55.
+        let registers = saved(0x1111_0000, 0x2222_0000, 0x3333_0000);
+        assert_eq!(
+            after_for("SteamInput006", 6, &registers, 0),
             Some(After::Bytes {
                 register: "rdx",
                 address: 0x1111_0000
@@ -2813,17 +3408,17 @@ mod tests {
             None,
             "another version"
         );
-        // Sixteen bytes of an array of two made-up handles, as the proxy
-        // logs them: four groups of four bytes, memory order.
-        let handles: [u64; 2] = [0x0102_0304_0506_0708, 0x1112_1314_1516_1718];
+        // Sixteen zero bytes, as experiment 42 recorded them after every
+        // call: the line the scripts of experiments 54 and 55 look for.
+        let zeros = [0u64; 2];
         let line = describe_after(
-            2,
+            0,
             After::Bytes {
                 register: "rdx",
-                address: handles.as_ptr() as u64,
+                address: zeros.as_ptr() as u64,
             },
         );
-        assert_eq!(line, "after rdx->[08070605 04030201 18171615 14131211]");
+        assert_eq!(line, "after rdx->[00000000 00000000 00000000 00000000]");
     }
 
     #[test]
@@ -2961,12 +3556,53 @@ mod tests {
     }
 
     #[test]
-    fn answer_mode_lists_only_get_app_id() {
-        // Without an app ID file next to the test binary there is no answer,
-        // so the call would be forwarded.
-        assert_eq!(answer_for("SteamUtils010", 14), None);
+    fn answer_mode_lists_app_id_and_battery_power() {
+        // Since experiment 52 (PR #92) Reborn answers the battery level
+        // itself, with the value shadow mode compared; no app ID is needed.
+        assert_eq!(
+            answer_for("SteamUtils010", 14),
+            Some(answer_battery_power as *const () as usize)
+        );
+        assert_eq!(answer_battery_power(0), battery_power());
+        // `SteamInput006` `Init` (experiment 55 matched): true, the value
+        // shadow mode compared; no app ID is needed.
+        assert_eq!(
+            answer_for("SteamInput006", 0),
+            Some(answer_input_init as *const () as usize)
+        );
+        assert_eq!(answer_input_init(0), 1);
+        assert_eq!(answer_input_init(0), INPUT_INIT_ANSWER);
+        // Shadowed but not answered: `SteamUtils009` (one game), the
+        // game's language (two games, experiment 52), the Steam ID (ADR
+        // 0063).
+        assert_eq!(answer_for("SteamUtils009", 14), None);
         assert_eq!(answer_for("SteamUtils009", 9), None);
+        assert_eq!(answer_for("STEAMAPPS_INTERFACE_VERSION008", 4), None);
+        for version in [
+            "SteamUser020",
+            "SteamUser021",
+            "SteamUser022",
+            "SteamUser023",
+        ] {
+            assert_eq!(answer_for(version, 2), None);
+        }
+        // Neither shadowed nor answered: `RunFrame` and position 6 of
+        // `SteamInput006` stay forwarded to the official client.
+        assert_eq!(answer_for("SteamInput006", 3), None);
+        assert_eq!(answer_for("SteamInput006", 6), None);
         assert_eq!(answer_for("STEAMUSERSTATS_INTERFACE_VERSION011", 12), None);
+        // Exactly these entries, each one shadowed first.
+        assert_eq!(
+            ANSWERS
+                .iter()
+                .map(|&(name, position, _)| (name, position))
+                .collect::<Vec<_>>(),
+            [
+                ("SteamUtils010", 9),
+                ("SteamUtils010", 14),
+                ("SteamInput006", 0)
+            ]
+        );
         assert!(ANSWERS.iter().all(|&(name, position, _)| {
             SHADOWS.iter().any(|&(n, p, _)| n == name && p == position)
         }));
@@ -2992,7 +3628,6 @@ mod tests {
             "RunFrame has no result"
         );
         assert_eq!(shadow_for("SteamController008", 2), None);
-        assert_eq!(answer_for("SteamInput006", 0), None, "shadow mode first");
         assert!(!Shadow::InputInit.is_account_data());
         assert_eq!(
             describe_shadow(0xffff_ff01, Shadow::InputInit, None),
@@ -3019,6 +3654,57 @@ mod tests {
         assert_eq!(
             describe_shadow(480, Shadow::AppId, None),
             "shadow: no app ID given"
+        );
+    }
+
+    #[test]
+    fn game_language_is_shadowed_and_never_answered() {
+        assert_eq!(
+            shadow_for("STEAMAPPS_INTERFACE_VERSION008", 4),
+            Some(Shadow::GameLanguage)
+        );
+        assert_eq!(
+            shadow_for("STEAMAPPS_INTERFACE_VERSION008", 6),
+            None,
+            "position 6 stays a candidate"
+        );
+        assert_eq!(
+            answer_for("STEAMAPPS_INTERFACE_VERSION008", 4),
+            None,
+            "shadow mode first"
+        );
+        assert!(!Shadow::GameLanguage.is_account_data());
+        let german = Ok("german".to_owned());
+        assert_eq!(compare_language(Some("german"), &german), "shadow match");
+        assert_eq!(
+            compare_language(Some("english"), &german),
+            "shadow mismatch"
+        );
+        assert_eq!(
+            compare_language(Some("english,german"), &german),
+            "shadow mismatch"
+        );
+        assert_eq!(
+            compare_language(None, &german),
+            "shadow mismatch: the client's result is no text"
+        );
+        assert_eq!(
+            compare_language(
+                Some("german"),
+                &Err("the app manifest names no language".to_owned())
+            ),
+            "shadow: no Reborn answer, the app manifest names no language"
+        );
+        assert_eq!(
+            describe_shadow(0, Shadow::GameLanguage, None),
+            "shadow: no app ID given"
+        );
+        // The test binary does not lie in a library, so there is no answer,
+        // and the text the client returned is not shown.
+        let text = b"german\0";
+        assert_eq!(
+            describe_shadow(text.as_ptr() as u64, Shadow::GameLanguage, Some(588_430)),
+            "shadow: no Reborn answer, the game does not lie below steamapps/common"
         );
     }
 
@@ -3537,6 +4223,58 @@ mod tests {
             ),
             "after r8->not readable"
         );
+    }
+
+    #[test]
+    fn experiment_47_reads_before_and_after() {
+        // A buffer of the test's own: the bytes are taken as the call
+        // starts and again when it returns (ADR 0069).
+        let mut buffer: [u8; 24] = [0xff; 24];
+        let address = buffer.as_mut_ptr() as u64;
+        let registers = saved(address, address, 0x10);
+        for (position, register) in [(6, "rdx"), (11, "rdx"), (13, "rdx"), (20, "r8"), (21, "r8")] {
+            let after = after_for("STEAMINVENTORY_INTERFACE_V003", position, &registers, 0);
+            assert_eq!(
+                after,
+                Some(After::BytesAround {
+                    register,
+                    address,
+                    before: Some([0xff; READ_BYTES]),
+                }),
+                "position {position}"
+            );
+        }
+        let after = after_for("STEAMINVENTORY_INTERFACE_V003", 20, &registers, 0).unwrap();
+        // What the official client would write while the call runs.
+        buffer[..4].copy_from_slice(&[1, 0, 0, 0]);
+        assert_eq!(
+            describe_after(1, after),
+            "after r8->[01000000 ffffffff ffffffff ffffffff] \
+             before [ffffffff ffffffff ffffffff ffffffff]",
+            "only the first 16 bytes, after and before"
+        );
+        // Position 1 reads at r9; an address below 64 KiB is never read.
+        let after = after_for("STEAMINVENTORY_INTERFACE_V003", 1, &registers, 0).unwrap();
+        assert_eq!(
+            after,
+            After::BytesAround {
+                register: "r9",
+                address: 0x10,
+                before: None,
+            }
+        );
+        assert_eq!(
+            describe_after(1, after),
+            "after r9->not readable before not readable"
+        );
+        // Other inventory positions read nothing new.
+        for position in [2, 3, 5, 17, 18, 26] {
+            assert_eq!(
+                after_for("STEAMINVENTORY_INTERFACE_V003", position, &registers, 0),
+                None,
+                "position {position}"
+            );
+        }
     }
 
     #[test]

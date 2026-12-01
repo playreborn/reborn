@@ -6,7 +6,7 @@ saves on a computer where the official Steam client was never
 installed. Written for people, not for tools; the detailed records are
 linked at the end.
 
-**Last updated:** 2026-12-01 (experiment 38: `GetSteamID` confirmed for `SteamUser020` and `023` position 2, and bytes 4..20 of the stats callback 0x44d; the shim answers controller `RunFrame` and `SteamInput006` `Init`).
+**Last updated:** 2026-12-01 (experiment 56: no third caller of `GetCurrentGameLanguage` found, stopped at Aperture Desk Job's controller dialog; Classic Marathon recorded as a third game outside the M4 list, so 228 positions with those games, 168 confirmed; the proxy now answers `SteamInput006` `Init` after experiment 55 matched, runs without a controller; experiment 55: the repeat of the answer-mode run of `SteamInput006` `Init` in the proxy, with two screenshots per game fixed in advance, matched in all three games, so answer mode for `Init` may be merged in a follow-up pull request with a review pass, for runs without a controller; experiment 54: the first answer-mode run of `SteamInput006` `Init` in the proxy mismatched on the first-screen check in HoloCure only (a black frame, most likely an intro fade, from a later screenshot not used for the result), everything else matched in all three games, so `Init` stays shadow-only in the proxy and a repeat needs a less strict screen check; experiment 53: the proxy's answer mode for `GetCurrentBatteryPower` validated in live runs, five games reached their first screen and behaved as with the official client's answer, on AC power; proxy answer mode for `GetCurrentBatteryPower` after experiment 52, `SteamInput006` `Init` stays shadow-only in the proxy until a planned answer-mode experiment; experiment 52: shadow mode matched under a plan for `SteamInput006` `Init` in three games and the battery level (`SteamUtils010` 14, on AC power) in five, so answer mode may follow for both in separate reviewed PRs; `GetCurrentGameLanguage` matched in its only two recorded callers and stays shadow-only; experiment 51: `GetIPCountry` and `GetSteamUILanguage` confirmed for `SteamUtils010` 4 and 23, 17 narrowed with no separating experiment, 10, 18 and 26 not run while The Thief waits for an update; no shim answer, the country is location data from Valve and Reborn has no UI language setting yet; experiment 48: `GetSteamID` confirmed for `SteamUser021` position 2 in Baldi's Basics and HoloCure, and answered by the shim like `020` and `023`; `SteamUser022` not run, the game waits for an update; experiment 47: `GetResultItems` and `GetItemDefinitionIDs` confirmed for `STEAMINVENTORY_INTERFACE_V003` 1 and 21; 6, 11, 13 and the callbacks 4700 and 4701 mismatched and stay open; no shim answer, both need an inventory request to Valve; experiment 44: `RequestGlobalStats` and `GetGlobalStat` confirmed for `STEAMUSERSTATS_INTERFACE_VERSION013` 37 and 39, and callback 1112 as "global stats received"; no shim answer, it needs a global-stats request to Valve; experiment 45: `SetWarningMessageHook` confirmed on `SteamClient018` and `019` 34, and position 7 recorded as `SetLocalIPBinding` under A1 to A4; the shim answers all four, so Gravitas and Dark Deception no longer stop at 7 or 34; the shim answers `GetSteamID`, `SteamUser020` and `023` position 2, with the account's Steam ID from `rebornd`, ADR 0068; experiment 41: `GetCurrentGameLanguage` confirmed and answered by the shim; experiment 40: `SetWarningMessageHook` confirmed on `SteamClient020`, `021`, `023` and answered by the shim; experiment 38: `GetSteamID` confirmed for `SteamUser020` and `023` position 2, and bytes 4..20 of the stats callback 0x44d; the shim answers controller `RunFrame` and `SteamInput006` `Init`).
 
 ## In one sentence
 
@@ -18,10 +18,10 @@ but no game runs fully without Steam yet: **M4 is about 15 to 20 % done**
 
 | Area | State | Roughly |
 | --- | --- | --- |
-| Steam functions whose meaning is confirmed | 143 of the 205 positions our 20 M4 games call (this percentage counts the M4 games only; with the 2 recorded games outside the M4 list, ADR 0056: 153 of 220, 70 %) | **70 %** |
-| Of those, answered by the shim itself | connecting to Steam, handing out the interfaces, cleaning up at exit, the app ID, the battery level, accepting the warning hook (`SteamUtils009` 16), the per-frame controller calls (`RunFrame`) and starting controller input (`SteamInput006` `Init`) | **about 40 %** of all positions |
-| Callbacks (messages from Steam to the game) | how they are delivered is confirmed (header, polling, freeing), and the shim has that delivery machinery (a queue per handle, handing over and freeing); no callback content is in the shim yet, so it delivers nothing to games; 3 of 15 recorded message types have a confirmed meaning ("stats received", "stats stored", "call completed") | **about 25 %** |
-| Real data from Valve inside the shim (ownership, DLC, achievements, cloud) | ADR 0055 accepted; stage 0 started: `rebornd` answers `AppOwnership` over the shim channel for the game and the DLC its depots name (strict, other apps refused), from the account's licence list loaded at a shim-mode launch; it also answers `RequestStats` for the run's own app (`Accepted`, then the event `StatsReceived` with Valve's result and English achievement names, from `Session::user_stats`, one `ClientGetUserStats` per run, no writes), and the cloud reads `CloudFileSize` and `CloudRead` from the run's cloud folder (`<Reborn data>/cloud/<account>/<app>/`, names checked, no symlinks, quota at most 16 MiB; at a shim-mode launch the folder is filled from Valve's cloud by the L/C/B rules with a base file next to it, a true conflict refuses the launch until the user picks a version (IPC 1.13 `CloudConflict`, GUI question, `reborn-cli daemon launch --cloud`); no writes by the game, no uploads); read-only shadow sessions: `reborn-observe arm --app` registers the game with a signed-in `rebornd`, the proxy claims it and compares `BIsSubscribed` with Reborn's answer (match or mismatch only; any logoff stops it) — first live run matched in 3 of 3 games; it also compares the size, app ID and result of each stats callback 0x44d (ran live in experiment 30: matched), and `GetFileSize` and `FileRead` (size and SHA-1) with a shadow folder `rebornd` fills from Valve once per shadow run (ran live in experiment 33: matched), and the persona name at `SteamFriends017` 0 by digest (ran live in experiment 33: matched); in shim mode the shim now answers `BIsSubscribed` (`STEAMAPPS_INTERFACE_VERSION008` 0) with `rebornd`'s `AppOwnership` for the game itself (maintainer OK; no answer from `rebornd` stops the game); DLC (position 7), stats, stores and cloud writes still to come, and the shim does not send the cloud requests yet, so no game runs on it yet | **about 10 %** (estimate; one ownership call answered by Reborn in the shim, not yet run in a game) |
+| Steam functions whose meaning is confirmed | 158 of the 205 positions our 20 M4 games call (this percentage counts the M4 games only; with the 3 recorded games outside the M4 list, ADR 0056: 168 of 228, 74 %) | **77 %** |
+| Of those, answered by the shim itself | connecting to Steam, handing out the interfaces, cleaning up at exit, the app ID, the battery level, accepting the warning hook (`SteamUtils009` 16 and `SteamClient018` 34, `019` 34, `020` 34, `021` 32, `023` 30), accepting the local IP binding (`SteamClient018` and `019` 7, ignored), the per-frame controller calls (`RunFrame`), starting controller input (`SteamInput006` `Init`), the game's language (`GetCurrentGameLanguage`, from the app manifest) and the account's Steam ID (`GetSteamID`, `SteamUser020`, `021` and `023` 2, from `rebornd`) | **about 40 %** of all positions |
+| Callbacks (messages from Steam to the game) | how they are delivered is confirmed (header, polling, freeing), and the shim has that delivery machinery (a queue per handle, handing over and freeing); no callback content is in the shim yet, so it delivers nothing to games; 4 of 15 recorded message types have a confirmed meaning ("stats received", "stats stored", "call completed", "global stats received") | **about 25 %** |
+| Real data from Valve inside the shim (ownership, DLC, achievements, cloud) | ADR 0055 accepted; stage 0 started: `rebornd` answers `AppOwnership` over the shim channel for the game and the DLC its depots name (strict, other apps refused), from the account's licence list loaded at a shim-mode launch; it also answers `RequestStats` for the run's own app (`Accepted`, then the event `StatsReceived` with Valve's result and English achievement names, from `Session::user_stats`, one `ClientGetUserStats` per run, no writes), and the cloud reads `CloudFileSize` and `CloudRead` from the run's cloud folder (`<Reborn data>/cloud/<account>/<app>/`, names checked, no symlinks, quota at most 16 MiB; at a shim-mode launch the folder is filled from Valve's cloud by the L/C/B rules with a base file next to it, a true conflict refuses the launch until the user picks a version (IPC 1.13 `CloudConflict`, GUI question, `reborn-cli daemon launch --cloud`); no writes by the game, no uploads); read-only shadow sessions: `reborn-observe arm --app` registers the game with a signed-in `rebornd`, the proxy claims it and compares `BIsSubscribed` with Reborn's answer (match or mismatch only; any logoff stops it) — first live run matched in 3 of 3 games; it also compares the size, app ID and result of each stats callback 0x44d (ran live in experiment 30: matched), and `GetFileSize` and `FileRead` (size and SHA-1) with a shadow folder `rebornd` fills from Valve once per shadow run (ran live in experiment 33: matched), and the persona name at `SteamFriends017` 0 by digest (ran live in experiment 33: matched); in shim mode the shim now answers `BIsSubscribed` (`STEAMAPPS_INTERFACE_VERSION008` 0) with `rebornd`'s `AppOwnership` for the game itself (maintainer OK; no answer from `rebornd` stops the game), and `GetSteamID` (`SteamUser020`, `021` and `023` 2) with the Steam ID of the Valve session the game was launched in (ADR 0068, protocol 0.6; signed out or another account stops the game); DLC (position 7), stats, stores and cloud writes still to come, and the shim does not send the cloud requests yet, so no game runs on it yet | **about 10 %** (estimate; one ownership call and the Steam ID answered by Reborn in the shim, not yet run in a game) |
 | Games that run with no Steam installed | not tested on a clean computer yet | **0 of 20** |
 | **M4 overall** (estimate) | | **about 15–20 %** |
 
@@ -38,27 +38,60 @@ first two rows are counts from [`coverage.md`](coverage.md).
   callback data (ADR 0050).
 - **Shadow mode:** for confirmed functions the proxy computes Reborn's own
   answer next to the real one and logs whether they match (ADR 0046).
+- **Answer mode in the proxy:** after shadow mode matched in three games
+  (ADR 0046), the proxy gives the game Reborn's answer instead of
+  forwarding the call: `GetAppID` (`SteamUtils010` 9, experiment 4),
+  `GetCurrentBatteryPower` (`SteamUtils010` 14, since experiment 52;
+  validated in live runs by experiment 53: with Reborn's answer five
+  games reached their first screen, made the same other calls and closed
+  normally, on AC power; the on-battery case is not compared yet) and
+  `SteamInput006` `Init` (since experiment 55). `Init` needed a planned
+  answer-mode run first, because answering it leaves the official
+  client's input system uninitialised: experiment 54 matched everything
+  except the first-screen check in HoloCure, whose single screenshot
+  caught a black frame (most likely an intro fade, from a later
+  screenshot not used for the result); the repeat with two screenshots
+  per game (experiment 55) matched in all three games, for runs without
+  a controller connected only (with a controller it is not compared
+  yet). `GetCurrentGameLanguage` stays in shadow mode (two games so
+  far; experiment 56 found no third caller).
 - **The autonomous loop:** an AI agent picks the next gap, plans an
   experiment before running anything, runs the games, checks the result
   with a script, has it reviewed by a second agent, and merges (ADR 0051,
   [`LOOP.md`](LOOP.md)).
 - **In the shim** (`crates/shim`):
   - `SteamClient020`, `021`, `023`: the connection to Steam, handing out
-    the other interfaces, cleaning up when the game closes;
+    the other interfaces, cleaning up when the game closes, and accepting
+    the warning hook (never called, Reborn's choice; experiment 40);
   - `SteamClient018`, `019` (Gravitas, Dark Deception): the same, plus
     the second (game server) pipe the games open and close; nothing is
-    handed out over that pipe yet, and positions 7 and 34, which both
-    games call early, still stop them;
-  - `SteamUtils009`, `010`: the app ID and the battery level;
+    handed out over that pipe yet; the warning hook at 34 (experiment 45)
+    and the local IP binding at 7 (experiment 45, under A1 to A4), both
+    accepted and ignored (Reborn's choice);
+  - `SteamUtils009`, `010`: the app ID and the battery level (`010`
+    battery level shadow-matched in five games by experiment 52, on AC
+    power, and answered by the proxy in five games by experiment 53);
   - `SteamController007`, `008` and `SteamInput006`: the per-frame
     `RunFrame` (does nothing: the shim reads no controllers yet) and
-    `SteamInput006` `Init` (true); every other controller position, such
+    `SteamInput006` `Init` (true; shadow-matched in three games by
+    experiment 52, and answered by the proxy in three by experiment 55,
+    without a controller); every other controller position, such
     as listing connected controllers, still stops the game, and
     `SteamInput001` has no object;
   - `STEAMAPPS_INTERFACE_VERSION008` position 0 (`BIsSubscribed`): whether
     the account owns the game, asked from `rebornd` per call (ADR 0055;
-    the first real account data in the shim); every other position of
-    that object, DLC included, still stops the game;
+    the first real account data in the shim); position 4
+    (`GetCurrentGameLanguage`): the language the official client keeps
+    for the game in its app manifest (no manifest language stops the
+    game; shadow-matched in its only two recorded callers by experiment
+    52); every other position of that object, DLC included, still
+    stops the game;
+  - `SteamUser020`, `021` and `023` position 2 (`GetSteamID`): the
+    account's Steam ID, asked from `rebornd` per call (ADR 0068; confirmed
+    and shadow-matched in three games by experiment 38 for `020` and
+    `023`, in two by experiment 48 for `021`); every other `SteamUser`
+    position still stops the game, and `SteamUser022` has no object yet
+    (not run);
   - callback delivery: `Steam_BGetCallback` and `Steam_FreeLastCallback`
     hand over and free queued callbacks as experiment 19 confirmed;
     nothing fills the queue yet (callback contents must come from
@@ -67,7 +100,9 @@ first two rows are counts from [`coverage.md`](coverage.md).
   - whether the game's DLC are owned;
   - cloud saves: write, read, file size;
   - stats: request at start, store at close; achievement display data;
-  - reading images, an inventory timestamp.
+  - reading images, an inventory timestamp;
+  - the IP country (`GetIPCountry`) and the client's UI language
+    (`GetSteamUILanguage`; Reborn has no UI language setting yet).
 
 ## What is missing, in order
 
@@ -76,7 +111,7 @@ first two rows are counts from [`coverage.md`](coverage.md).
 2. **Real data from Valve.** Ownership, DLC, achievements and cloud must
    come from the user's account through `rebornd`. This touches sign-in
    and the account, so the maintainer decides each step.
-3. **The other 75 positions**, mostly friends, the user's own data (such
+3. **The other 47 open positions** (60 with the games outside the M4 list), mostly friends, the user's own data (such
    as the Steam ID) and controllers. Many of them look the same as other
    functions on Valve's pages or involve account data, so they go slower.
 4. **A real test** on a computer (a virtual machine) where Steam was never

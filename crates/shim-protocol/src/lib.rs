@@ -51,6 +51,16 @@
 //! the account's own Steam ID. A digest of a Steam ID is reversed by trying
 //! every account number, so it is treated like the ID ([`NameDigest`]).
 //!
+//! Version 0.6 hands the account's Steam ID to the shim (ADR 0068,
+//! amending ADR 0055): a shim-mode run sends [`Request::SteamId`] for
+//! `GetSteamID` (`SteamUser020` and `023` position 2, experiment 38) and
+//! gets [`Response::SteamId`] with the Steam ID of the Valve session the
+//! game was launched in, or [`Response::Unavailable`]. Only a daemon of
+//! 0.6 or later knows the request, so the shim sends it only after the
+//! daemon's [`Session::version`] says so ([`Version::has_steam_id`]). The
+//! ID is account data: [`SteamId`] never shows it in `Debug` and has no
+//! `Display`; nobody logs it.
+//!
 //! Persona name comparison (ADR 0056, decision 2): a shadow session may
 //! send [`Request::ComparePersonaName`] with the SHA-256 of the text the
 //! official client returned at `SteamFriends017` position 0
@@ -68,7 +78,7 @@ use serde::{Deserialize, Serialize};
 
 /// The protocol version in [`Request::Hello`]. A daemon refuses a shim
 /// with another major version.
-pub const PROTOCOL_VERSION: Version = Version { major: 0, minor: 5 };
+pub const PROTOCOL_VERSION: Version = Version { major: 0, minor: 6 };
 
 /// A protocol version.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -96,6 +106,12 @@ impl Version {
     /// (added in 0.5, ADR 0063).
     pub fn has_steam_id_comparison(self) -> bool {
         self.major == 0 && self.minor >= 5
+    }
+
+    /// Whether a daemon of this version knows [`Request::SteamId`] (added
+    /// in 0.6, ADR 0068).
+    pub fn has_steam_id(self) -> bool {
+        self.major == 0 && self.minor >= 6
     }
 }
 
@@ -203,6 +219,38 @@ pub enum Request {
         /// little-endian order.
         sha256: NameDigest,
     },
+    /// The account's Steam ID, for `GetSteamID` (ADR 0068). Only on the
+    /// session of a process the daemon launched in shim mode, while it
+    /// runs; a shadow session or any other connection gets
+    /// [`UnavailableReason::NotAllowed`]. Answered with
+    /// [`Response::SteamId`], or [`Response::Unavailable`] (`NotSignedIn`
+    /// when the daemon is signed out, `NotAllowed` when another account is
+    /// signed in now). Added in 0.6.
+    SteamId,
+}
+
+/// The account's 64-bit Steam ID (ADR 0068): a number on the wire, account
+/// data in memory. `Debug` never shows it; there is no `Display`.
+#[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct SteamId(u64);
+
+impl SteamId {
+    /// The Steam ID with this 64-bit value.
+    pub fn new(value: u64) -> Self {
+        Self(value)
+    }
+
+    /// The 64-bit value, only to hand it to the game or to compare it.
+    pub fn get(self) -> u64 {
+        self.0
+    }
+}
+
+impl std::fmt::Debug for SteamId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("SteamId(<redacted>)")
+    }
 }
 
 /// A SHA-256 as 64 lowercase hex digits, of account data: a name (ADR
@@ -263,7 +311,8 @@ impl Request {
             | Request::CancelShadow
             | Request::ShadowHello { .. }
             | Request::ComparePersonaName { .. }
-            | Request::CompareSteamId { .. } => false,
+            | Request::CompareSteamId { .. }
+            | Request::SteamId => false,
         }
     }
 }
@@ -380,6 +429,12 @@ pub enum Response {
     SteamIdCompared {
         /// Whether they are the same.
         matches: bool,
+    },
+    /// The answer to [`Request::SteamId`]: the Steam ID of the Valve
+    /// session the game was launched in (ADR 0068).
+    SteamId {
+        /// The account's Steam ID.
+        steam_id: SteamId,
     },
     /// The daemon cannot give the real answer to a request. The shim never
     /// makes one up (ADR 0055, "Honest failure").
@@ -618,7 +673,7 @@ mod tests {
         let line = encode(&message)?;
         assert_eq!(
             line,
-            "{\"id\":1,\"request\":{\"type\":\"hello\",\"version\":{\"major\":0,\"minor\":5},\"pid\":4242}}\n"
+            "{\"id\":1,\"request\":{\"type\":\"hello\",\"version\":{\"major\":0,\"minor\":6},\"pid\":4242}}\n"
         );
         assert_eq!(decode::<ShimMessage>(&line)?, message);
         Ok(())
@@ -640,7 +695,7 @@ mod tests {
         })?;
         assert_eq!(
             line,
-            "{\"id\":7,\"response\":{\"type\":\"session\",\"version\":{\"major\":0,\"minor\":5},\"app_id\":2143030}}\n"
+            "{\"id\":7,\"response\":{\"type\":\"session\",\"version\":{\"major\":0,\"minor\":6},\"app_id\":2143030}}\n"
         );
         Ok(())
     }
@@ -775,7 +830,7 @@ mod tests {
                     pid: 4242,
                     app_id: 332_950,
                 },
-                "{\"id\":6,\"request\":{\"type\":\"shadow_hello\",\"version\":{\"major\":0,\"minor\":5},\"pid\":4242,\"app_id\":332950}}\n",
+                "{\"id\":6,\"request\":{\"type\":\"shadow_hello\",\"version\":{\"major\":0,\"minor\":6},\"pid\":4242,\"app_id\":332950}}\n",
             ),
         ] {
             let message = ShimMessage { id: 6, request };
@@ -911,6 +966,58 @@ mod tests {
     }
 
     #[test]
+    fn only_0_6_daemons_hand_out_the_steam_id() {
+        assert!(PROTOCOL_VERSION.has_steam_id());
+        assert!(!Version { major: 0, minor: 5 }.has_steam_id());
+        assert!(!Version { major: 1, minor: 6 }.has_steam_id());
+        assert!(Version { major: 0, minor: 7 }.has_steam_id());
+    }
+
+    /// A made-up Steam ID, not anyone's (not even of an individual
+    /// account's shape).
+    const FAKE_STEAM_ID: u64 = 0x0123_4567_89ab_cdef;
+
+    #[test]
+    fn steam_id_messages_round_trip_and_never_show_the_id() -> Result<(), FrameError> {
+        let request = ShimMessage {
+            id: 10,
+            request: Request::SteamId,
+        };
+        let line = encode(&request)?;
+        assert_eq!(line, "{\"id\":10,\"request\":{\"type\":\"steam_id\"}}\n");
+        assert_eq!(decode::<ShimMessage>(&line)?, request);
+        assert!(!Request::SteamId.writes());
+
+        let answer = DaemonMessage::Response {
+            id: 10,
+            response: Response::SteamId {
+                steam_id: SteamId::new(FAKE_STEAM_ID),
+            },
+        };
+        let line = encode(&answer)?;
+        assert_eq!(
+            line,
+            format!(
+                "{{\"id\":10,\"response\":{{\"type\":\"steam_id\",\"steam_id\":{FAKE_STEAM_ID}}}}}\n"
+            )
+        );
+        assert_eq!(decode::<DaemonMessage>(&line)?, answer);
+        // All 64 bits survive the JSON number.
+        assert_eq!(decode::<SteamId>(&u64::MAX.to_string())?.get(), u64::MAX);
+        assert!(
+            decode::<SteamId>(&format!("\"{FAKE_STEAM_ID}\"")).is_err(),
+            "a number, not text"
+        );
+        let shown = format!("{answer:?}");
+        let decimal = FAKE_STEAM_ID.to_string();
+        let hex = format!("{FAKE_STEAM_ID:x}");
+        assert!(!shown.contains(&decimal), "{shown}");
+        assert!(!shown.contains(&hex), "{shown}");
+        assert!(shown.contains("<redacted>"), "{shown}");
+        Ok(())
+    }
+
+    #[test]
     fn only_0_3_daemons_compare_persona_names() {
         assert!(PROTOCOL_VERSION.has_persona_name_comparison());
         assert!(!Version { major: 0, minor: 2 }.has_persona_name_comparison());
@@ -970,6 +1077,7 @@ mod tests {
             Request::CompareSteamId {
                 sha256: NameDigest::from_hex(DIGEST).unwrap_or_else(|| panic!("no digest")),
             },
+            Request::SteamId,
         ] {
             assert!(!request.writes(), "{request:?}");
         }

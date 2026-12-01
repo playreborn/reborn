@@ -16,13 +16,19 @@
 //! - `SteamClient020`, `021`, `023`: positions 0, 2, 9, 12 and the
 //!   per-interface positions (`meanings.md`, experiment 7), and the calls
 //!   at close: 4, 1 and 23 (020, 021) or 22 (023) (experiments 7, 11).
+//!   `SetWarningMessageHook` at 34 (020), 32 (021) and 30 (023)
+//!   (experiment 40, under A1 and A2, confirmed): the hook or NULL is
+//!   accepted and never called (Reborn's choice).
 //! - `SteamClient018` and `019`: positions 0, 2, 9, 12, the per-interface
 //!   positions 5, 6 and 26, 3 `CreateLocalUser` (writes pipe 2 through
 //!   `rdx`, returns user 1, account type 3 only) and the calls at close
 //!   4, 1 and 23, where 23 is false while a pipe is still open
 //!   (`meanings.md`, experiment 24). The shim has no objects for the
-//!   game server pipe, so getters on pipe 2 stop; 7, 34 and 38 stay
-//!   stops.
+//!   game server pipe, so getters on pipe 2 stop. 34
+//!   `SetWarningMessageHook` (experiment 45, under A1 and A2, confirmed):
+//!   the hook or NULL is accepted and never called; 7 `SetLocalIPBinding`
+//!   (experiments 24 and 45, under A1, A2, A3 and A4): the IP and port
+//!   are accepted and ignored (both Reborn's choice). 38 stays a stop.
 //! - `SteamUtils009` and `SteamUtils010` position 9, `GetAppID`
 //!   (`meanings.md`, experiments 3 to 5 and 15, confirmed), and position
 //!   14, `GetCurrentBatteryPower` (experiments 10 and 15, confirmed).
@@ -50,12 +56,30 @@
 //!   game itself only, 2026-11-22): answered with `rebornd`'s
 //!   `AppOwnership` for the session's app (ADR 0055), lowest byte 1 or 0.
 //!   `Unavailable` or a lost daemon (after one reconnect, `session`) is
-//!   never turned into an answer: the process stops. Every other position
-//!   of the object, position 7 (DLC) included, stops. The object is handed
+//!   never turned into an answer: the process stops. Position 4,
+//!   `GetCurrentGameLanguage` (experiment 41, under A1 and A3, confirmed):
+//!   a stable pointer to the language name in the app manifest's
+//!   `UserConfig` -> `language` of the library the game's executable lies
+//!   in, read once per process; no manifest, no language or another shape
+//!   than one lower-case word stops the process (no made-up language).
+//!   Every other position of the object, 6 and 7 included, stops. The object is handed
 //!   out by `CreateInterface` and by every `SteamClient` getter position,
 //!   which hand out by text (recorded for this text: position 12 of 020,
 //!   15 of 021; the `SteamClient023` game asked for `…009`, which has no
 //!   object and stops).
+//! - `SteamUser020`, `SteamUser021` and `SteamUser023` position 2,
+//!   `GetSteamID` (`meanings.md`, experiment 38 (repeat, 2026-12-01) for
+//!   020 and 023, experiment 48 (2026-12-01) for 021, each confirmed under
+//!   A1; shadow mode matched in Dark Deception, Gravitas and A Park Full of
+//!   Cats, then in Baldi's Basics Classic Remastered and HoloCure): writes
+//!   the account's Steam ID, `rebornd`'s `SteamId` answer
+//!   (ADR 0068), as 8 little-endian bytes to the address in `rdx` and
+//!   returns that address, as recorded. No answer from `rebornd` stops the
+//!   process. Every other position of these objects stops; `SteamUser022`
+//!   (not run in experiment 48) has no object. The ID is never
+//!   logged. The 0x44d callback (whose bytes 12..20 experiment 38 also
+//!   confirmed as the account's Steam ID) is still not built: nothing
+//!   turns `StatsReceived` into callbacks yet.
 //! - `Steam_GetAPICallResult` and `Steam_ReleaseThreadLocalMemory`: not
 //!   answered (no confirmed meaning).
 //!

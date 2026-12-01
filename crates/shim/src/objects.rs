@@ -2,8 +2,11 @@
 //! the official client's objects are shaped (`docs/shim/objects.md`, step
 //! 3a). Positions not listed here end the process with a log line.
 
-use std::ffi::{c_char, c_void};
+use std::ffi::{CString, c_char, c_void};
+use std::path::Path;
 use std::sync::{Mutex, OnceLock};
+
+use reborn_formats::app_manifest;
 
 use crate::{log, not_implemented, session, text_arg};
 
@@ -118,6 +121,36 @@ extern "C" fn shutdown_if_all_pipes_closed(_this: *const Object) -> bool {
     true
 }
 
+/// `SetWarningMessageHook`, confirmed "(experiment 40, under A1 and A2)"
+/// at `SteamClient020` 34, `SteamClient021` 32 and `SteamClient023` 30
+/// (`meanings.md`, "`ISteamClient` warning hook" and experiment 40): the
+/// first call passes one of the game's own functions in `rdx` (an
+/// executable address outside `steamclient64`, W1 and W2), a later call
+/// passes NULL. The meaning is from Valve's public `ISteamClient` page
+/// (<https://partner.steamgames.com/doc/api/ISteamClient>), as read for
+/// that experiment: a function pointer, void, "Passing NULL unhooks".
+///
+/// Reborn's choice, not a recording: the hook (or NULL) is accepted,
+/// nothing is returned, nothing is stored and the hook is **never
+/// called**. The page says warnings go to the hook when running under a
+/// debugger and info messages only with `-debug_steamapi`; Reborn does
+/// not emulate that, the shim has no warning messages of its own, and no
+/// recording shows what a hook call would carry. The address is never
+/// read or logged. No shadow-mode entry: there is no result to compare
+/// (LOOP.md step 7). Since experiment 45 also at `SteamClient018` 34 and
+/// `SteamClient019` 34, confirmed "(experiment 45, under A1 and A2)" with
+/// the same recorded shape (one call per run, a function, never NULL so
+/// far). A separate function from `SteamUtils009`'s, so each position
+/// keeps its own provenance.
+extern "C" fn client_set_warning_message_hook(_this: *const Object, _hook: *const c_void) {}
+
+/// Position of `client_set_warning_message_hook` per version
+/// (experiment 40 for 020, 021, 023; experiment 45 for 018 and 019).
+const WARNING_HOOK_020: usize = 34;
+const WARNING_HOOK_021: usize = 32;
+const WARNING_HOOK_023: usize = 30;
+const WARNING_HOOK_018_019: usize = 34;
+
 fn interface_or_stop(version: Option<&str>) -> *mut c_void {
     match version.and_then(interface_for) {
         Some(object) => {
@@ -165,6 +198,7 @@ fn client_020() -> &'static Built {
     OBJECT.get_or_init(|| {
         let mut table = client_table(stubs!("SteamClient020"), USER_INTERFACE_POSITIONS_020);
         add_close_calls(&mut table, 23);
+        table[WARNING_HOOK_020] = client_set_warning_message_hook as *const () as usize;
         Built::new(table)
     })
 }
@@ -174,6 +208,7 @@ fn client_021() -> &'static Built {
     OBJECT.get_or_init(|| {
         let mut table = client_table(stubs!("SteamClient021"), USER_INTERFACE_POSITIONS_021);
         add_close_calls(&mut table, 23);
+        table[WARNING_HOOK_021] = client_set_warning_message_hook as *const () as usize;
         Built::new(table)
     })
 }
@@ -183,6 +218,7 @@ fn client_023() -> &'static Built {
     OBJECT.get_or_init(|| {
         let mut table = client_table(stubs!("SteamClient023"), USER_INTERFACE_POSITIONS_023);
         add_close_calls(&mut table, 22);
+        table[WARNING_HOOK_023] = client_set_warning_message_hook as *const () as usize;
         Built::new(table)
     })
 }
@@ -318,16 +354,46 @@ extern "C" fn get_user_interface_two(
     get_on_first_pipe(pipe, unsafe { text_arg(version) })
 }
 
-/// The confirmed positions of 018 and 019 (experiment 24): 0, 2, 3, 9,
+/// `SetLocalIPBinding` at `SteamClient018` 7 and `SteamClient019` 7,
+/// recorded as "`SetLocalIPBinding` (experiments 24 and 45, under A1, A2,
+/// A3 and A4)" (`meanings.md`, "`SteamClient018` and `019` warning hook
+/// and position 7"). Not a separating observation: with the hook
+/// confirmed at 34, A3 (each page function at most one position per
+/// version) takes `SetWarningMessageHook(null)` off 7, and A4 (a `uint32`
+/// result clears the upper half of `rax`) with the recorded wide `rax`
+/// rules out `GetIPCCallCount`. Recorded shape (experiments 24 and 45):
+/// one call per run, right before 3 (`CreateLocalUser`), `rdx` 0 and a
+/// small `r8` (at most 0xffff). Valve's public `ISteamClient` page
+/// (<https://partner.steamgames.com/doc/api/ISteamClient>, read again
+/// 2026-12-01): `void SetLocalIPBinding( uint32 unIP, uint16 usPort )`,
+/// "Set the local IP and Port to bind to.", so no result; the wide `rax`
+/// recorded is a leftover.
+///
+/// Reborn's choice, not a recording: the IP and port are accepted and
+/// ignored, nothing is returned or stored. Reborn does not bind sockets
+/// for the game and the shim has no game server connection to bind; no
+/// recording shows what the official client does with the values. The
+/// page's "must be set before calling CreateLocalUser" is a rule for the
+/// caller and is not checked. No shadow-mode entry: there is no result to
+/// compare (LOOP.md step 7).
+extern "C" fn set_local_ip_binding(_this: *const Object, _ip: u32, _port: u16) {}
+
+/// Position of `set_local_ip_binding` in 018 and 019 (experiment 45).
+const LOCAL_IP_BINDING_018_019: usize = 7;
+
+/// The confirmed positions of 018 and 019: from experiment 24 0, 2, 3, 9,
 /// 12, the per-interface getters 5, 6 and 26 (26 recorded only in 019,
-/// confirmed for both by the plan), and the calls at close 4, 1, 23.
-/// Positions 7, 34 and 38 stay stops (narrowed, candidate, objects).
+/// confirmed for both by the plan), and the calls at close 4, 1, 23; from
+/// experiment 45 7 (`SetLocalIPBinding`) and 34 (`SetWarningMessageHook`).
+/// Position 38 stays a stop (objects, no page function).
 fn client_two_pipes(mut table: [usize; SLOTS]) -> [usize; SLOTS] {
     table[0] = create_steam_pipe_two as *const () as usize;
     table[1] = release_steam_pipe_two as *const () as usize;
     table[2] = connect_to_global_user as *const () as usize;
     table[3] = create_local_user as *const () as usize;
     table[4] = release_user as *const () as usize;
+    table[LOCAL_IP_BINDING_018_019] = set_local_ip_binding as *const () as usize;
+    table[WARNING_HOOK_018_019] = client_set_warning_message_hook as *const () as usize;
     table[9] = get_utils_interface_two as *const () as usize;
     for position in [5, 6, 12, 26] {
         table[position] = get_user_interface_two as *const () as usize;
@@ -530,14 +596,178 @@ extern "C" fn is_subscribed(_this: *const Object) -> u8 {
     }
 }
 
-/// Only position 0 is answered. Positions 7 (`BIsDlcInstalled` or
-/// `BIsSubscribedApp`), 6 and 4 are not confirmed as one meaning or not
-/// shadowed yet (ADR 0055 stage 2), and stay stubs that stop the game.
+/// Reborn's answer to `GetCurrentGameLanguage` for the game whose
+/// executable is `game_file` and whose app is `app_id`: the app manifest's
+/// `UserConfig` -> `language`, the language the official client starts the
+/// game in (`meanings.md`, experiment 41, assumption A3).
+///
+/// The manifest is the one of the library the executable lies in
+/// (`<library>/steamapps/appmanifest_<app_id>.acf`); its `appid` and its
+/// `installdir` must be the game's (`reborn_formats::app_manifest::
+/// game_language`). The result must be what experiment 41 recorded (L2):
+/// one name of lower-case letters `a`-`z` only. Anything else (no such
+/// library, no or another manifest, no language, a different shape) is an
+/// error with the reason: no recorded behaviour says what the official
+/// client answers then, so no language is made up. Manifests Reborn writes
+/// have an empty `UserConfig`, so a game Reborn installed has no answer
+/// until Reborn keeps a language setting itself.
+///
+/// The observation proxy's shadow entry (`crates/shim-observe`,
+/// `Shadow::GameLanguage`) takes the same steps; change both together.
+pub(crate) fn game_language(game_file: &Path, app_id: u32) -> Result<String, String> {
+    let language = app_manifest::game_language(game_file, app_id).map_err(|e| e.to_string())?;
+    if language.is_empty() || !language.bytes().all(|byte| byte.is_ascii_lowercase()) {
+        return Err("the manifest language is not one lower-case word".to_owned());
+    }
+    Ok(language)
+}
+
+/// `GetCurrentGameLanguage`, position 4, confirmed (experiment 41, under
+/// A1 and A3): a pointer to a NUL-terminated language name. The recorded
+/// result pointed into the official client's image and was the same in
+/// every call (a static text, `meanings.md`); Reborn's text is computed
+/// once per process ([`game_language`]) and kept for the process lifetime,
+/// so the pointer stays valid and the same. The function takes no
+/// arguments; the leftovers in `rdx`, `r8` and `r9` are not read. Without
+/// an answer the process stops with the reason.
+extern "C" fn current_game_language(_this: *const Object) -> *const c_char {
+    static LANGUAGE: OnceLock<Result<CString, String>> = OnceLock::new();
+    let Some(app_id) = session::get().map(|session| session.app_id) else {
+        not_implemented("STEAMAPPS_INTERFACE_VERSION008 position 4 without a session");
+    };
+    let language = LANGUAGE.get_or_init(|| {
+        let game_file = std::env::current_exe()
+            .map_err(|error| format!("the game's path is not known ({})", error.kind()))?;
+        let language = game_language(&game_file, app_id)?;
+        // `game_language` lets only `a`-`z` through, so there is no NUL.
+        CString::new(language).map_err(|_| "the language holds a NUL".to_owned())
+    });
+    match language {
+        Ok(language) => language.as_ptr(),
+        Err(why) => not_implemented(&format!(
+            "STEAMAPPS_INTERFACE_VERSION008 position 4 (GetCurrentGameLanguage): {why}"
+        )),
+    }
+}
+
+/// Positions 0 (`BIsSubscribed`) and 4 (`GetCurrentGameLanguage`) are
+/// answered. Positions 7 (`BIsDlcInstalled` or `BIsSubscribedApp`) and 6
+/// are not confirmed as one meaning (ADR 0055 stage 2), and stay stubs
+/// that stop the game.
 fn apps_008() -> &'static Built {
     static OBJECT: OnceLock<Built> = OnceLock::new();
     OBJECT.get_or_init(|| {
         let mut table = stubs!("STEAMAPPS_INTERFACE_VERSION008");
         table[0] = is_subscribed as *const () as usize;
+        table[4] = current_game_language as *const () as usize;
+        Built::new(table)
+    })
+}
+
+// ---- SteamUser020, 021 and 023 (meanings.md, experiments 38 and 48) ----
+
+/// The Steam ID `GetSteamID` writes, given the daemon's protocol version
+/// and a way to ask it: `Ok` only with `rebornd`'s `SteamId` answer (ADR
+/// 0068). A daemon older than 0.6 is not asked (it would close the
+/// connection on the unknown line); `Unavailable` (signed out, another
+/// account, not this session's business), any other response and a failed
+/// request are never turned into an ID (ADR 0055, "Honest failure"): the
+/// `Err` says why, for the stop line. Neither side ever holds the ID in
+/// the `Err`.
+pub(crate) fn steam_id_for(
+    version: reborn_shim_protocol::Version,
+    ask: impl FnOnce() -> Result<reborn_shim_protocol::Response, session::RequestError>,
+) -> Result<u64, String> {
+    use reborn_shim_protocol::Response;
+    if !version.has_steam_id() {
+        return Err(format!(
+            "rebornd speaks protocol {}.{}, the Steam ID needs 0.6",
+            version.major, version.minor
+        ));
+    }
+    match ask() {
+        Ok(Response::SteamId { steam_id }) => Ok(steam_id.get()),
+        Ok(Response::Unavailable { reason }) => Err(format!("rebornd has no answer ({reason:?})")),
+        Ok(_) => Err("rebornd answered something else".to_owned()),
+        Err(error) => Err(error.to_string()),
+    }
+}
+
+/// `GetSteamID`, `SteamUser020`, `SteamUser021` and `SteamUser023`
+/// position 2. `020` and `023` are confirmed as "`GetSteamID` (experiment
+/// 38, under A1)" (`meanings.md`, experiment 38 (repeat, 2026-12-01):
+/// matched in Dark Deception and Gravitas on `020` and A Park Full of Cats
+/// on `023`); `021` as "`GetSteamID` (experiment 48, under A1)"
+/// (`meanings.md`, experiment 48, 2026-12-01: experiment 38's predictions,
+/// matched in Baldi's Basics Classic Remastered and HoloCure - Save the
+/// Fans!). The meaning is from Valve's public `ISteamUser` page
+/// (<https://partner.steamgames.com/doc/api/ISteamUser>, as read for those
+/// experiments): "the Steam ID of the account currently logged into the
+/// Steam client", returned as a class.
+///
+/// The recorded shape (all 554 recorded calls, `meanings.md`, "The
+/// account's Steam ID: `SteamUser` position 2 and callback 0x44d", and the
+/// 19 recorded calls on `021` and `022` of experiment 48's plan): `rcx` is
+/// the object, `rdx` an 8-byte aligned address on the game's stack, and
+/// the result is that same address. Experiments 38 and 48 found the
+/// account's Steam ID in the 8 bytes there right after the call, as a
+/// little-endian 64-bit number (their assumption A2). So the shim writes
+/// the 8 bytes of the ID to the address in `rdx` and returns that address;
+/// `r8` and `r9` were never used and are not taken.
+///
+/// The ID is `rebornd`'s `SteamId` answer (ADR 0068): the Steam ID of the
+/// Valve session the game was launched in, asked per call, never cached
+/// and never logged. No answer stops the game; so do a null address and a
+/// daemon older than protocol 0.6. `SteamUser022` position 2 is the same
+/// candidate but was not run (experiment 48, "not run"): no object.
+extern "C" fn get_steam_id(_this: *const Object, out: *mut u64) -> *mut u64 {
+    if out.is_null() {
+        not_implemented("SteamUser020/021/023 position 2 (GetSteamID) with a null result address");
+    }
+    let Some(version) = session::get().map(|session| session.version) else {
+        not_implemented("SteamUser020/021/023 position 2 (GetSteamID) without a session");
+    };
+    let steam_id = match steam_id_for(version, || {
+        session::request(reborn_shim_protocol::Request::SteamId)
+    }) {
+        Ok(steam_id) => steam_id,
+        Err(why) => not_implemented(&format!(
+            "SteamUser020/021/023 position 2 (GetSteamID): {why}"
+        )),
+    };
+    // SAFETY: `out` is not null; in every recorded call it was the address
+    // of 8 writable bytes on the caller's stack that the caller read the
+    // Steam ID from after the return (experiments 38 and 48). An unaligned write
+    // needs no alignment.
+    unsafe { out.write_unaligned(steam_id) };
+    out
+}
+
+fn user_020() -> &'static Built {
+    static OBJECT: OnceLock<Built> = OnceLock::new();
+    OBJECT.get_or_init(|| {
+        let mut table = stubs!("SteamUser020");
+        table[2] = get_steam_id as *const () as usize;
+        Built::new(table)
+    })
+}
+
+/// `SteamUser021`: only position 2 (experiment 48); every other position
+/// stops the game.
+fn user_021() -> &'static Built {
+    static OBJECT: OnceLock<Built> = OnceLock::new();
+    OBJECT.get_or_init(|| {
+        let mut table = stubs!("SteamUser021");
+        table[2] = get_steam_id as *const () as usize;
+        Built::new(table)
+    })
+}
+
+fn user_023() -> &'static Built {
+    static OBJECT: OnceLock<Built> = OnceLock::new();
+    OBJECT.get_or_init(|| {
+        let mut table = stubs!("SteamUser023");
+        table[2] = get_steam_id as *const () as usize;
         Built::new(table)
     })
 }
@@ -556,6 +786,9 @@ pub fn known_interfaces() -> &'static [&'static str] {
         "SteamController007",
         "SteamController008",
         "SteamInput006",
+        "SteamUser020",
+        "SteamUser021",
+        "SteamUser023",
     ]
 }
 
@@ -577,6 +810,9 @@ fn built_for(version: &str) -> Option<&'static Built> {
         "SteamController007" => controller_007(),
         "SteamController008" => controller_008(),
         "SteamInput006" => input_006(),
+        "SteamUser020" => user_020(),
+        "SteamUser021" => user_021(),
+        "SteamUser023" => user_023(),
         _ => return None,
     };
     Some(built)
@@ -604,7 +840,10 @@ mod tests {
         }
         assert!(interface_for("SteamClient017").is_none());
         assert!(interface_for("SteamUtils008").is_none());
-        assert!(interface_for("SteamUser023").is_none());
+        assert!(
+            interface_for("SteamUser022").is_none(),
+            "SteamUser022 position 2 was not run (experiment 48)"
+        );
         assert!(
             interface_for("STEAMAPPS_INTERFACE_VERSION009").is_none(),
             "009 (asked by the SteamClient023 game) has no confirmed meaning"
@@ -696,6 +935,73 @@ mod tests {
     }
 
     #[test]
+    fn steam_clients_accept_the_warning_hook_and_never_call_it() {
+        static CALLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        // Any executable function of the "game"; the hook's arguments
+        // were never recorded, so this claims no shape.
+        extern "C" fn hook() {
+            CALLED.store(true, std::sync::atomic::Ordering::SeqCst);
+        }
+        for (version, position) in [
+            ("SteamClient020", 34),
+            ("SteamClient021", 32),
+            ("SteamClient023", 30),
+            ("SteamClient018", 34),
+            ("SteamClient019", 34),
+        ] {
+            assert_eq!(
+                slot_of(version, position),
+                client_set_warning_message_hook as *const () as usize,
+                "{version} {position}"
+            );
+            // SAFETY: the position holds `client_set_warning_message_hook`,
+            // with this signature.
+            let set: extern "C" fn(*const Object, *const c_void) =
+                unsafe { std::mem::transmute(slot_of(version, position)) };
+            let client = object(version).cast::<Object>().cast_const();
+            // A function first, then NULL, as recorded (experiment 40;
+            // 018 and 019 made only the first call in experiment 45, NULL
+            // is accepted there as the page's "Passing NULL will unhook").
+            set(client, hook as *const () as *const c_void);
+            set(client, std::ptr::null());
+        }
+        assert!(!CALLED.load(std::sync::atomic::Ordering::SeqCst));
+    }
+
+    #[test]
+    fn client_warning_hook_is_only_at_the_confirmed_positions() {
+        let hook = client_set_warning_message_hook as *const () as usize;
+        for (version, confirmed) in [
+            ("SteamClient020", Some(34)),
+            ("SteamClient021", Some(32)),
+            ("SteamClient023", Some(30)),
+            ("SteamClient018", Some(34)),
+            ("SteamClient019", Some(34)),
+            ("SteamUtils009", None),
+            ("SteamUtils010", None),
+        ] {
+            for position in (0..SLOTS).filter(|&p| Some(p) != confirmed) {
+                assert_ne!(slot_of(version, position), hook, "{version} {position}");
+            }
+        }
+        for version in [
+            "SteamClient018",
+            "SteamClient019",
+            "SteamClient020",
+            "SteamClient021",
+            "SteamClient023",
+        ] {
+            for position in 0..SLOTS {
+                assert_ne!(
+                    slot_of(version, position),
+                    set_warning_message_hook as *const () as usize,
+                    "{version} {position}: the SteamUtils009 function"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn two_pipe_clients_have_only_the_confirmed_positions() {
         let implemented = [
             (0, create_steam_pipe_two as *const () as usize),
@@ -705,10 +1011,12 @@ mod tests {
             (4, release_user as *const () as usize),
             (5, get_user_interface_two as *const () as usize),
             (6, get_user_interface_two as *const () as usize),
+            (7, set_local_ip_binding as *const () as usize),
             (9, get_utils_interface_two as *const () as usize),
             (12, get_user_interface_two as *const () as usize),
             (23, shutdown_if_all_pipes_closed_two as *const () as usize),
             (26, get_user_interface_two as *const () as usize),
+            (34, client_set_warning_message_hook as *const () as usize),
         ];
         for version in ["SteamClient018", "SteamClient019"] {
             for (position, function) in implemented {
@@ -724,6 +1032,28 @@ mod tests {
             }
         }
         assert_ne!(object("SteamClient018"), object("SteamClient019"));
+    }
+
+    /// `SetLocalIPBinding` is only at 7 of 018 and 019 (experiment 45);
+    /// no other `SteamClient` version has it.
+    #[test]
+    fn local_ip_binding_is_only_at_018_and_019_position_7() {
+        let binding = set_local_ip_binding as *const () as usize;
+        for (version, confirmed) in [
+            ("SteamClient018", Some(7)),
+            ("SteamClient019", Some(7)),
+            ("SteamClient020", None),
+            ("SteamClient021", None),
+            ("SteamClient023", None),
+        ] {
+            for position in 0..SLOTS {
+                assert_eq!(
+                    slot_of(version, position) == binding,
+                    Some(position) == confirmed,
+                    "{version} {position}"
+                );
+            }
+        }
     }
 
     /// The whole recorded sequence of experiment 24 on both versions:
@@ -742,6 +1072,10 @@ mod tests {
                     std::mem::transmute(slot_of(version, 2));
                 let local_user: extern "C" fn(*const Object, *mut i32, i32) -> i32 =
                     std::mem::transmute(slot_of(version, 3));
+                let warning_hook: extern "C" fn(*const Object, *const c_void) =
+                    std::mem::transmute(slot_of(version, 34));
+                let ip_binding: extern "C" fn(*const Object, u32, u16) =
+                    std::mem::transmute(slot_of(version, 7));
                 let utils: extern "C" fn(*const Object, i32, *const c_char) -> *mut c_void =
                     std::mem::transmute(slot_of(version, 9));
                 let generic: extern "C" fn(*const Object, i32, i32, *const c_char) -> *mut c_void =
@@ -758,12 +1092,19 @@ mod tests {
                 assert_eq!((p, u), (1, 1), "{version}");
                 let text = c"SteamUtils009";
                 assert_eq!(utils(client, p, text.as_ptr()), object("SteamUtils009"));
+                // 34 right after 9, with one of the game's functions
+                // (experiments 24 and 45); the hook is never called.
+                extern "C" fn hook() {}
+                warning_hook(client, hook as *const () as *const c_void);
                 assert_eq!(
                     generic(client, 0, p, text.as_ptr()),
                     object("SteamUtils009"),
                     "user 0, as recorded"
                 );
 
+                // 7 right before 3, `rdx` 0 and the recorded small `r8`
+                // (experiments 24 and 45); accepted and ignored.
+                ip_binding(client, 0, 0x1e62);
                 let mut q = 0i32;
                 let v = local_user(client, &mut q, 3);
                 assert_eq!((q, v), (2, 1), "{version}");
@@ -977,20 +1318,107 @@ mod tests {
     }
 
     #[test]
-    fn apps_008_answers_only_position_0() {
+    fn apps_008_answers_only_positions_0_and_4() {
         let subscribed = is_subscribed as *const () as usize;
+        let language = current_game_language as *const () as usize;
         assert_eq!(slot_of("STEAMAPPS_INTERFACE_VERSION008", 0), subscribed);
-        for position in 1..SLOTS {
+        assert_eq!(slot_of("STEAMAPPS_INTERFACE_VERSION008", 4), language);
+        for position in (1..SLOTS).filter(|&position| position != 4) {
             let slot = slot_of("STEAMAPPS_INTERFACE_VERSION008", position);
             assert_ne!(slot, subscribed, "position {position}");
+            assert_ne!(slot, language, "position {position}");
             assert_ne!(slot, 0, "position {position}");
         }
+    }
+
+    /// The tests that replace the shim's one link to `rebornd` take turns.
+    static LINK_TESTS: Mutex<()> = Mutex::new(());
+
+    /// A library in the temp folder with one game, `Game` of app 588430,
+    /// whose manifest is `manifest`; returns the library and the path of
+    /// the game's executable (not created).
+    fn library_with(
+        name: &str,
+        manifest: Option<&str>,
+    ) -> (std::path::PathBuf, std::path::PathBuf) {
+        let library = std::env::temp_dir().join(format!(
+            "reborn-shim-language-{name}-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&library);
+        let game = library.join("steamapps").join("common").join("Game");
+        std::fs::create_dir_all(&game).unwrap();
+        if let Some(manifest) = manifest {
+            std::fs::write(
+                library.join("steamapps").join("appmanifest_588430.acf"),
+                manifest,
+            )
+            .unwrap();
+        }
+        (library, game.join("bin").join("game.exe"))
+    }
+
+    fn manifest(app_id: u32, install_dir: &str, user_config: &str) -> String {
+        format!(
+            "\"AppState\"\n{{\n\t\"appid\"\t\t\"{app_id}\"\n\t\"installdir\"\t\t\"{install_dir}\"\n\t\"UserConfig\"\n\t{{\n{user_config}\t}}\n}}\n"
+        )
+    }
+
+    #[test]
+    fn game_language_is_the_manifest_language() {
+        let text = manifest(588_430, "game", "\t\t\"language\"\t\t\"german\"\n");
+        let (library, exe) = library_with("ok", Some(&text));
+        assert_eq!(game_language(&exe, 588_430), Ok("german".to_owned()));
+        let _ = std::fs::remove_dir_all(library);
+    }
+
+    #[test]
+    fn game_language_is_never_made_up() {
+        let language = "\t\t\"language\"\t\t\"german\"\n";
+        let cases = [
+            ("none", Some(manifest(588_430, "Game", ""))),
+            ("other-app", Some(manifest(4_301_370, "Game", language))),
+            ("other-dir", Some(manifest(588_430, "Other", language))),
+            (
+                "list",
+                Some(manifest(
+                    588_430,
+                    "Game",
+                    "\t\t\"language\"\t\t\"english,german\"\n",
+                )),
+            ),
+            (
+                "upper",
+                Some(manifest(
+                    588_430,
+                    "Game",
+                    "\t\t\"language\"\t\t\"German\"\n",
+                )),
+            ),
+            ("broken", Some("\"AppState\"\n{\n".to_owned())),
+            ("missing", None),
+        ];
+        for (name, text) in cases {
+            let (library, exe) = library_with(name, text.as_deref());
+            assert!(game_language(&exe, 588_430).is_err(), "{name}");
+            let _ = std::fs::remove_dir_all(library);
+        }
+        let outside = std::env::temp_dir()
+            .join("reborn-shim-no-library")
+            .join("game.exe");
+        assert_eq!(
+            game_language(&outside, 588_430),
+            Err("the game does not lie below steamapps/common".to_owned())
+        );
     }
 
     #[test]
     fn is_subscribed_asks_rebornd_for_the_session_app() {
         use crate::session::fake::{Fake, Reply};
         use reborn_shim_protocol::{Request, Response};
+        let _turn = LINK_TESTS
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         // The same app as `get_app_id_answers_from_the_session`: the
         // session is set once per test process.
         session::set_for_test(Session {
@@ -1018,6 +1446,147 @@ mod tests {
                 "{\"id\":2,\"request\":{\"type\":\"app_ownership\",\"app_id\":2143030}}
 "
             ]]
+        );
+    }
+
+    /// A made-up Steam ID, not anyone's (not even of an individual
+    /// account's shape).
+    const FAKE_STEAM_ID: u64 = 0x0123_4567_89ab_cdef;
+
+    #[test]
+    fn user_objects_answer_only_position_2() {
+        let steam_id = get_steam_id as *const () as usize;
+        for version in ["SteamUser020", "SteamUser021", "SteamUser023"] {
+            assert_eq!(slot_of(version, 2), steam_id, "{version}");
+            for position in (0..SLOTS).filter(|&p| p != 2) {
+                let slot = slot_of(version, position);
+                assert_ne!(slot, steam_id, "{version} {position} must stay a stop");
+                assert_ne!(slot, 0, "{version} {position}");
+            }
+        }
+        assert_ne!(object("SteamUser020"), object("SteamUser023"));
+        assert_ne!(object("SteamUser020"), object("SteamUser021"));
+        assert_ne!(object("SteamUser021"), object("SteamUser023"));
+    }
+
+    /// The getters hand the user objects out by text, at the positions
+    /// `objects.md` recorded: 5 and 12 of `SteamClient020` and `023`. The
+    /// getters of 018 and 019 hand out by text too (experiment 24); which
+    /// of them Gravitas and Dark Deception use for `SteamUser020` is not
+    /// written down, so position 5 here only shows the by-text rule.
+    /// `SteamUser021`: Baldi's Basics Classic Remastered asked for it at
+    /// `SteamClient020` position 5 (`objects.md`, stage 3), and in every
+    /// recorded run of experiment 48's games that call came right before
+    /// position 2 (`meanings.md`, experiment 48, "What is recorded").
+    #[test]
+    fn getters_hand_out_the_user_objects() {
+        for (client, position, user) in [
+            ("SteamClient020", 5, c"SteamUser020"),
+            ("SteamClient020", 12, c"SteamUser020"),
+            ("SteamClient020", 5, c"SteamUser021"),
+            ("SteamClient023", 5, c"SteamUser023"),
+            ("SteamClient023", 12, c"SteamUser023"),
+            ("SteamClient018", 5, c"SteamUser020"),
+            ("SteamClient019", 5, c"SteamUser020"),
+        ] {
+            // SAFETY: the position holds a per-interface getter with this
+            // signature (`client_table`, `client_two_pipes`).
+            let get: extern "C" fn(*const Object, i32, i32, *const c_char) -> *mut c_void =
+                unsafe { std::mem::transmute(slot_of(client, position)) };
+            let handed = get(object(client).cast(), 1, 1, user.as_ptr());
+            let text = user.to_str().unwrap_or_default();
+            assert_eq!(handed, object(text), "{client} {position}");
+        }
+    }
+
+    #[test]
+    fn steam_id_comes_only_from_rebornds_answer() {
+        use reborn_shim_protocol::{Response, SteamId, UnavailableReason, Version};
+        let answer = || {
+            Ok(Response::SteamId {
+                steam_id: SteamId::new(FAKE_STEAM_ID),
+            })
+        };
+        assert_eq!(steam_id_for(PROTOCOL_VERSION, answer), Ok(FAKE_STEAM_ID));
+        // A 0.5 daemon is not asked at all.
+        let older = Version { major: 0, minor: 5 };
+        let why = steam_id_for(older, || panic!("a 0.5 daemon must not be asked"));
+        assert_eq!(
+            why,
+            Err("rebornd speaks protocol 0.5, the Steam ID needs 0.6".to_owned())
+        );
+        for reason in [
+            UnavailableReason::NotSignedIn,
+            UnavailableReason::Offline,
+            UnavailableReason::NotAllowed,
+            UnavailableReason::TooLarge,
+            UnavailableReason::NotReceived,
+        ] {
+            assert!(
+                steam_id_for(PROTOCOL_VERSION, || Ok(Response::Unavailable { reason })).is_err(),
+                "{reason:?}"
+            );
+        }
+        for response in [
+            Response::Accepted,
+            Response::Ownership { owned: true },
+            Response::SteamIdCompared { matches: true },
+        ] {
+            assert!(steam_id_for(PROTOCOL_VERSION, || Ok(response.clone())).is_err());
+        }
+        for error in [
+            session::RequestError::TimedOut,
+            session::RequestError::NoSession,
+            session::RequestError::OutOfStep("test"),
+        ] {
+            let why = steam_id_for(PROTOCOL_VERSION, || Err(error));
+            assert!(why.is_err());
+        }
+    }
+
+    /// The recorded shape: `rdx` points to 8 bytes on the caller's stack,
+    /// the result is that address, and the bytes there are the ID as a
+    /// little-endian 64-bit number (experiments 38 and 48).
+    #[test]
+    fn get_steam_id_writes_rebornds_id_where_rdx_points_and_returns_it() {
+        use crate::session::fake::{Fake, Reply};
+        use reborn_shim_protocol::{Request, Response, SteamId};
+        let _turn = LINK_TESTS
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        // The same session as the other tests: it is set once per process.
+        session::set_for_test(Session {
+            version: PROTOCOL_VERSION,
+            app_id: 2_143_030,
+        });
+        let fake = Fake::new(|message| match message.request {
+            Request::SteamId => Some(Reply::Response(Response::SteamId {
+                steam_id: SteamId::new(FAKE_STEAM_ID),
+            })),
+            Request::Hello { .. } => None,
+            _ => Some(Reply::Broken),
+        });
+        let mut link = session::Link::new(fake.opener(), std::time::Duration::from_secs(30));
+        assert!(matches!(link.start(), Ok(Some(_))));
+        session::set_link_for_test(link);
+        for version in ["SteamUser020", "SteamUser021", "SteamUser023"] {
+            // SAFETY: position 2 holds `get_steam_id`, with this signature.
+            let get: extern "C" fn(*const Object, *mut u64) -> *mut u64 =
+                unsafe { std::mem::transmute(slot_of(version, 2)) };
+            let mut slot = 0xeeee_eeee_eeee_eeee_u64;
+            let out: *mut u64 = &mut slot;
+            let result = get(object(version).cast(), out);
+            assert_eq!(result, out, "{version}: the result is the address rdx held");
+            assert_eq!(slot.to_le_bytes(), FAKE_STEAM_ID.to_le_bytes(), "{version}");
+        }
+        assert_eq!(
+            fake.requests(),
+            [[
+                "{\"id\":2,\"request\":{\"type\":\"steam_id\"}}\n",
+                "{\"id\":3,\"request\":{\"type\":\"steam_id\"}}\n",
+                "{\"id\":4,\"request\":{\"type\":\"steam_id\"}}\n",
+            ]],
+            "asked per call, never cached"
         );
     }
 }

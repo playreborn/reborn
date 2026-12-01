@@ -14,8 +14,8 @@
       "CreateLocalUser"
     ],
     "7": [
-      "candidate",
-      "narrowed: SetLocalIPBinding or SetWarningMessageHook(null) (experiment 24)"
+      "confirmed",
+      "SetLocalIPBinding (experiments 24 and 45, under A1, A2, A3 and A4)"
     ],
     "9": [
       "confirmed",
@@ -54,8 +54,8 @@
       "BShutdownIfAllPipesClosed"
     ],
     "34": [
-      "candidate",
-      "SetWarningMessageHook"
+      "confirmed",
+      "SetWarningMessageHook (experiment 45, under A1 and A2)"
     ]
   },
   "SteamClient019": {
@@ -72,8 +72,8 @@
       "CreateLocalUser"
     ],
     "7": [
-      "candidate",
-      "narrowed: SetLocalIPBinding or SetWarningMessageHook(null) (experiment 24)"
+      "confirmed",
+      "SetLocalIPBinding (experiments 24 and 45, under A1, A2, A3 and A4)"
     ],
     "9": [
       "confirmed",
@@ -112,8 +112,8 @@
       "BShutdownIfAllPipesClosed"
     ],
     "34": [
-      "candidate",
-      "SetWarningMessageHook"
+      "confirmed",
+      "SetWarningMessageHook (experiment 45, under A1 and A2)"
     ]
   },
   "SteamClient020": {
@@ -146,8 +146,8 @@
       "BShutdownIfAllPipesClosed"
     ],
     "34": [
-      "candidate",
-      "SetWarningMessageHook"
+      "confirmed",
+      "SetWarningMessageHook (experiment 40, under A1 and A2)"
     ],
     "*interface": [
       "confirmed",
@@ -188,8 +188,8 @@
       "BShutdownIfAllPipesClosed"
     ],
     "32": [
-      "candidate",
-      "SetWarningMessageHook"
+      "confirmed",
+      "SetWarningMessageHook (experiment 40, under A1 and A2)"
     ]
   },
   "SteamClient023": {
@@ -210,8 +210,8 @@
       "GetISteamGenericInterface"
     ],
     "30": [
-      "candidate",
-      "SetWarningMessageHook"
+      "confirmed",
+      "SetWarningMessageHook (experiment 40, under A1 and A2)"
     ],
     "*interface": [
       "confirmed",
@@ -268,6 +268,18 @@
     "13": [
       "confirmed",
       "GetAPICallResult"
+    ],
+    "4": [
+      "confirmed",
+      "GetIPCountry (experiment 51, under A1)"
+    ],
+    "23": [
+      "confirmed",
+      "GetSteamUILanguage (experiment 51, under A1)"
+    ],
+    "17": [
+      "candidate",
+      "narrowed: BOverlayNeedsPresent, InitFilterText, IsOverlayEnabled, GetConnectedUniverse, GetSteamHardwareDefaultConfig or a void call with a leftover 1 (experiment 51; no separating experiment)"
     ]
   },
   "STEAMAPPS_INTERFACE_VERSION008": {
@@ -284,8 +296,8 @@
       "BIsSubscribedApp or BIsAppInstalled"
     ],
     "4": [
-      "candidate",
-      "GetCurrentGameLanguage or GetAvailableGameLanguages"
+      "confirmed",
+      "GetCurrentGameLanguage (experiment 41, under A1 and A3)"
     ]
   },
   "STEAMREMOTESTORAGE_INTERFACE_VERSION014": {
@@ -303,7 +315,7 @@
     ],
     "13": [
       "candidate",
-      "FileExists, FilePersisted or FileForget"
+      "FileExists, FilePersisted or FileForget; not ruled out: GetSyncPlatforms, FileWriteStreamOpen, SetSyncPlatforms (no separating experiment, loop iteration 25)"
     ]
   },
   "STEAMUSERSTATS_INTERFACE_VERSION011": {
@@ -369,13 +381,13 @@
     ],
     "12": [
       "candidate",
-      "narrowed: GetVoiceOptimalSampleRate (experiment 18)"
+      "narrowed: GetVoiceOptimalSampleRate (experiment 18; no separating experiment, loop iteration 31)"
     ]
   },
   "SteamUser021": {
     "2": [
-      "candidate",
-      "GetSteamID"
+      "confirmed",
+      "GetSteamID (experiment 48, under A1)"
     ],
     "1": [
       "candidate",
@@ -399,7 +411,7 @@
     ],
     "12": [
       "candidate",
-      "narrowed: GetVoiceOptimalSampleRate (experiment 26)"
+      "narrowed: GetVoiceOptimalSampleRate (experiment 26; no separating experiment, loop iteration 31)"
     ]
   },
   "STEAMUSERSTATS_INTERFACE_VERSION012": {
@@ -409,11 +421,11 @@
     ],
     "10": [
       "candidate",
-      "narrowed: StoreStats or ResetAllStats (experiment 13)"
+      "narrowed: StoreStats, ResetAllStats or GetTrophySpaceRequiredBeforeInstall (experiment 13, corrected by the experiment 46 plan)"
     ],
     "6": [
       "candidate",
-      "GetAchievement, GetStat, GetGlobalStat or GetAchievementAchievedPercent (or a name-only write)"
+      "narrowed: GetAchievement or a function that writes nothing at r8 (experiment 43)"
     ],
     "14": [
       "confirmed",
@@ -433,9 +445,17 @@
     ]
   },
   "STEAMUSERSTATS_INTERFACE_VERSION013": {
+    "1": [
+      "candidate",
+      "narrowed: GetStat (experiment 39)"
+    ],
+    "3": [
+      "candidate",
+      "narrowed: SetStat (experiment 39)"
+    ],
     "5": [
       "candidate",
-      "GetAchievement, GetStat, GetGlobalStat or GetAchievementAchievedPercent (or a name-only write)"
+      "narrowed: GetAchievement, GetStat or a function that writes nothing at r8 (experiment 43)"
     ],
     "9": [
       "confirmed",
@@ -458,14 +478,18 @@
       "UploadLeaderboardScore (experiment 32, under A2)"
     ],
     "37": [
-      "candidate",
-      "narrowed: RequestGlobalStats, RequestGlobalAchievementPercentages or AttachLeaderboardUGC (recorded call results; no experiment yet)"
+      "confirmed",
+      "RequestGlobalStats (experiment 44, under A1 and W1 to W3)"
+    ],
+    "39": [
+      "confirmed",
+      "GetGlobalStat (experiment 44, under A1 and W1 to W3; overload not separated)"
     ]
   },
   "SteamInput001": {
     "2": [
       "candidate",
-      "narrowed: a RunFrame-like per-frame call (experiment 16)"
+      "narrowed: a RunFrame-like per-frame call (experiment 16; no separating experiment, loop iteration 34)"
     ]
   },
   "SteamFriends017": {
@@ -501,19 +525,19 @@
   "STEAMINVENTORY_INTERFACE_V003": {
     "6": [
       "candidate",
-      "GetAllItems, GrantPromoItems, TriggerItemDrop or AddPromoItem (writes a result handle) (experiment 34: H3 mismatched in Cave Crawlers)"
+      "GetAllItems, GrantPromoItems, TriggerItemDrop or AddPromoItem (writes a result handle) (experiment 34: H3 mismatched in Cave Crawlers; experiment 47: H3 mismatched in Cave Crawlers, B2 and B3 in Bongo Cat; experiment 50: H1 to H3 mismatched in one Bongo Cat log without calls of 6)"
     ],
     "1": [
-      "candidate",
-      "GetResultItems or SerializeResult"
+      "confirmed",
+      "GetResultItems (experiment 47, under A8, A9 and AS)"
     ],
     "3": [
       "confirmed",
       "GetResultTimestamp"
     ],
     "21": [
-      "candidate",
-      "GetItemDefinitionIDs (experiment 34: Cave Crawlers group mismatched on H3/C1; C3 and C4 matched)"
+      "confirmed",
+      "GetItemDefinitionIDs (experiment 47, under A1 for Cave Crawlers and A3)"
     ],
     "26": [
       "confirmed",
@@ -525,11 +549,11 @@
     ],
     "11": [
       "candidate",
-      "AddPromoItem, TriggerItemDrop, GrantPromoItems or a no-argument call"
+      "a result handle at rdx (AddPromoItem, TriggerItemDrop, GrantPromoItems, ConsumeItem, TransferItemQuantity) or a no-argument call (experiment 47: B1 and B2 mismatched; experiment 50: not decided)"
     ],
     "13": [
       "candidate",
-      "AddPromoItems, GetItemsByID, GetItemsWithPrices or a call with leftover arguments"
+      "a result handle at rdx (AddPromoItems, GetItemsByID, DeserializeResult, a grant, drop, consume or transfer) or no handle (LoadItemDefinitions, GetNumItemsWithPrices, StartUpdateProperties, SendItemDropHeartbeat, GetItemsWithPrices) (experiment 47: B1 and B2 mismatched, 13's bytes at rdx unchanged; experiment 50: not decided)"
     ],
     "20": [
       "candidate",
@@ -539,7 +563,7 @@
   "STEAMREMOTESTORAGE_INTERFACE_VERSION016": {
     "13": [
       "candidate",
-      "a function taking only a file name (FileExists, FilePersisted, FileForget, FileDelete, GetFileSize and others)"
+      "a function taking a file name (FileExists, FilePersisted, FileForget, FileDelete, GetFileSize and six others incl. FileReadAsync; FileWriteAsync likely ruled out; no separating experiment, loop iteration 25)"
     ],
     "0": [
       "confirmed",
@@ -571,7 +595,7 @@
   "STEAMSCREENSHOTS_INTERFACE_VERSION003": {
     "3": [
       "candidate",
-      "narrowed: HookScreenshots (experiment 27)"
+      "narrowed: HookScreenshots (experiment 27; no separating experiment, loop iteration 32)"
     ]
   },
   "STEAMUGC_INTERFACE_VERSION020": {
@@ -604,6 +628,18 @@
     "0": [
       "confirmed",
       "InitGameServer (experiment 31, under A3)"
+    ]
+  },
+  "SteamMatchMakingServers002": {
+    "10": [
+      "candidate",
+      "narrowed: a function taking only a server list or server query handle (CancelQuery, CancelServerQuery, GetServerCount, IsRefreshing, RefreshQuery or ReleaseRequest; under A1; no separating experiment, loop iteration 36)"
+    ]
+  },
+  "SteamNetworking005": {
+    "7": [
+      "candidate",
+      "narrowed: AllowP2PPacketRelay, AcceptP2PSessionWithUser, CloseP2PSessionWithUser, GetMaxPacketSize or GetSocketConnectionType (under A1; no separating experiment, loop iteration 36)"
     ]
   }
 }

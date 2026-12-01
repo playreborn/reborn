@@ -66,8 +66,8 @@ allowance.
 | App | Name | Allowed | Date | Maintainer's words |
 | --- | --- | --- | --- | --- |
 | 1551360 | Forza Horizon 5 | the Xbox (Microsoft) account sign-in; the maintainer signed in in person | 2026-12-01 | "Ich habe die Anmeldung für Forza mitgemacht" |
-| 1551360 | Forza Horizon 5 | the third-party EULA named on the store page; the maintainer accepted it in person | 2026-12-01 | "Ich hab die eula von cyberpunk und forza angenommen" |
-| 1091500 | Cyberpunk 2077 | the third-party EULA named on the store page; the maintainer accepted it in person | 2026-12-01 | "Ich hab die eula von cyberpunk und forza angenommen" |
+| 1551360 | Forza Horizon 5 | the separate third-party EULA; accepted by the maintainer (account and place not stated) | 2026-12-01 | "Ich hab die eula von cyberpunk und forza angenommen" |
+| 1091500 | Cyberpunk 2077 | the separate third-party EULA; accepted by the maintainer (account and place not stated) | 2026-12-01 | "Ich hab die eula von cyberpunk und forza angenommen" |
 
 No other game is allowed yet. The agent itself still never accepts an
 agreement: an EULA or other agreement shown during a run stays a stop

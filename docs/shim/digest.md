@@ -18,6 +18,17 @@ first, so the maintainer can read a day's work quickly and stop anything.
 
 ## Log
 
+- 2026-12-01: experiment 54 (PR #96, branch
+  `loop/plan-39-input-init-answer`, run proxy from draft PR #95 at
+  `3b95789`): mismatch (D in HoloCure). `SteamInput006` 0 (`Init`)
+  answered by the proxy in Baldi's Basics, Chronigma and HoloCure; all
+  predictions matched in the first two, and everything except D in
+  HoloCure, whose screenshot about 30 s after `[S_API]` was entirely
+  black (a later screenshot, not used for the result, showed its intro
+  as normal: most likely a fade). `InputInit` stays shadow-only; PR #95
+  is closed unmerged. A repeat should fix a two-screenshot D in
+  advance. Three runs, no input, no `rebornd`, no dialog. Plan time
+  2026-12-01 08:47:22.
 - 2026-12-01: experiment 53 (PR #94, branch
   `loop/plan-38-battery-answer`, first answer-mode run, ADR 0046):
   match. `SteamUtils010` 14 (`GetCurrentBatteryPower`) answered by the

@@ -20,8 +20,11 @@ first, so the maintainer can read a day's work quickly and stop anything.
   that); Cave Crawlers' file exists locally and in the cloud (true for
   `FileExists`, `FilePersisted` and `FileForget` alike). Separating them
   needs a write to the account's cloud. Experiment 44 not used; 014 13
-  also gains three candidates the earlier note had not ruled out. Both
-  rows skipped until a new recording.
+  also gains three candidates the earlier note had not ruled out, 016 13
+  gains `FileReadAsync` (not ruled out) and `FileWriteAsync` (likely
+  ruled out, an inference; review of PR #79). Both rows ended with "no
+  separating experiment" and are skipped until a new recording
+  (`LOOP.md` step 1, extended for this case).
 - 2026-12-01: experiment 41 matched (PR #73, loop iteration 22):
   `STEAMAPPS_INTERFACE_VERSION008` 4 confirmed as `GetCurrentGameLanguage`
   (Fallout Shelter, Linsips; under A1 and A3). The shim answers it with

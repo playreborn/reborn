@@ -43,7 +43,7 @@ Of these, called by the M4 games: 205; confirmed: 147; open: 58.
 | candidate | 3 | `SteamUser021` | 2 | GetSteamID |
 | candidate | 2 | `STEAMINVENTORY_INTERFACE_V003` | 1 | GetResultItems or SerializeResult |
 | candidate | 2 | `STEAMINVENTORY_INTERFACE_V003` | 6 | GetAllItems, GrantPromoItems, TriggerItemDrop or AddPromoItem (writes a result handle) (experiment 34: H3 mismatched in Cave Crawlers) |
-| candidate | 2 | `STEAMREMOTESTORAGE_INTERFACE_VERSION016` | 13 | a function taking a file name (FileExists, FilePersisted, FileForget, FileDelete, GetFileSize and five others; no separating experiment, loop iteration 25) |
+| candidate | 2 | `STEAMREMOTESTORAGE_INTERFACE_VERSION016` | 13 | a function taking a file name (FileExists, FilePersisted, FileForget, FileDelete, GetFileSize and six others incl. FileReadAsync; FileWriteAsync likely ruled out; no separating experiment, loop iteration 25) |
 | candidate | 2 | `STEAMSCREENSHOTS_INTERFACE_VERSION003` | 3 | narrowed: HookScreenshots (experiment 27) |
 | candidate | 2 | `STEAMUSERSTATS_INTERFACE_VERSION012` | 6 | GetAchievement, GetStat, GetGlobalStat or GetAchievementAchievedPercent (or a name-only write) |
 | candidate | 2 | `STEAMUSERSTATS_INTERFACE_VERSION013` | 37 | narrowed: RequestGlobalStats, RequestGlobalAchievementPercentages or AttachLeaderboardUGC (recorded call results; no experiment yet) |

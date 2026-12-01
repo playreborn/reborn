@@ -17,7 +17,9 @@ registry is virtualized) repeats it until stopped. Every rule of
 
 1. **Pick** the first row of `gaps.md` that no open pull request works on
    (`gh pr list`). Skip a row whose last attempt in `digest.md` ended
-   without a candidate, unless new recordings exist.
+   without a candidate or with "no separating experiment" (every
+   remaining candidate predicts the same observation), unless new
+   recordings exist.
 2. **Look** at the recorded calls of that position in the logs listed in
    `tools/shim/games.json` (`tools/shim/observelog.py`): arguments,
    results, timing, what comes before and after.

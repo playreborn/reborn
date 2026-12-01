@@ -539,7 +539,7 @@
   "STEAMREMOTESTORAGE_INTERFACE_VERSION016": {
     "13": [
       "candidate",
-      "a function taking a file name (FileExists, FilePersisted, FileForget, FileDelete, GetFileSize and five others; no separating experiment, loop iteration 25)"
+      "a function taking a file name (FileExists, FilePersisted, FileForget, FileDelete, GetFileSize and six others incl. FileReadAsync; FileWriteAsync likely ruled out; no separating experiment, loop iteration 25)"
     ],
     "0": [
       "confirmed",

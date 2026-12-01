@@ -7273,11 +7273,15 @@ Every log of the recorder's data folder that has the position
 ### Every function on the page with the recorded shape
 
 A file name as text in `rdx`. If `r8` is an argument, also the functions
-with a file name and one more value; three or more arguments need `r9` as
-a size or buffer, which a leftover 0, 0x40 or `0x8101010101010100` is not
-(and `FileWrite` and `FileRead` are positions 0 and 1 of both versions).
-For each, what the page says for a file that exists and for one that does
-not:
+with a file name and one more value. Three arguments need `r9` as a size
+or offset: Cave Crawlers' leftover `0x8101010101010100` and Bongo Cat's
+`r8` (text bytes, not an address) do not look like one, but Linsips' `r8`
+(a heap address) and `r9` = 0x40 do: a data pointer and a 64-byte size.
+So `FileWriteAsync( pchFile, pvData, cubData )` and
+`FileReadAsync( pchFile, nOffset, cubToRead )` fit 016's shape too (the
+last two rows; review of PR #79). `FileWrite` and `FileRead` are
+positions 0 and 1 of both versions. For each, what the page says for a
+file that exists and for one that does not:
 
 | Function (page) | Exists | Missing | 014 (result 1, file exists) | 016 (result 0, no file) |
 | --- | --- | --- | --- | --- |
@@ -7291,17 +7295,21 @@ not:
 | `FileShare` | a `SteamAPICall_t` | not said (the invalid value is not on this page) | ruled out: upper 32 bits zero, while every recorded call handle used them (experiment 23, C) | not ruled out |
 | `FileWriteStreamOpen` | a stream handle; `k_UGCFileStreamHandleInvalid` (all bits set) only for an invalid name or a full quota | a new stream handle | not ruled out: a handle 1 (no write chunk or close follows, which the page does not forbid) | not ruled out: a handle 0 is not the invalid value |
 | `SetSyncPlatforms( file, platforms )` (only if `r8` is an argument) | true ("if the file exists") | false | not ruled out | not ruled out |
+| `FileWriteAsync( pchFile, pvData, cubData )` (only if `r8` and `r9` are arguments) | a `SteamAPICall_t`; "If the target file already exists, it is overwritten" | a `SteamAPICall_t`; it "Creates a new file and asynchronously writes the raw byte data to the Steam Cloud"; `k_uAPICallInvalid` only for a file over 100 MiB, `cubData` below 0, `pvData` NULL, an invalid path or name, or a full quota | ruled out: a call handle 1 has the upper 32 bits zero (as for `FileShare`) | likely ruled out, an inference: if the call had succeeded, the file would exist afterwards, and the official client has no folder for Linsips. This assumes a successful write leaves the file in that folder; the page does not say where the official client keeps it, and it does not give the value of `k_uAPICallInvalid`, so the recorded 0 cannot be compared with it |
+| `FileReadAsync( pchFile, nOffset, cubToRead )` (only if `r8` and `r9` are arguments) | a `SteamAPICall_t` | `k_uAPICallInvalid` ("The file doesn't exist"); also for an invalid name, a size of 0 or less, a read past the end or a read already in progress | ruled out: a call handle 1 has the upper 32 bits zero (as for `FileShare`) | not ruled out: the file is missing, so the page predicts `k_uAPICallInvalid`; the page does not give its value (it only links to the steam_api page, not read here), so whether the recorded 0 is that value stays open |
 
 The earlier notes on this position ("Position 13: candidates …" for 014,
 loop iteration 7 for 016) listed only the functions that take a file name
-alone and, for 014, only those returning true or false; the last four
-rows above were not ruled out there. Lesson for the loop, again: a result
+alone and, for 014, only those returning true or false; the last six
+rows above were not considered there. Lesson for the loop, again: a result
 of 0 or 1 fits handles and bit fields too.
 
 ### Why no experiment separates them
 
 - **016:** for a file that does not exist, every function above returns
-  0 or false, or the page does not say what it returns. Both games ask
+  0 or false, `k_uAPICallInvalid` (`FileReadAsync`), or the page does
+  not say what it returns; `FileWriteAsync` would create the file, which
+  the official client does not have (the inference in the table). Both games ask
   for a file that the official client does not have, and neither ever
   writes it through the interface, so no run produces a file that
   exists. Only an existing file separates `FileExists`, `FilePersisted`,
@@ -7337,7 +7345,8 @@ of 0 or 1 fits handles and bit fields too.
   `FileExists`, `FilePersisted` or `FileForget`; also not ruled out by
   the page: `GetSyncPlatforms`, `FileWriteStreamOpen`, `SetSyncPlatforms`.
 - `STEAMREMOTESTORAGE_INTERFACE_VERSION016` 13 stays a **candidate**:
-  any of the ten functions in the table; the recordings rule none of
+  any of the twelve functions in the table except `FileWriteAsync`
+  (likely ruled out, an inference); the recordings alone rule none of
   them out.
 - Not in the shim: no meaning is confirmed, and several candidates change
   what is stored or synced. An answer of 0 for a file Reborn's cloud does

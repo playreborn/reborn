@@ -82,12 +82,12 @@ allowance.
 | App | Name | Allowed | Date | Maintainer's words |
 | --- | --- | --- | --- | --- |
 | 1551360 | Forza Horizon 5 | the Xbox (Microsoft) account sign-in; the maintainer signed in in person | 2026-12-01 | "Ich habe die Anmeldung für Forza mitgemacht" |
+| 1551360 | Forza Horizon 5 | the separate third-party EULA; accepted by the maintainer (account and place not stated) | 2026-12-01 | "Ich hab die eula von cyberpunk und forza angenommen" |
+| 1091500 | Cyberpunk 2077 | the separate third-party EULA; accepted by the maintainer (account and place not stated) | 2026-12-01 | "Ich hab die eula von cyberpunk und forza angenommen" |
 
-No other game is allowed yet. The Forza Horizon 5 allowance names the
-Xbox sign-in only; its store page also names a 3rd-party EULA, which is
-not allowed yet, so the game stays stopped until the maintainer adds the
-EULA here (experiment 58). The agent never accepts an agreement
-(ADR 0060). The Forza Horizon 5 run may go online with
+No other game is allowed yet. The agent itself still never accepts an
+agreement: an EULA or other agreement shown during a run stays a stop
+(ADR 0060, 0071). The Forza Horizon 5 run may go online with
 the maintainer's Xbox account; that is the maintainer's decision. The
 agent still never joins a session, never opens a multiplayer or online
 menu and sends no input beyond what ADR 0071 allows.

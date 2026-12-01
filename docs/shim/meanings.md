@@ -7728,10 +7728,11 @@ every check (23 cases, among them the duplicate, the wrong game, the
 too-early log, the unset plan time, today's "nothing unlocked" case, a
 reset seen and `--ready`), with exact expected lines.
 
-**Plan time:** 2026-12-01 04:39:11, the local committer time of commit
-9919f38 on `loop/plan-28-userstats012-10` (the plan); `PLAN_COMMITTED`
-holds it. If a review pass changes the plan text, the plan time moves to
-that commit.
+**Plan time:** 2026-12-01 04:51:20, the local committer time of commit
+7aedd2b on `loop/plan-28-userstats012-10` (the plan after the review
+pass; the first plan time, 04:39:11 of commit 9919f38, is superseded);
+`PLAN_COMMITTED` holds it. If a later review pass changes the plan text,
+the plan time moves to that commit.
 
 **Reading, fixed now:**
 

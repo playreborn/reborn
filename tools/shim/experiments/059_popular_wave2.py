@@ -74,7 +74,7 @@ EXES = {  # the executable whose log counts (EXE= of run.sh)
     SA: "FactoryGameSteam-Win64-Shipping.exe",
     CP: "Cyberpunk2077.exe",
 }
-PLAN_COMMITTED = None  # set after review: local committer time of the plan commit
+PLAN_COMMITTED = datetime(2026, 12, 1, 13, 22, 47)  # commit 8f72a2b on loop/plan-44-popular-wave2 (plan after review, local committer time)
 MISMATCH = "MISMATCH"
 LINE = re.compile(r"^(\d+) ms ThreadId\((\d+)\) (\S+?)#(\d+) (call|return) (\d+) (.*)$")
 CLIENT = re.compile(r'CreateInterface call \d+ .*?rcx->"(SteamClient\d+)"')

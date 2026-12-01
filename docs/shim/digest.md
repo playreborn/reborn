@@ -27,21 +27,43 @@ first, so the maintainer can read a day's work quickly and stop anything.
   agent changes no setting).
 - Note: Aperture Desk Job needs a controller to start, so it is
   unsuitable for runs without input; later plans skip it.
-- Cyberpunk 2077 (1091500) and Forza Horizon 5 (1551360), popular list
-  (experiment 58 plan): both store pages say "Requires agreement to a
-  3rd-party EULA". ADR 0071 makes such a game "stopped" before any run
-  unless you allow it for that game in `popular-games.md`; the Forza
-  allowance names the Xbox sign-in only, not the EULA. The agent never
-  accepts an agreement (ADR 0060). If you want them recorded: accept
-  each EULA yourself where it is shown to the test account (if it is),
-  and add the EULA to the "Allowed by the maintainer" table with your
-  words; experiment 58 then runs them last, in its fixed order, but only if
-  that allowance is merged on `main` before the game's turn comes;
-  otherwise the game stays stopped this round. Any EULA shown during a
-  run is still a stop.
+- Satisfactory (526870), popular list (experiment 58, PR #104):
+  stopped at the game's own data-collection consent dialog (a welcome
+  notice with "continue and decline" and "continue and agree"), shown
+  about 30 s after the start. The agent clicked nothing; by about 56 s
+  the dialog was gone without the agent's input (who closed it is not
+  known; you were at the computer), and the agent then sent a normal
+  close request.
+  Do you allow this consent dialog for Satisfactory, for example by
+  declining it once yourself, with an entry in the "Allowed by the
+  maintainer" table of `popular-games.md`? Until then the game stays
+  stopped. The next plan for it must take the `-Shipping` executable's
+  process (the second `[S_API]` line), not the stub
+  `FactoryGameSteam.exe`.
 
 ## Log
 
+- 2026-12-01: experiment 58 (PR #104, branch
+  `loop/plan-43-popular-wave1`), the first wave of popular-game
+  recordings: survey done. Recorded (main menu reached, no dialog, no
+  input): Supermarket Simulator `observe-70872`, Supermarket Together
+  `observe-62520`, Sons Of The Forest `observe-66820`, now in the
+  `popular` list of `games.json`. Sons Of The Forest brings 6 positions
+  new to `coverage.md` (`STEAMAPPS_INTERFACE_VERSION008` 15, 23, 26 and
+  the new `STEAMTIMELINE_INTERFACE_V001` 0, 1, 3): 234 positions, 169
+  confirmed; popular games alone 78 and 67. Forza Horizon 5: counted,
+  but it stayed at its title screen, whose Start continues into the save
+  (not pressed): "menu not reached", not added. Satisfactory: stopped at
+  its data-collection consent dialog, and its first `[S_API]` process
+  was the stub (see "Waiting"). Cyberpunk 2077 (EULA allowed by
+  PR #105): the first `[S_API]` process was `REDlauncher.exe`, so it did
+  not count; after the launcher's Play button the game crashed
+  (`0xc0000005`) before it loaded the Steam API; next: a start without
+  the proxy to see whether it crashes regardless. Deviations: a first
+  Supermarket Simulator run started while the maintainer played Forza
+  Horizon 5 (missed "no game runs" check; not counted, run again), and
+  its menu check was taken at about 72 s instead of 195 s. Plan time
+  2026-12-01 12:08:08.
 - 2026-12-01: experiment 57 (PR #102, branch `loop/plan-42-controller`,
   run proxy from draft PR #100 at `b9a3973` with `Init` forwarded):
   not decided (the controller was not reported). One Xbox controller

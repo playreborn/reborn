@@ -14215,3 +14215,186 @@ path, register value or text is printed.
 review, as `run.sh` writes `starts.log`): not set yet (`None`); it is set
 in a follow-up commit after the review. A log started earlier is
 rejected.
+
+**Result of experiment 58: survey done; recorded: Supermarket
+Simulator, Supermarket Together, Sons Of The Forest** (agent runs by
+the main session on 2026-12-01 after the plan time 12:08:08, from this
+plan's branch at `5f8d923`, the commit that sets `PLAN_COMMITTED`;
+`NOAPP=1`, no `rebornd`; the official client signed in to the test
+account, `check_account.py` ok before each start; every screenshot was
+looked at and deleted, and nothing shown on one is recorded here):
+
+- **Deviations, recorded as they happened:**
+  - A first Supermarket Simulator run at 12:09 started while Forza
+    Horizon 5 was running: the maintainer had started it at 11:46 and
+    was playing it. The agent missed step 1's "no game runs" check. That
+    run does not count; its log (`observe-61188`) was not given to the
+    script. Supermarket Simulator was started again at 12:17, after an
+    explicit check that no game ran; that second run is the one below.
+    The plan names one run per game and does not cover a run lost to a
+    missed precondition; the repeat was the main session's decision.
+  - In that counted Supermarket Simulator run the menu-check screenshot
+    was taken at about 72 s instead of about 195 s (a bug in the
+    session's screenshot helper). It showed the main menu, as did the
+    screenshots at about 30 s and 60 s. Nothing was looked at between
+    72 s and the close request; the game then closed normally.
+  - The maintainer used the computer (a browser) during the later runs;
+    some after-run screenshots showed it. Nothing of it is recorded.
+- **Per game, in the plan's order** (`StateFlags` 4 for all six; the
+  image name is that of the process `run.sh`'s first `[S_API]` line
+  named):
+  - **Supermarket Simulator** (12:17:23): `[S_API]` pid 70872, image
+    name `Supermarket Simulator.exe` (the main executable: counts).
+    Screenshots: about 30 s main menu, 60 s main menu, 72 s (menu check,
+    see above) main menu, after the run the official client's library
+    with nothing of the game. No dialog, no input. Closed about 10 s
+    after the close request. Log `observe-70872`. Its folder holds files
+    named for mod loaders and a mod manager (`bepinex`,
+    `doorstop_config.ini`, `winhttp.dll`, `mlloader`,
+    `vortex.deployment.json`); the recording may contain calls that
+    installed mods make, and it is the game's reference recording as
+    installed.
+  - **Supermarket Together** (12:22:05): `[S_API]` pid 62520,
+    `Supermarket Together.exe` (counts). Screenshots at about 30, 60 and
+    195 s (menu check): main menu; after the run: the client's library.
+    No dialog, no input. Closed about 10 s after the close request. Log
+    `observe-62520`.
+  - **Sons Of The Forest** (12:26:47): `[S_API]` pid 66820,
+    `SonsOfTheForest.exe` (counts). Screenshots at about 30, 60 and
+    195 s (menu check): main menu; after the run: the client's library.
+    No dialog, no input. Closed about 10 s after the close request. Log
+    `observe-66820`.
+  - **Satisfactory** (12:31:30): the first `[S_API]` line named pid
+    41120, image name `FactoryGameSteam.exe`, the stub the table treats
+    as a helper; the `-Shipping` executable
+    (`FactoryGameSteam-Win64-Shipping.exe`) loaded the Steam API 12 s
+    later as pid 57552. Under step 4 the run **does not count** ("the
+    proxy log was of FactoryGameSteam.exe"); neither `observe-41120` nor
+    `observe-57552` was given to the script. **Stop:** the screenshot at
+    about 30 s showed the game's own data-collection consent dialog (a
+    welcome notice with "continue and decline" and "continue and
+    agree") over the main menu, beside an indicator of the Steam profile
+    (nothing of it recorded). The agent clicked nothing. At about 56 s
+    the dialog was gone and the main menu showed; the agent had not
+    touched it, and who closed it is not known (the maintainer was at
+    the computer). The agent sent a normal close request to pid 57552
+    at 12:32:44; the game was gone about 10 s later (`run.sh`: "game
+    already gone before close request"). After the run: the client and
+    the maintainer's browser. State: "stopped: data-collection consent
+    screen".
+  - **Cyberpunk 2077** (12:36:07): the fixed EULA condition held: the
+    maintainer's allowance for its EULA was merged on `main` at 12:35:31
+    (pull request #105, "Allowed by the maintainer" in
+    `popular-games.md`). The first `[S_API]` line (12:36:24) named pid
+    13040, image name `REDlauncher.exe` (the plan's table named
+    `REDprelauncher.exe` from the install folder; the window that showed
+    was the game's launcher): the run **does not count** ("the proxy log
+    was of REDlauncher.exe"); `observe-13040` was not given to the
+    script. Screenshots at about 30 and 56 s: the launcher with its Play
+    button and a sign-in link (a link, no prompt; not clicked); no EULA.
+    At 12:37:19 the agent clicked the launcher's Play button, the only
+    input the plan allows there. At 12:37:21 `Cyberpunk2077.exe` (pid
+    60580) **crashed** (exception `0xc0000005`, faulting module unknown,
+    a Windows "Application Error" event) before it loaded the Steam
+    API: no `[S_API]` line and no proxy log for it. The launcher was
+    gone as well (`run.sh`: "game already gone before close request").
+    The cause is open; the folder holds mod files (`mods`, `red4ext`,
+    `vortex.deployment.json`).
+  - **Forza Horizon 5** (12:41:44): the fixed EULA condition held (pull
+    request #105). `[S_API]` pid 32304, `ForzaHorizon5.exe` (counts).
+    Screenshots: about 30 s a studio intro; about 56 s the title screen
+    ("Enter: start game", "X: accessibility/settings"); about 255 s
+    (menu check) the same title screen; after the run the client and the
+    maintainer's browser. No sign-in prompt, EULA or other dialog. The
+    agent did not press Start: in this game Start continues into the
+    open world with the save, and the plan forbids loading a save.
+    Closed about 10 s after the close request. Log `observe-32304`.
+- **Step 3:** not armed; the script was run on `observe-70872`,
+  `observe-62520`, `observe-66820` and `observe-32304` only.
+
+Checked by the script (it prints only counts, interface names,
+positions, the `SteamClient` version and game names):
+
+```text
+observe-70872.log (Supermarket Simulator) P: proxy line seen
+observe-70872.log (Supermarket Simulator) R: 271 interface method calls
+observe-70872.log (Supermarket Simulator) C: SteamClient version SteamClient021
+observe-70872.log (Supermarket Simulator) V: 7 interface versions, 16 positions: STEAMAPPS_INTERFACE_VERSION008 7; SteamClient021 0 1 2 4 5 12 23 32; SteamController008 2; SteamFriends017 0; SteamInput006 3; SteamUser023 2 12; SteamUtils010 9 14
+observe-70872.log (Supermarket Simulator) N: 0 positions new to coverage.md (none); 0 interface versions new to coverage.md (none)
+observe-70872.log (Supermarket Simulator): recorded
+observe-62520.log (Supermarket Together) P: proxy line seen
+observe-62520.log (Supermarket Together) R: 332 interface method calls
+observe-62520.log (Supermarket Together) C: SteamClient version SteamClient020
+observe-62520.log (Supermarket Together) V: 6 interface versions, 37 positions: STEAMAPPS_INTERFACE_VERSION008 6; SteamClient020 0 1 2 4 5 8 9 10 11 12 13 15 16 17 18 19 22 23 24 27 28 29 30 31 34 35 36 37 38 39 40; SteamController008 2; SteamInput006 3; SteamUser023 2; SteamUtils010 9 14
+observe-62520.log (Supermarket Together) N: 0 positions new to coverage.md (none); 0 interface versions new to coverage.md (none)
+observe-62520.log (Supermarket Together): recorded
+observe-66820.log (Sons Of The Forest) P: proxy line seen
+observe-66820.log (Sons Of The Forest) R: 287 interface method calls
+observe-66820.log (Sons Of The Forest) C: SteamClient version SteamClient021
+observe-66820.log (Sons Of The Forest) V: 8 interface versions, 43 positions: STEAMAPPS_INTERFACE_VERSION008 15 23 26; STEAMTIMELINE_INTERFACE_V001 0 1 3; STEAMUSERSTATS_INTERFACE_VERSION012 0 6; SteamClient021 0 1 2 4 5 8 9 10 11 12 13 15 16 17 18 19 22 23 24 26 27 28 29 32 33 34 35 36 37 38; SteamController008 2; SteamInput006 3; SteamUser023 2; SteamUtils010 9 14
+observe-66820.log (Sons Of The Forest) N: 6 positions new to coverage.md (STEAMAPPS_INTERFACE_VERSION008#15, STEAMAPPS_INTERFACE_VERSION008#23, STEAMAPPS_INTERFACE_VERSION008#26, STEAMTIMELINE_INTERFACE_V001#0, STEAMTIMELINE_INTERFACE_V001#1, STEAMTIMELINE_INTERFACE_V001#3); 1 interface versions new to coverage.md (STEAMTIMELINE_INTERFACE_V001)
+observe-66820.log (Sons Of The Forest): recorded
+Satisfactory: no log given, not run this round
+Cyberpunk 2077: no log given, not run this round
+observe-32304.log (Forza Horizon 5) P: proxy line seen
+observe-32304.log (Forza Horizon 5) R: 275 interface method calls
+observe-32304.log (Forza Horizon 5) C: SteamClient version SteamClient021
+observe-32304.log (Forza Horizon 5) V: 7 interface versions, 16 positions: STEAMAPPS_INTERFACE_VERSION008 6 7 21 23; STEAMUSERSTATS_INTERFACE_VERSION012 0; SteamClient021 0 2 5 12 32; SteamController008 2; SteamInput006 3; SteamUser023 1 2; SteamUtils010 9 14
+observe-32304.log (Forza Horizon 5) N: 2 positions new to coverage.md (STEAMAPPS_INTERFACE_VERSION008#21, STEAMAPPS_INTERFACE_VERSION008#23); 0 interface versions new to coverage.md (none)
+observe-32304.log (Forza Horizon 5): recorded
+survey: run 4 of 6 games; recorded: Supermarket Simulator, Supermarket Together, Sons Of The Forest, Forza Horizon 5; no interface method calls: none; not run: Satisfactory, Cyberpunk 2077
+wave: 80 distinct positions in 10 interface versions; 7 positions new to coverage.md; 1 interface versions new to coverage.md
+recorded (popular entries for games.json after the evaluation, if the run reached the main menu): Supermarket Simulator, Supermarket Together, Sons Of The Forest, Forza Horizon 5
+experiment 58: survey done
+```
+
+The script's "not run this round" for Satisfactory and Cyberpunk 2077
+means only that no log of theirs was given; both were started, and
+neither run counted (above). Its `recorded` line lists Forza Horizon 5
+as well; the menu check decides that (reading below). **P:** every
+counted run loaded the proxy; no `PROXY NOT LOADED`.
+
+**Reading** (as fixed before the runs):
+
+- **Supermarket Simulator, Supermarket Together and Sons Of The
+  Forest** are **recorded**: the run counted, the script lists them as
+  `recorded`, and the menu check showed the main menu (for Supermarket
+  Simulator the early menu check above). Each is added to the `popular`
+  list of `games.json` with its code and this run's log (`SS`
+  `observe-70872`, `ST` `observe-62520`, `SF` `observe-66820`); state
+  "recorded (experiment 58)".
+- **Forza Horizon 5** stays **planned** with the note "menu not reached
+  in experiment 58 (wait 120 s)" and is not added. The plan's reading
+  names a menu check that "did not show the main menu"; the title
+  screen is not the main menu, and the only way past it here loads the
+  save, which the plan forbids. The reading does not name this case
+  separately, so it is read in the cautious way. A longer wait would
+  not change it; a later plan has to decide whether a title screen that
+  leads only into the save can count for this game. Its two positions
+  new to `coverage.md` (`STEAMAPPS_INTERFACE_VERSION008` 21 and 23) are
+  in `observe-32304` only; 23 is in `coverage.md` now through Sons Of
+  The Forest, 21 is not.
+- **Satisfactory:** "stopped: data-collection consent screen" (the stop
+  rule; the run would not have counted anyway, its first `[S_API]`
+  process was the stub). Waiting for the maintainer in `digest.md`. A
+  later plan must take the `-Shipping` executable's process (the second
+  `[S_API]` line), not the first.
+- **Cyberpunk 2077** stays **planned** with the note "the proxy log was
+  of REDlauncher.exe"; the game itself crashed before it loaded the
+  Steam API. Not repeated this round. A later plan: a reference start
+  without the proxy (a normal start through the official client, not
+  armed; `NOAPP=1` only leaves out the shadow) to see whether it
+  crashes regardless, and a counting rule for a launcher that loads the
+  Steam API first.
+- No dialog of the official client was seen on the screenshots and
+  none was closed; the run notes record no rate limit or warning from
+  Valve.
+
+**`games.json` and coverage:** three `popular` entries (`SS`, `ST`,
+`SF`); `coverage.py` regenerated `coverage.md` and `gaps.md`: 234
+positions recorded with all games, 169 confirmed, 65 open (before: 228,
+169, 59); the M4 games alone unchanged at 205 and 159; the popular games
+alone 78 positions, 67 confirmed, 11 open. New with Sons Of The Forest:
+`STEAMAPPS_INTERFACE_VERSION008` 15, 23 and 26 and the interface
+version `STEAMTIMELINE_INTERFACE_V001` (0, 1 and 3), all "not known".
+No `status.json` change: no meaning is claimed.

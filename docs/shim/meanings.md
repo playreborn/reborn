@@ -13936,3 +13936,279 @@ decision; the agent changes no setting). Even then, separating
 `BNewDataAvailable` without input needs care: an untouched controller
 may give no new data. The run branch (draft pull request #100) is never
 merged and is closed after this result.
+
+## First wave of popular-game recordings (experiment 58)
+
+ADR 0071 adds a second goal list, the popular games
+([`popular-games.md`](popular-games.md)), and allows one reference run
+per game: start, reach the main menu, close normally, every call
+forwarded to the official client (`run.sh` with `NOAPP=1`). This plan
+makes the first such runs. It is a **survey**: no meaning is claimed and
+nothing in `status.json` changes. Each game's row in `popular-games.md`
+is the written purpose ADR 0044 asks for.
+
+### Which games (2026-12-01)
+
+**Local facts** (read by the planning agent on 2026-12-01): from the
+official client's app manifests only the `appid`, `name`, `installdir`,
+`StateFlags` and `SizeOnDisk` lines; from the install folders only file
+names (where `steam_api64.dll` lies, the executables, and a search for
+files or folders named for an anti-cheat: Easy Anti-Cheat, BattlEye,
+`start_protected_game`, Vanguard, XIGNCODE, GameGuard, nProtect, EQU8;
+none found in any of the six).
+
+**Store pages** (ADR 0071, "Anti-cheat": read once before the first
+run, here by the plan): one fetch of each game's store page on
+2026-12-01, with the store's age-check cookies set so that the pages of
+mature games show; only the feature list, the notice block for
+third-party accounts and agreements, and the minimum system
+requirements were looked at. None names an anti-cheat; all six list
+Family Sharing.
+
+| Order | App | Name | Code | Size on disk | Steam API | Main executable (file names) | Store page (2026-12-01) | Decision |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 2670630 | Supermarket Simulator | SS | 2.2 GB | `Supermarket Simulator_Data/Plugins/x86_64/steam_api64.dll` | `Supermarket Simulator.exe` | single-player, online co-op; no third-party account or EULA | run |
+| 2 | 2709570 | Supermarket Together | ST | 12 GB | `Supermarket Together_Data/Plugins/x86_64/steam_api64.dll` | `Supermarket Together.exe` | single-player, online co-op; no third-party account or EULA | run |
+| 3 | 1326470 | Sons Of The Forest | SF | 16 GB | `SonsOfTheForest_Data/Plugins/x86_64/steam_api64.dll` | `SonsOfTheForest.exe` | single-player, online co-op; no third-party account or EULA | run |
+| 4 | 526870 | Satisfactory | SA | 30 GB | `Engine/Binaries/ThirdParty/Steamworks/…/Win64/steam_api64.dll` | `FactoryGameSteam.exe` or `Engine/Binaries/Win64/FactoryGameSteam-Win64-Shipping.exe` (which one loads the Steam API is not known; both count) | single-player, online co-op, cross-platform multiplayer; no third-party account or EULA | run |
+| 5 | 1091500 | Cyberpunk 2077 | CP | 73 GB | `bin/x64/steam_api64.dll` | `bin/x64/Cyberpunk2077.exe` (the folder also has `REDprelauncher.exe`) | single-player; **requires agreement to a 3rd-party EULA** | stopped before any run, unless allowed first (below) |
+| 6 | 1551360 | Forza Horizon 5 | FH | 190 GB | `steam_api64.dll` | `ForzaHorizon5.exe` | single-player, online PvP and co-op; requires a 3rd-party account (Xbox Live; allowed); **requires agreement to a 3rd-party EULA** | stopped before any run, unless allowed first (below) |
+
+Order: smallest and safest first, the two large games with a
+third-party EULA last. Sons Of The Forest and Supermarket Together are
+added to `popular-games.md` by this plan, from local data (installed,
+`StateFlags` 4, `steam_api64.dll`; ADR 0071, section 5); the request
+for this wave named them. The codes are new in `games.json`.
+
+**Decisions** (by the agent under the maintainer's delegation of
+2026-11-23, ADR 0060, from ADR 0071 section 4):
+
+- **Cyberpunk 2077 and Forza Horizon 5 are "stopped" before any run.**
+  Both store pages name a separate EULA. ADR 0071 makes such a game
+  "stopped" unless the maintainer allowed it for that game in
+  `popular-games.md`, and only an entry there counts. Forza Horizon 5's
+  entry allows the Xbox (Microsoft) account sign-in, not the EULA;
+  Cyberpunk 2077 has no entry. Both are written into "Waiting for the
+  maintainer" in `digest.md`. **Fixed condition:** one of the two is run
+  in this experiment (at its place in the order, after the four others)
+  only if, when its turn comes, the "Allowed by the maintainer" table
+  of `popular-games.md` on `main` names that game's EULA with the
+  maintainer's words and date. Otherwise it is not run this round. Even
+  then an EULA or any other agreement shown during the run is a stop
+  (the agent never accepts one, ADR 0060). Whether the official client
+  or the game shows the EULA to the test account at its first start is
+  not known.
+- **Cyberpunk 2077's launcher (`REDprelauncher`).** If the game runs at
+  all, the agent may click the launcher's own Play button: that is input
+  "past a launcher" on the way to the main menu (ADR 0049, purpose),
+  which ADR 0071 ("Input") keeps. ADR 0049's rule on the official
+  client's Play button is not needed (`run.sh` starts the game through
+  `steam://rungameid`). Only that one button: a sign-in, account
+  creation or linking (for example a GOG or other account), an
+  agreement, a mod or settings question, or any other choice in the
+  launcher is a stop for the game; nothing is entered or clicked in it.
+- **Mod files.** Supermarket Simulator's folder holds files named for
+  mod loaders (`bepinex`, `doorstop_config.ini`, `winhttp.dll`,
+  `mlloader`, `vortex.deployment.json`), Cyberpunk 2077's for mods and a
+  mod manager (`mods`, `red4ext`, `vortex.deployment.json`); file names
+  only, nothing was opened. Games are used as installed (ADR 0071): the
+  agent disables, moves or writes nothing. A recording of such a game
+  may contain calls that installed mods make; the result says so, and
+  the recording is still that game's reference recording as installed.
+- **Size and start time.** Nothing is downloaded: all six are installed
+  at `StateFlags` 4. A game whose `StateFlags` is not 4 when its turn
+  comes is not run this round (no update in this plan). Forza Horizon 5
+  takes 190 GB on disk and Cyberpunk 2077 73 GB; large games may take
+  long to start (for example compiling shaders at a first start). A game
+  that has not reached its menu at the close request is "menu not
+  reached" (reading below), not a stop; a later plan may give it a
+  longer wait. Only one game runs at a time.
+
+**ADRs.** ADR 0071 (with 0044, 0045, 0049, 0052, 0060 and 0070) allows
+these runs with the test account and borrowed licences. No new ADR;
+`reborn-shim-protocol` does not change.
+
+### Experiment 58 (planned 2026-12-01, before the runs)
+
+**Steps for the main session** (in a normal terminal, not the desktop
+app; on this plan's branch at the commit that sets `PLAN_COMMITTED`,
+proxy built from it with `cargo build -p reborn-shim-observe`; no
+`rebornd`, which `NOAPP=1` does not need):
+
+1. Check: the official client runs and is signed in to the test account
+   (`run.sh` checks this again before each start with
+   `check_account.py`); no game runs;
+   `target/debug/reborn-observe.exe status` says not armed.
+2. For each game in the order of the table (Cyberpunk 2077 and Forza
+   Horizon 5 only under the fixed condition above), one run:
+   1. Read the `StateFlags` line of its app manifest (only that line);
+      only `4` is run.
+   2. Start `NOAPP=1 tools/shim/run.sh <app id> 120 <capture>` in the
+      background, with `<capture>` **90** for Supermarket Simulator,
+      Supermarket Together, Sons Of The Forest and Satisfactory, and
+      **150** for Cyberpunk 2077 and Forza Horizon 5 (time for the
+      launcher click and a slow start). `run.sh` keeps the one-minute
+      gap (ADR 0052). Fixed in advance: `run.sh` sends the close request
+      after the capture plus the wait of **120 s**, so about 210 s after
+      the launch (270 s for the two large games); with up to two minutes
+      to close, a run stays within ADR 0044's 10 minutes.
+   3. Screenshots with `tools/shim/shot.ps1`, timed from the `launched`
+      line in `run-live.txt`: at about **30 s** and **60 s**, at about
+      **195 s** (255 s for the two large games), just before the close
+      request (the **menu check**), and once more after `run.sh` ended.
+      Each is looked at for dialogs and the screen's state, then deleted
+      (ADR 0044). The result records per screenshot only a short
+      description ("loading screen", "title screen", "main menu",
+      "dialog of the official client: <kind>"); nothing shown on it,
+      such as an account or player name or an Xbox gamertag, goes into
+      the repository, a log line or a message.
+   4. While the game runs, the image name of the process whose ID
+      `run.sh`'s `[S_API]` line names is read once (`tasklist /FI "PID eq
+      <pid>"`, the image name only). If it is not the game's main
+      executable of the table (for example `REDprelauncher.exe`, a crash
+      handler or another helper), the run does not count: its log is not
+      given to the script, and the game stays "planned" with the note
+      "the proxy log was of <image name>"; a later plan handles it.
+   5. After `run.sh` ended: no process from the game's install folder may
+      still run. One that does (for example a launcher or a helper) gets
+      a normal close request and, after two minutes, ADR 0060's forced
+      kill of that process only.
+3. `target/debug/reborn-observe.exe status` says not armed (if `run.sh`
+   ended early, `reborn-observe disarm`). Then, **before** `games.json`
+   or `coverage.md` change,
+   `python tools/shim/experiments/058_popular_wave1.py <logs>` with the
+   logs `run.sh` named (`log observe-<pid>.log`), full paths: one per
+   game whose run counted, none of a game stopped, not run or whose run
+   did not count. This step also follows any stop; it starts no game.
+4. Then the follow-ups of the reading below (`games.json`,
+   `coverage.py`, `popular-games.md`, `PROGRESS.md`, `digest.md`).
+
+**Input during a run** (ADR 0049, 0060, 0070 and ADR 0071 "Input"):
+none, except to get to the main menu: a launcher's Play button (above),
+a settings or language window passed with its default button and no
+value changed, a title screen ("press any key" or its continue button),
+and a notice of the game that only informs (for example a
+photosensitivity warning or an early-access note, with one continue or
+OK button that changes nothing). Never a new game, loading a save, a
+settings change, a multiplayer, online or server menu, or anything in a
+store. An informational dialog of the official client (ADR 0070: only
+OK, Cancel or close, changing nothing) may be closed; it is recorded in
+the result.
+
+**Stop rules** (ADR 0071 section 4; ADR 0044 as amended by 0060 and
+0070). A stop for a game means: nothing is entered or clicked in what
+caused it; the game is closed with a normal close request to its
+process and, after two minutes, ADR 0060's forced kill; the run does not
+count, its log is not given to the script, the game is not started again
+this round, it is recorded as "stopped: <why>" in `popular-games.md` and
+under "Waiting for the maintainer" in `digest.md`; and the experiment
+goes on with the next game once `run.sh` ended. Stops for a game:
+
+- any sign-in, account creation or account-linking prompt (Xbox or
+  Microsoft, Epic or EOS, GOG or any other), and any signed-in or online
+  state of a service other than Steam that was not allowed for the game
+  (only Forza Horizon 5's Xbox sign-in is allowed; its run may be online
+  with the maintainer's Xbox account, but never joins a session and
+  opens no online menu);
+- an EULA, agreement, privacy or data-collection consent screen of the
+  game or its launcher; a purchase or payment screen;
+- a Windows administrator (UAC) prompt, for example of a redistributable
+  installer at a first start;
+- an anti-cheat shown at the run (the game refuses to start or exits
+  with an anti-cheat message): recorded as "unsupported: anti-cheat",
+  never retried; a DRM refusal: "unsupported: DRM", nothing looked at;
+- the official client says the borrowed game is not available (for
+  example because the lender is playing): a notice that only informs may
+  be closed under ADR 0070; the game is "stopped: borrowed game not
+  available" and not retried this session (red line 8).
+
+Stops for the **whole experiment**: a dialog of the official client that
+is not informational (an agreement or EULA, a cloud conflict, a
+purchase, a sign-in, an update, a setting) is left open with nothing
+clicked, and no further game starts while it is open; a rate limit or
+warning from Valve stops all further starts (ADR 0052). Logs of games
+already run are still evaluated (step 3).
+
+A game that does not start, crashes before the close request, gives
+`no S_API line seen` or `PROXY NOT LOADED` does not count and is not
+repeated this round. A game still running two minutes after the close
+request is ended under ADR 0060; its run still counts.
+
+**Predictions** (survey only, the script's labels; no meaning is
+decided):
+
+- **P:** the proxy's first line (`loading the real DLL from …`) is in
+  the log (the path is never printed). Beside it, the main session
+  records from `run.sh`'s output whether an `[S_API]` line named the
+  proxy (`shim-observe`) or `run.sh` printed `PROXY NOT LOADED`.
+- **R:** the number of interface method calls.
+- **C:** the `SteamClient` version the game asked `CreateInterface` for.
+- **V:** the interface versions called, and the positions called in each.
+- **N:** which of those positions and interface versions `coverage.md`
+  does not list yet (as it is before this experiment's games are
+  added), per game and for the wave together.
+- **Menu** (from the menu-check screenshot, not the script): whether the
+  game showed its main menu before the close request.
+
+Expected beforehand, without a source and not a verdict: each game that
+runs loads the proxy, as every 64-bit game with `steam_api64.dll` has so
+far, and calls at least one interface method. How many positions are
+new is not predicted.
+
+**Reading, fixed beforehand:**
+
+- A game whose run counted, which the script lists as `recorded` (at
+  least one interface method call), and whose menu check showed its main
+  menu is **recorded**: it is added to the `popular` list of
+  `tools/shim/games.json` as `[code, name, app ID, log, "agent"]`, with
+  the code of the table and this run's log as its reference log, and its
+  state in `popular-games.md` becomes "recorded (experiment 58)".
+- A game the script lists as `recorded` whose menu check did not show
+  the main menu (still loading, compiling shaders, an intro) stays
+  "planned" with the note "menu not reached in experiment 58 (wait
+  120 s)" and is not added; a later plan may give it a longer wait.
+- A game with no interface method calls stays "planned" with that note
+  and is not added.
+- Stopped and unsupported games: as in the stop rules. Games not run
+  (`StateFlags` not 4, the EULA condition not met, the experiment
+  stopped) are "not run" in the result; their state does not change.
+- After the `games.json` change, `python tools/shim/coverage.py`
+  regenerates `coverage.md` and `gaps.md` (never edited by hand), and
+  `PROGRESS.md`'s "Popular games" section and its "Last updated" line
+  take the new counts. The result quotes the script's lines and says,
+  per game, which mod files its folder held (Supermarket Simulator,
+  Cyberpunk 2077), the image name check, every closed dialog (its title
+  or a short description, the button, when), every stop, and the menu
+  check.
+- The script's last line is `experiment 58: survey done`. A rejected
+  log or a rejected `coverage.md` gives `experiment 58: not decided (a
+  log or coverage.md was rejected) -> MISMATCH`, and then nothing is
+  added.
+
+**Script:** `tools/shim/experiments/058_popular_wave1.py`. It rejects a
+log given twice, a log file that does not exist, a log `starts.log` does
+not tie to one of the six games (an M4 game, Rust, or a log missing from
+`starts.log`), a second log of a game, and a log whose start is earlier
+than `PLAN_COMMITTED` (left `None` until the plan commit after review,
+so every log is rejected until then); it also rejects a `coverage.md`
+without its position table or one that already lists one of the six
+games by code or app ID (the script must run before they are added). It
+prints only counts, interface names, positions, the `SteamClient`
+version and game names, never a path, an address, a register value or a
+text from a call. `--self-check` runs `main` on made-up logs, a made-up
+`starts.log` and a made-up `coverage.md` in a temporary folder
+(`LOCALAPPDATA` pointed there): 15 cases with exact lines, among them
+plan time not set, a log given twice, a wrong game (an M4 game and
+Rust), a second log of a game, a log started one second too early and
+one started exactly at the plan time, a log missing from `starts.log`, a
+missing log file, `coverage.md` listing a game of this experiment (by
+code, by app ID) or lacking its position table, new positions and a new
+interface version beside known ones (positions in cells with and without
+game codes), a log without method calls and without the proxy line,
+games not run, no game run, and in every case a check that no made-up
+path, register value or text is printed.
+
+**Plan time** (`PLAN_COMMITTED`, local committer time of the plan after
+review, as `run.sh` writes `starts.log`): not set yet (`None`); it is set
+in a follow-up commit after the review. A log started earlier is
+rejected.

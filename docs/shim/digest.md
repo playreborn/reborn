@@ -27,6 +27,16 @@ first, so the maintainer can read a day's work quickly and stop anything.
   agent changes no setting).
 - Note: Aperture Desk Job needs a controller to start, so it is
   unsuitable for runs without input; later plans skip it.
+- Cyberpunk 2077 (1091500) and Forza Horizon 5 (1551360), popular list
+  (experiment 58 plan): both store pages say "Requires agreement to a
+  3rd-party EULA". ADR 0071 makes such a game "stopped" before any run
+  unless you allow it for that game in `popular-games.md`; the Forza
+  allowance names the Xbox sign-in only, not the EULA. The agent never
+  accepts an agreement (ADR 0060). If you want them recorded: accept
+  each EULA yourself where it is shown to the test account (if it is),
+  and add the EULA to the "Allowed by the maintainer" table with your
+  words; experiment 58 then runs them last, in its fixed order. Any
+  EULA shown during a run is still a stop.
 
 ## Log
 

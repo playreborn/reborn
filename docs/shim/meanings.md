@@ -7138,6 +7138,36 @@ another game.
   could give it more time or input, or pick another game that reads and
   writes its stats at start every time.
 
+**Repeat of the Bongo Cat group (2026-12-01): not decided.** The plan
+allows repeating an undecided group with a new pair of fresh runs. The
+main session did so with binaries built from the plan branch at 852baae
+(plan time 03:04:04), each run `tools/shim/run.sh 3419430 90` (the same
+90 s wait as the first round): run A `observe-47032` (start about
+04:56), run B `observe-70060` (start about 05:00). Both loaded the proxy
+and closed normally; there was no input. Script output for Bongo Cat
+(`039_stat_read_back.py` on the Pixel Puzzles run B log `observe-55240`
+and the new Bongo Cat run B log; the Pixel Puzzles lines are unchanged
+from above; no account data):
+
+```text
+observe-70060.log (Bongo Cat) C0: previous run found and fresh, 8 positions called in it, all with fewer than 50 logged calls: True -> match
+observe-70060.log (Bongo Cat) C1: 8 calls of 1 (each with an after-r8 note, a name, no r8 text, a 0/1 result: True), 4 calls of 3 (each with a name, no r8 text, a 32-bit r8, a 0/1 result: True) -> match
+observe-70060.log (Bongo Cat) C2: run A set none of the names run B reads at position 1 -> not decided
+observe-70060.log (Bongo Cat) C3: nothing to compare -> not decided
+observe-70060.log (Bongo Cat) C4: 1 calls of 3 with a small non-zero r8, result 1 and r9 no greater 32-bit maximum -> match
+observe-70060.log (Bongo Cat) B1: 8 calls of 1 with a 64-bit r8 -> match
+observe-70060.log (Bongo Cat) group BC: not decided
+experiment 39: not decided
+```
+
+**Reading:** group BC is again not decided, since run A set none of the
+names run B read at position 1, and the experiment as a whole stays not
+decided. `STEAMUSERSTATS_INTERFACE_VERSION013` positions 1 and 3 stay
+"narrowed (experiment 39)", not confirmed. Bongo Cat appears to set its
+stat names only after player input. The agent does not play to provoke
+stat writes (red line 4), so group BC is not repeated again without a
+new plan; confirming 1 and 3 needs a later plan with another game.
+
 **Not planned:** `…VERSION013` 8 (Bongo Cat, a name and two stack
 addresses) and 39 (Coin Maker Simulator); the READS entry here does not
 cover them.

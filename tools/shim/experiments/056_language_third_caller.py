@@ -9,11 +9,11 @@ that are not in tools/shim/games.json (free games added under ADR 0044 and
 0052; recordings of games outside the M4 list, ADR 0056 decision 3), each
 once, with the GameLanguage shadow active (run.sh arms with --app):
 
-  1902490  Aperture Desk Job
-  599390   Battle for Wesnoth
   2398450  Classic Marathon
-  2093940  vivid/stasis
+  599390   Battle for Wesnoth
+  1902490  Aperture Desk Job
   1653970  Jigsaw Puzzle Dreams
+  2093940  vivid/stasis (installed and run last, after the other four)
 
 Whether a game calls position 4 at all is a survey (no verdict). For every
 game that does, the predictions of experiment 52 hold. What the proxy logs
@@ -97,13 +97,13 @@ import observelog  # noqa: E402
 INTERFACE, POSITION = "STEAMAPPS_INTERFACE_VERSION008", 4
 APPS_PREFIX = "STEAMAPPS_INTERFACE_VERSION"
 EARLIER = 2  # Fallout Shelter and Linsips, matched in experiment 52
-AD, BW, MA, VS, JD = 1902490, 599390, 2398450, 2093940, 1653970
-GAMES = {
-    AD: "Aperture Desk Job",
-    BW: "Battle for Wesnoth",
+MA, BW, AD, JD, VS = 2398450, 599390, 1902490, 1653970, 2093940
+GAMES = {  # table order of meanings.md, which is also the run order
     MA: "Classic Marathon",
-    VS: "vivid/stasis",
+    BW: "Battle for Wesnoth",
+    AD: "Aperture Desk Job",
     JD: "Jigsaw Puzzle Dreams",
+    VS: "vivid/stasis",
 }
 PLAN_COMMITTED = None  # set to the plan commit's local committer time after review
 MATCH, MISMATCH = "match", "MISMATCH"
@@ -475,10 +475,10 @@ def self_check():
                        f"{Path(empty).name} ({GAMES[JD]}): no interface method calls",
                        f"{n[VS]} ({GAMES[VS]}): matched",
                        f"survey: run 5 of 5 games; callers of {lang}: vivid/stasis; not callers: "
-                       "Aperture Desk Job, Battle for Wesnoth, Classic Marathon; no interface "
+                       "Classic Marathon, Battle for Wesnoth, Aperture Desk Job; no interface "
                        "method calls: Jigsaw Puzzle Dreams; not run: none",
-                       "recorded (extra entries for games.json after the evaluation): Aperture "
-                       "Desk Job, Battle for Wesnoth, Classic Marathon, vivid/stasis",
+                       "recorded (extra entries for games.json after the evaluation): Classic "
+                       "Marathon, Battle for Wesnoth, Aperture Desk Job, vivid/stasis",
                        f"GameLanguage ({lang}): 1 new callers, matched in 1, shadow mismatch in "
                        "0, no valid comparison in 0; with experiment 52 matched in 3 games",
                        "GameLanguage: three-game condition met (LOOP.md step 7; 3 games)",

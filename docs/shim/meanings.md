@@ -12638,19 +12638,23 @@ not a source that it calls position 4; that shows only in the log):
 | 1 | 2398450 | Classic Marathon | Workshop, Steam Cloud, Achievements; online co-op and PvP (run single-player only) | 100 MB, 64-bit |
 | 2 | 599390 | Battle for Wesnoth | Steam Cloud, 16 languages; online PvP (run single-player only) | 800 MB, 64-bit |
 | 3 | 1902490 | Aperture Desk Job | 28 languages, Source 2 engine | 4 GB, 64-bit |
-| 4 | 2093940 | vivid/stasis | Steam Leaderboards, Steam Cloud, Achievements | 4 GB, 64-bit |
-| 5 | 1653970 | Jigsaw Puzzle Dreams | Workshop, Steam Cloud, 6 paid DLC, online co-op | 4 GB, 64-bit |
+| 4 | 1653970 | Jigsaw Puzzle Dreams | Workshop, Steam Cloud, 6 paid DLC, online co-op | 4 GB, 64-bit |
+| 5 | 2093940 | vivid/stasis | Steam Leaderboards, Steam Cloud, Achievements | 4 GB, 64-bit |
 
 Left out: Picross Touch and Simutrans (EULA: the agent never accepts an
 agreement, ADR 0060), Quaver (third-party account), McOsu and Emily is
 Away (64-bit not stated; Emily is Away likely 32-bit), Zaccaria Pinball
 (above). vivid/stasis failed to install with a connection time-out in
 experiment 35; that was a network error, not a dialog asking for
-anything, so it is tried once more. Whether any of the five starts
-without input, a launcher or a first-run window is not known (no
-source); order 1 and 2 are the smallest downloads. Classic Marathon and
-Battle for Wesnoth are open-source games: their source is **not** read
-and is no source for the shim (red line 6, `recording-candidates.md`).
+anything, so it is tried once more, but **last**: an install error
+notice is left alone (never clicked), and while it stays open no
+further install or start may follow, so vivid/stasis is installed and
+run only after the other four have run (step 5). Whether any of the
+five starts without input, a launcher or a first-run window is not
+known (no source); order 1 and 2 are the smallest downloads. Classic
+Marathon and Battle for Wesnoth are open-source games: their source is
+**not** read and is no source for the shim (red line 6,
+`recording-candidates.md`).
 
 **ADRs.** ADR 0044 (with 0045, 0049, 0052 and 0060) allows the runs and
 adding free games for an experiment planned here; ADR 0056 decision 3
@@ -12673,51 +12677,79 @@ proxy built from it with `cargo build -p reborn-shim-observe`; the
 
 1. Check: the official client runs and is signed in to the test account;
    no game runs; `target/debug/reborn-observe.exe status` says not armed.
-2. Candidates, in the order of the table: read the store page once
-   (price free, size as above and at most 10 GB), add the free license
-   with the store page's button, then `steam://install/<app id>` with the
-   default folder (ADR 0044). If the official client shows any
-   agreement, payment, account or Windows administrator dialog while
-   adding or installing, that candidate is **dropped**: nothing is
-   accepted or clicked, and no further step (no other candidate, no run)
-   starts while a dialog of the official client stays open. An install
-   that fails with an error notice drops that candidate too (the notice
-   is left alone; experiment 35's deviation is not repeated). After the
-   download, search the whole game folder recursively for
-   `steam_api64.dll` and `steam_api.dll`; a game whose folder has only
-   `steam_api.dll` is **dropped** as 32-bit (M5; the proxy is 64-bit
-   only). Then read its `StateFlags` (only that line); only `4` is run.
+2. Candidates 1 to 4 (Classic Marathon, Battle for Wesnoth, Aperture
+   Desk Job, Jigsaw Puzzle Dreams), in the order of the table, all four
+   installs first: read the store page once (price free, size as above
+   and at most 10 GB), add the free license with the store page's
+   button, then `steam://install/<app id>` with the default folder
+   (ADR 0044). If the official client shows any agreement, payment,
+   account or Windows administrator dialog while adding or installing,
+   that candidate is **dropped**: nothing is accepted or clicked, and no
+   further install or game start (no other candidate, no run) follows
+   while a dialog of the official client or Windows stays open. An
+   install that fails with an error notice drops that candidate too
+   (the notice is left alone; experiment 35's deviation is not
+   repeated). After the download, search the whole game folder
+   recursively for `steam_api64.dll` and `steam_api.dll`; a game whose
+   folder has only `steam_api.dll` is **dropped** as 32-bit (M5; the
+   proxy is 64-bit only). Then read its `StateFlags` (only that line);
+   only `4` is run.
 3. `tools/shim/run.sh <app id>` (default wait; `NOAPP` not set, so
    `run.sh` arms with `--app`, which shadow mode needs) for each kept
-   candidate, in the order of the table, one run each; `run.sh` keeps
-   the one-minute gap (ADR 0052). **No input** is sent to any game
-   (ADR 0049 is not used): only the start, the wait and the normal close
-   request.
-4. **After each `run.sh`, before the next start:** a screenshot with
-   `tools/shim/shot.ps1`, looked at for dialogs of the official client,
-   the game or Windows, and deleted once looked at (ADR 0044).
-5. `target/debug/reborn-observe.exe status` says not armed (if `run.sh`
+   candidate of 1 to 4, in the order of the table, one run each;
+   `run.sh` keeps the one-minute gap (ADR 0052). **No input** is sent
+   to any game (ADR 0049 is not used): only the start, the wait and the
+   normal close request.
+4. **After each `run.sh`, before the next start or install:** a
+   screenshot with `tools/shim/shot.ps1`, looked at for dialogs of the
+   official client, the game or Windows, and deleted once looked at
+   (ADR 0044).
+5. **vivid/stasis (order 5) last**, only after the runs of step 3 and
+   their screenshots are done and the experiment was not stopped: its
+   install exactly as in step 2 (same checks and drop rules), then, if
+   kept, its run as in step 3 and its screenshot as in step 4. If its
+   install fails again with an error notice, it is dropped and the
+   notice is left open; nothing else is started after it.
+6. `target/debug/reborn-observe.exe status` says not armed (if `run.sh`
    ended early, `reborn-observe disarm`). Then
    `python tools/shim/experiments/056_language_third_caller.py <logs>`
    with the logs `run.sh` named (`log observe-<pid>.log`), full paths:
-   one per game that ran, none of a game dropped or stopped.
+   one per game that ran, none of a game dropped or stopped. This step
+   also follows a stop or a dialog left open; it starts no game.
+
+**Waiting for the maintainer** (`digest.md`, one entry for this
+experiment after step 6): every candidate dropped at install in step 2
+or 5, with the kind of dialog or notice (agreement, payment, account,
+Windows administrator prompt, install error, 32-bit); every game
+stopped at launch by an agreement, an account question or a Windows
+administrator prompt (for example a UAC prompt of a redistributable
+installer at first launch); and any dialog of the official client that
+stopped the experiment. Each is left as it was; the maintainer decides.
+A game that did not start is listed there only as "not run".
 
 **Stop rules** (ADR 0044 as amended by ADR 0060, LOOP.md "Stop and ask
 the maintainer"):
 
-- An EULA, agreement, consent, account sign-in or linking screen, a
-  launcher, a settings or first-run window, or any other window that
-  waits for input at a game's launch is a **stop for that game**: it is
-  not accepted or clicked, the run does not count, its log is not given
-  to the script, and the game is not started again this round. It goes
-  under "Waiting for the maintainer" in `digest.md` only if it is an
-  agreement or an account question.
+- A window **of the game** or **of Windows** that waits for input at a
+  game's launch (an EULA, agreement, consent, account sign-in or linking
+  screen of the game, a launcher, a settings or first-run window, a
+  Windows administrator (UAC) prompt, for example of a redistributable
+  installer at first launch, or any other such window) is a **stop for
+  that game**: it is not accepted, clicked or answered, the run does
+  not count, its log is not given to the script, and the game is not
+  started again this round. An agreement, an account question or a
+  Windows administrator prompt goes under "Waiting for the maintainer"
+  (above).
+- A dialog **of the official client** at a game's launch (its EULA or
+  agreement dialog before the game starts included) is not a stop for
+  that game only: it **stops the whole experiment**, as below.
 - A game that does not start, crashes before the close request or gives
   `no S_API line seen` **does not count** and is not repeated.
-- Any dialog of the official client during a run (a cloud conflict, an
-  agreement, a purchase, an error notice) **stops the experiment**;
-  nothing is accepted, and the logs of games already run are still
-  evaluated.
+- Any dialog of the official client at launch or during a run (a cloud
+  conflict, an agreement, a purchase, an error notice) **stops the
+  whole experiment**: no further install or game start, nothing is
+  accepted or clicked, the game's run does not count, and the logs of
+  games already run are still evaluated (step 6).
 - A game that does not close within two minutes of the close request
   may be ended under ADR 0060; its log counts if the predictions can be
   read from it.
@@ -12777,7 +12809,7 @@ accepted and that has at least one interface method line (the script's
 `recorded` line) is added to `tools/shim/games.json` as an extra entry
 (ADR 0056 decision 3), in the existing form `[code, name, app ID, log,
 "agent"]`, with that run's log as its reference log; codes `MA`, `BW`,
-`AD`, `VS`, `JD` in table order. Callers and non-callers alike (the
+`AD`, `JD`, `VS` in table order. Callers and non-callers alike (the
 recording is what counts). Then `python tools/shim/coverage.py`
 regenerates `coverage.md` and `gaps.md` (never edited by hand). A game
 not run, or with no interface method call, is not added.

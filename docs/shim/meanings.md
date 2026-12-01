@@ -8596,3 +8596,207 @@ recording shows what the official client does with them). The order
 before 3 (`CreateLocalUser`) is not checked: the page's "must be set
 before" is a rule for the caller. No proxy shadow entry for either: both
 return nothing, so there is no result to compare.
+
+## `STEAMUSERSTATS_INTERFACE_VERSION012` position 10: `StoreStats` or `ResetAllStats` (loop iteration 28)
+
+Row of `gaps.md`: position 10, 3 games, "narrowed: StoreStats or
+ResetAllStats (experiment 13)".
+
+### What is recorded (LOOP step 2)
+
+All 29 proxy logs on the recorder's computer that hold a call of the
+position (An Arcade Full of Cats 2368470, A Park Full of Cats 2610090,
+One's Own Exile 3086720; 2026-11-22 to 2026-12-01), counted by hand from
+the logs:
+
+- Exactly one call per log, at close (about 88 to 118 s after the proxy
+  started), returning `rax` 0x1. No text at any register. `rdx` is
+  exactly 0x1 in all 29; `r9` is 0; `r8` a stack address (One's Own
+  Exile) or a heap address (the two cat games).
+- In all 29 logs, position 0 (confirmed `RequestCurrentStats`, no
+  argument, experiment 13) also has `rdx` exactly 0x1. So 0x1 in `rdx` is
+  what these games leave there before a call without arguments; it says
+  nothing for or against a `bool`.
+- The cat games make no other call of any `STEAMUSERSTATS` interface: only
+  0 at start and 10 at close. One's Own Exile also calls 14, 15 and 6 at
+  start (16 achievement names; experiments 32 and 43) and nothing in
+  between. No game sets, clears or stores anything through another
+  position before 10.
+- Right after 10 (same millisecond) the game calls `SteamClient021`
+  positions 4, 1 and 23 and the log ends. No `Steam_BGetCallback` line
+  follows 10 in any of the 29 logs. Besides, the proxy logs only the
+  first 50 calls of an entry point (`LOG_FIRST`), and the cat games pass
+  that within about 1 s. So no callback after 10 is visible, and none can
+  be with the current proxy.
+- One's Own Exile, both logs with the READS entry of experiment 43
+  (`observe-70744`, `observe-56064`): all 16 calls of 6 returned 1 with
+  byte 0 = 0 at `r8`. The test account has no unlocked achievement of the
+  game (if 6 is `GetAchievement`, experiment 43).
+
+### Candidates (page read 2026-12-01)
+
+Page: <https://partner.steamgames.com/doc/api/ISteamUserStats>, read on
+2026-12-01 for this iteration (the function list and the entries used
+here; the last 6178 of 106178 characters were not read). Quotes:
+
+- `bool ResetAllStats( bool bAchievementsToo );` "Resets the current
+  users stats and, optionally achievements." `bAchievementsToo`: "Also
+  reset the user's achievements?" "This automatically calls StoreStats
+  to persist the changes to the server." "This should typically only be
+  used for testing purposes during development." No callback is listed
+  for it.
+- `bool StoreStats();` "Send the changed stats and achievements data to
+  the server for permanent storage." It triggers `UserStatsStored_t`
+  (and `UserAchievementStored_t` if an achievement was unlocked). The page
+  also names `IndicateAchievementProgress` as a trigger of
+  `UserStatsStored_t`.
+- `uint64 GetTrophySpaceRequiredBeforeInstall();` "DEPRECATE ME."; no
+  description.
+- `GetUserStatsData( void *, uint32, uint32 * )` and
+  `SetUserStatsData( const void *, uint32 )`, both `bool`: "DEPRECATE
+  ME."
+
+**Callbacks do not separate the two candidates:** `ResetAllStats` calls
+`StoreStats`, so both would end in `UserStatsStored_t` (0x44e, experiment
+23). ADR 0054 would let the agent list the callback numbers after 10, but
+there are none to list (above).
+
+**Every function on the page against the recorded shape** (one call at
+close, no text, `rdx` 0x1, `r8` an address with non-zero upper 32 bits,
+result 1 with upper 32 bits zero):
+
+| Functions (page) | Ruled out by |
+| --- | --- |
+| `StoreStats()` | fits |
+| `ResetAllStats( bool )` | fits (`rdx` 1 = true); D or R below |
+| `GetTrophySpaceRequiredBeforeInstall()` (`uint64`) | **not ruled out**: no argument, and a result of 1 fits a `uint64`. Experiment 13 did not list it. Only a write effect (a value set before 10 that the next run reads back) or a `UserStatsStored_t` after 10 would rule it out; none of the three games shows either |
+| `RequestCurrentStats()` | confirmed at position 0 (experiment 13); the page has one `RequestCurrentStats` |
+| `GetNumAchievements()` | confirmed at position 14 (experiment 32); the page has one |
+| `GetUserStatsData( void *, uint32, uint32 * )` | A3: `rdx` 1 is no buffer address; A1: `r8` (a `uint32`) has non-zero upper 32 bits |
+| `SetUserStatsData( const void *, uint32 )` | the same (A3, A1) |
+| every function with a name first (`GetStat`, `SetStat`, `GetAchievement…`, `SetAchievement`, `ClearAchievement`, `IndicateAchievementProgress`, `UpdateAvgRateStat`, `GetAchievementIcon`, `GetAchievementDisplayAttribute`, `GetGlobalStat…`, `GetAchievementAchievedPercent`, `FindLeaderboard`, `FindOrCreateLeaderboard`) | no text at `rdx` (1 is no address) |
+| `GetUserStat…`, `GetUserAchievement…` (a Steam ID, then a name) | no text at `r8` |
+| every `SteamAPICall_t` function (`RequestUserStats`, `RequestGlobalStats`, `RequestGlobalAchievementPercentages`, `GetNumberOfCurrentPlayers`, the leaderboard downloads and uploads, `AttachLeaderboardUGC`) | A6: result 1 has the upper 32 bits zero |
+| `GetAchievementName( uint32 )` | result 1 is no text address |
+| the leaderboard-handle functions (`GetLeaderboardName`, `…EntryCount`, `…SortMethod`, `…DisplayType`, `GetDownloadedLeaderboardEntry`) | no leaderboard was found in these games (no call of `FindLeaderboard`, confirmed 23) |
+| `GetMostAchievedAchievementInfo` | A3: `rdx` 1 is no buffer |
+| `GetNextMostAchievedAchievementInfo` | the page needs `RequestGlobalAchievementPercentages` first; no such call |
+
+So position 10 is, by the recorded shape, `StoreStats`, `ResetAllStats`
+or `GetTrophySpaceRequiredBeforeInstall`. Experiment 46 below can rule
+out `ResetAllStats` at best. **It cannot confirm `StoreStats`** in these
+three games: none of them sets a stat or an achievement before 10, and
+none polls callbacks after it.
+
+### Experiment 46 (planned 2026-12-01, before the runs; loop iteration 28)
+
+**Idea:** if position 10 were `ResetAllStats` with `rdx` 1 as
+`bAchievementsToo` = true, an achievement unlocked before it would be
+locked in the next run (the page: reset, then `StoreStats` to the
+server). This is experiment 39's cross-run read, with experiment 43's
+READS entry for `…VERSION012` position 6. The experiment only reads what
+the games do on their own; nothing is set, stored or reset by Reborn or
+the agent (red line 4). If a game's position 10 does reset its
+achievements, that is the game's own behaviour and is recorded as such.
+
+**Precondition, fixed now:** before any run, pull request #78
+(experiment 43's READS entry for `…VERSION012` position 6) is merged into
+the checkout and the proxy is rebuilt from it. Besides that, the runs are
+made only when
+`python tools/shim/experiments/046_store_or_reset.py --ready <log>` says
+"ready: yes" on the newest One's Own Exile log with the READS entry (at
+least one call of 6 returned 1 with byte 0 = 1). On 2026-12-01 it says
+"ready: no" for both such logs (16 of 16 flags 0). Until then the
+experiment would end "not decided" and is not run (AGENTS.md red line
+8). This plan asks for no play to unlock an achievement.
+
+**Games and runs** (all in `games.json`, all close normally): One's Own
+Exile (3086720) run A and run B, consecutive `run.sh` starts of that game
+with no other start of it between; An Arcade Full of Cats (2368470) and
+A Park Full of Cats (2610090) one run each. Each to its first screen and
+closed normally by `run.sh`; no input (ADR 0049 is not used). The proxy
+must hold experiment 43's READS entry for `…VERSION012` position 6 (pull
+request #78, not on `main` at the time of this plan); no new READS entry,
+no proxy change, no ADR.
+
+**Assumptions:** A1, A3 and A6 as in experiment 39. A7 as in experiment
+39, for achievements: an achievement of the account changes between two
+consecutive `run.sh` starts of the game only through that game's calls.
+A9: position 6 of `…VERSION012` writes the unlock flag at `r8` in byte 0
+(`GetAchievement`; experiment 43 narrowed it to this or a function that
+writes nothing at `r8`). A10: a reset that `ResetAllStats` sends with
+`StoreStats` at close has reached the server before run B, at least one
+minute later (ADR 0045), asks for the stats again (position 0).
+
+**Predictions** (`tools/shim/experiments/046_store_or_reset.py`; P10 =
+the calls of `…VERSION012` position 10, P6 those of 6):
+
+- C0 (every log): every position of every `STEAMUSERSTATS` interface has
+  fewer than 50 logged calls. One's Own Exile: the starts of runs A and B
+  differ and no other start of the game lies between them.
+- C1 (every log): P10 is called exactly once, at least 20 s after the
+  proxy started, with no text at `rdx`, `r8` or `r9`, and returns exactly
+  1. It is the last `STEAMUSERSTATS` call of the log, and every
+  `STEAMUSERSTATS` call is of `…VERSION012` at one of the game's
+  positions (cat games: 0 and 10; One's Own Exile: 0, 6, 14, 15 and 10).
+- R (every log): `rdx` of P10 has a lowest byte other than 0 and 1, or
+  non-zero upper 32 bits: "match" (no `bool`, so not `ResetAllStats`,
+  under A1 and experiment 25's E); else "not decided". Expected "not
+  decided" in all three games (`rdx` was 0x1 in all 29 logs).
+- K (every log, survey, no verdict): logged `Steam_BGetCallback` calls
+  after P10 and 0x44e callbacks in the log. Expected 0 and 0.
+- D (One's Own Exile, runs A and B): linked names are names given to P6
+  in both runs and to no other logged call, whose last call of P6 in run
+  A and first in run B return 1 with an `after r8` note whose byte 0 is 0
+  or 1. Decisive names: linked names with byte 0 = 1 in run A. D decides
+  only if run A's P10 has `rdx` lowest byte 1 with upper 32 bits zero
+  (as `ResetAllStats`: `bAchievementsToo` true) and at least one name is
+  decisive: "match" if byte 0 is 1 in run B for every decisive name,
+  "MISMATCH" if it is 0 for any. Otherwise "not decided". No linked name
+  at all is a setup failure.
+
+The script rejects a log given twice, a log `starts.log` does not tie to
+one of the three games (two logs for One's Own Exile, one for each cat
+game), and a log whose start is earlier than `PLAN_COMMITTED`;
+it prints only counts, yes/no and match / not decided / MISMATCH, never a
+name, a byte, an address or a register value. `--self-check` runs made-up
+logs and a made-up `starts.log` in a temporary `LOCALAPPDATA` through
+every check (23 cases, among them the duplicate, the wrong game, the
+too-early log, the unset plan time, today's "nothing unlocked" case, a
+reset seen and `--ready`), with exact expected lines.
+
+**Plan time:** 2026-12-01 04:51:20, the local committer time of commit
+7aedd2b on `loop/plan-28-userstats012-10` (the plan after the review
+pass; the first plan time, 04:39:11 of commit 9919f38, is superseded);
+`PLAN_COMMITTED` holds it. If a later review pass changes the plan text,
+the plan time moves to that commit.
+
+**Reading, fixed now:**
+
+- C0 or C1 fails, a log is rejected, or no linked name: nothing changes.
+- D or R match, nothing else fails, no D MISMATCH: `ResetAllStats` is
+  ruled out (under A1, A7, A9, A10 for D). Position 10 becomes "narrowed:
+  StoreStats or GetTrophySpaceRequiredBeforeInstall (experiment 46)",
+  **not confirmed**.
+- D MISMATCH, nothing else fails, R not a match: an achievement unlocked
+  before position 10 read as locked in the next run. That rules out
+  `StoreStats` and `GetTrophySpaceRequiredBeforeInstall` (neither changes
+  stored data) under A7, A9 and A10; position 10 becomes "narrowed:
+  ResetAllStats (experiment 46, under A9)", the game's own reset at close
+  (red line 4: observed, not caused). Not confirmed while A9 is open.
+- D MISMATCH and R match together: a contradiction; nothing changes.
+- Otherwise ("not decided"): nothing changes.
+
+**Correction proposed, not applied:** `status.json` and `gaps.md` say
+"narrowed: StoreStats or ResetAllStats (experiment 13)", but
+`GetTrophySpaceRequiredBeforeInstall` is not ruled out either (table
+above). This plan does not change `status.json`; the evaluation or a
+review pass decides.
+
+**What would confirm `StoreStats`:** a game that calls this position after
+setting a stat or an achievement that the next run reads back (experiment
+39's idea; rules out the two functions that change nothing or reset), or
+one that polls callbacks after the position, so that a `UserStatsStored_t`
+(0x44e) can be seen (rules out `GetTrophySpaceRequiredBeforeInstall`).
+None of the recorded `…VERSION012` games does either; a later plan
+needs another game.

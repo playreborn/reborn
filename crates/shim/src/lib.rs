@@ -29,6 +29,14 @@
 //!   `SteamUtils009` position 16, `SetWarningMessageHook` (experiment 31,
 //!   under A1 and A2, confirmed): the hook is accepted and never called
 //!   (Reborn's choice); 010 position 16 was never recorded and stops.
+//! - `SteamController007` and `SteamController008` position 2 and
+//!   `SteamInput006` position 3, `RunFrame` (`meanings.md`, experiment 16,
+//!   confirmed with the residual judgement written there): no result,
+//!   nothing changes (the shim reads no controllers yet). `SteamInput006`
+//!   position 0, `Init` (experiment 13, confirmed): true, the recorded
+//!   result. Every other position of these objects stops, position 6 of
+//!   `SteamInput006` (candidate `GetConnectedControllers`) included;
+//!   `SteamInput001` (position 2 only narrowed) has no object.
 //! - `Steam_BGetCallback` and `Steam_FreeLastCallback`: handing over and
 //!   freeing queued callbacks (`meanings.md`, experiment 19, confirmed
 //!   for the header's number, address and size and the poll and free

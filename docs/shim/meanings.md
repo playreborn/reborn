@@ -12099,5 +12099,6 @@ check dropped or made to ignore the proxy line, or a `run.sh` output
 rejection dropped (nine changes, each caught).
 
 **Plan time** (`PLAN_COMMITTED`, local committer time of the plan after
-review, as `run.sh` writes `starts.log`): not set yet. A log started
-earlier is rejected.
+review, as `run.sh` writes `starts.log`): 2026-12-01 08:47:22 (commit
+`a30d8e8` on `loop/plan-39-input-init-answer`). A log started earlier is
+rejected, and a pre-run check written earlier does not satisfy R.

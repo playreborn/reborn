@@ -178,7 +178,7 @@ REFERENCES = {
     CH: ("observe-47744.log", datetime(2026, 12, 1, 7, 12, 24)),
     HC: ("observe-58236.log", datetime(2026, 12, 1, 7, 15, 15)),
 }
-PLAN_COMMITTED = None  # set to the plan commit's local committer time after review
+PLAN_COMMITTED = datetime(2026, 12, 1, 8, 47, 22)  # commit a30d8e8 on loop/plan-39-input-init-answer (plan after review, local committer time)
 # Where --pre-run reads the app manifests (the official client's default
 # library, as in experiments 52 and 53).
 MANIFEST_DIR = Path(r"C:\Program Files (x86)\Steam\steamapps")

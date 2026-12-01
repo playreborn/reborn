@@ -513,7 +513,7 @@
   "STEAMINVENTORY_INTERFACE_V003": {
     "6": [
       "candidate",
-      "GetAllItems, GrantPromoItems, TriggerItemDrop or AddPromoItem (writes a result handle) (experiment 34: H3 mismatched in Cave Crawlers; experiment 47: H3 mismatched in Cave Crawlers, B2 and B3 in Bongo Cat)"
+      "GetAllItems, GrantPromoItems, TriggerItemDrop or AddPromoItem (writes a result handle) (experiment 34: H3 mismatched in Cave Crawlers; experiment 47: H3 mismatched in Cave Crawlers, B2 and B3 in Bongo Cat; experiment 50 planned)"
     ],
     "1": [
       "confirmed",
@@ -537,11 +537,11 @@
     ],
     "11": [
       "candidate",
-      "AddPromoItem, TriggerItemDrop, GrantPromoItems or a no-argument call (experiment 47: B1 and B2 mismatched)"
+      "a result handle at rdx (AddPromoItem, TriggerItemDrop, GrantPromoItems, ConsumeItem, TransferItemQuantity) or a no-argument call (experiment 47: B1 and B2 mismatched; experiment 50 planned)"
     ],
     "13": [
       "candidate",
-      "AddPromoItems, GetItemsByID, GetItemsWithPrices or a call with leftover arguments (experiment 47: B1 and B2 mismatched; 13 wrote no handle at rdx by the plan's definition)"
+      "a result handle at rdx (AddPromoItems, GetItemsByID, DeserializeResult, a grant, drop, consume or transfer) or no handle (LoadItemDefinitions, GetNumItemsWithPrices, StartUpdateProperties, SendItemDropHeartbeat, GetItemsWithPrices) (experiment 47: B1 and B2 mismatched, 13's bytes at rdx unchanged; experiment 50 planned)"
     ],
     "20": [
       "candidate",

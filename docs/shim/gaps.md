@@ -39,7 +39,7 @@ Of these, called by the M4 games: 205; confirmed: 155; open: 50.
 | candidate | 3 | `STEAMUSERSTATS_INTERFACE_VERSION013` | 5 | narrowed: GetAchievement, GetStat or a function that writes nothing at r8 (experiment 43) |
 | candidate | 3 | `SteamInput006` | 6 | GetConnectedControllers |
 | candidate | 3 | `SteamUser021` | 2 | GetSteamID |
-| candidate | 2 | `STEAMINVENTORY_INTERFACE_V003` | 6 | GetAllItems, GrantPromoItems, TriggerItemDrop or AddPromoItem (writes a result handle) (experiment 34: H3 mismatched in Cave Crawlers; experiment 47: H3 mismatched in Cave Crawlers, B2 and B3 in Bongo Cat) |
+| candidate | 2 | `STEAMINVENTORY_INTERFACE_V003` | 6 | GetAllItems, GrantPromoItems, TriggerItemDrop or AddPromoItem (writes a result handle) (experiment 34: H3 mismatched in Cave Crawlers; experiment 47: H3 mismatched in Cave Crawlers, B2 and B3 in Bongo Cat; experiment 50 planned) |
 | candidate | 2 | `STEAMREMOTESTORAGE_INTERFACE_VERSION016` | 13 | a function taking a file name (FileExists, FilePersisted, FileForget, FileDelete, GetFileSize and six others incl. FileReadAsync; FileWriteAsync likely ruled out; no separating experiment, loop iteration 25) |
 | candidate | 2 | `STEAMSCREENSHOTS_INTERFACE_VERSION003` | 3 | narrowed: HookScreenshots (experiment 27) |
 | candidate | 2 | `STEAMUSERSTATS_INTERFACE_VERSION012` | 6 | narrowed: GetAchievement or a function that writes nothing at r8 (experiment 43) |
@@ -47,8 +47,8 @@ Of these, called by the M4 games: 205; confirmed: 155; open: 50.
 | candidate | 2 | `SteamUser020` | 12 | narrowed: GetVoiceOptimalSampleRate (experiment 18; no separating experiment, loop iteration 31) |
 | candidate | 1 | `STEAMAPPS_INTERFACE_VERSION008` | 6 | BIsSubscribedApp or BIsAppInstalled |
 | candidate | 1 | `STEAMINVENTORY_INTERFACE_V003` | 5 | DestroyResult, SendItemDropHeartbeat or StartUpdateProperties |
-| candidate | 1 | `STEAMINVENTORY_INTERFACE_V003` | 11 | AddPromoItem, TriggerItemDrop, GrantPromoItems or a no-argument call (experiment 47: B1 and B2 mismatched) |
-| candidate | 1 | `STEAMINVENTORY_INTERFACE_V003` | 13 | AddPromoItems, GetItemsByID, GetItemsWithPrices or a call with leftover arguments (experiment 47: B1 and B2 mismatched; 13 wrote no handle at rdx by the plan's definition) |
+| candidate | 1 | `STEAMINVENTORY_INTERFACE_V003` | 11 | a result handle at rdx (AddPromoItem, TriggerItemDrop, GrantPromoItems, ConsumeItem, TransferItemQuantity) or a no-argument call (experiment 47: B1 and B2 mismatched; experiment 50 planned) |
+| candidate | 1 | `STEAMINVENTORY_INTERFACE_V003` | 13 | a result handle at rdx (AddPromoItems, GetItemsByID, DeserializeResult, a grant, drop, consume or transfer) or no handle (LoadItemDefinitions, GetNumItemsWithPrices, StartUpdateProperties, SendItemDropHeartbeat, GetItemsWithPrices) (experiment 47: B1 and B2 mismatched, 13's bytes at rdx unchanged; experiment 50 planned) |
 | candidate | 1 | `STEAMINVENTORY_INTERFACE_V003` | 20 | LoadItemDefinitions or another call returning 1 (no separating read) |
 | candidate | 1 | `STEAMREMOTESTORAGE_INTERFACE_VERSION014` | 13 | FileExists, FilePersisted or FileForget; not ruled out: GetSyncPlatforms, FileWriteStreamOpen, SetSyncPlatforms (no separating experiment, loop iteration 25) |
 | candidate | 1 | `STEAMREMOTESTORAGE_INTERFACE_VERSION016` | 18 | narrowed: GetFileCount (experiment 26) |

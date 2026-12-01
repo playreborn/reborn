@@ -29,5 +29,9 @@
     ["MA", "Classic Marathon", 2398450, "observe-27520.log", "agent"]
   ],
   "_popular_comment": "Recordings of the popular games of ADR 0071 (docs/shim/popular-games.md), same fields. An entry is added only with its reference recording; planned games and games that do not run stay in popular-games.md. Each game is in exactly one of games, extra and popular; coverage.py checks this.",
-  "popular": []
+  "popular": [
+    ["SS", "Supermarket Simulator", 2670630, "observe-70872.log", "agent"],
+    ["ST", "Supermarket Together", 2709570, "observe-62520.log", "agent"],
+    ["SF", "Sons Of The Forest", 1326470, "observe-66820.log", "agent"]
+  ]
 }

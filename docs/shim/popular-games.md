@@ -35,20 +35,36 @@ family settings.
 
 Local facts read on 2026-12-01 from the official client's app manifests
 (app ID, name, `StateFlags`, size on disk only) and file names in the
-install folders; no store page read yet. "Anti-cheat in install folder"
-means a folder or installer named for an anti-cheat was found there.
+install folders. "Anti-cheat in install folder" means a folder or
+installer named for an anti-cheat was found there. Store pages were read
+once each on 2026-12-01 for experiment 58 (`meanings.md`): only the
+feature list and the notice for third-party accounts and agreements.
 
 | # | App | Name | Installed | Size on disk | 64-bit | Anti-cheat in install folder | Store page checked | State |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | 1091500 | Cyberpunk 2077 | yes (`StateFlags` 4) | 73 GB | yes (`steam_api64.dll`) | none found | not yet | planned |
-| 2 | 1551360 | Forza Horizon 5 | yes (`StateFlags` 4) | 190 GB | yes (`steam_api64.dll`) | none found | not yet | planned |
+| 1 | 1091500 | Cyberpunk 2077 | yes (`StateFlags` 4) | 73 GB | yes (`steam_api64.dll`) | none found | 2026-12-01: single-player, Family Sharing, no anti-cheat named; **requires agreement to a 3rd-party EULA** | planned: the proxy log was of `REDlauncher.exe` (experiment 58); after the launcher's Play button `Cyberpunk2077.exe` crashed before it loaded the Steam API; EULA allowed below |
+| 2 | 1551360 | Forza Horizon 5 | yes (`StateFlags` 4) | 190 GB | yes (`steam_api64.dll`) | none found | 2026-12-01: single-player, online PvP and co-op, Family Sharing, no anti-cheat named; requires a 3rd-party account (Xbox Live; allowed below) and **agreement to a 3rd-party EULA** | planned: menu not reached in experiment 58 (wait 120 s); it stayed at its title screen, whose Start (by the agent's prior knowledge, not seen) continues into the save (not pressed); sign-in and EULA allowed below |
 | 3 | 252490 | Rust | yes (`StateFlags` 4) | 56 GB | yes (`steam_api64.dll`) | `EasyAntiCheat` folder with an installer | not needed | not observed: anti-cheat (ADR 0071); not run |
-| 4 | 526870 | Satisfactory | yes (`StateFlags` 4) | 30 GB | yes (`steam_api64.dll`) | none found | not yet | planned |
-| 5 | 2670630 | Supermarket Simulator | yes (`StateFlags` 4) | 2.2 GB | yes (`steam_api64.dll`) | none found | not yet | planned |
+| 4 | 526870 | Satisfactory | yes (`StateFlags` 4) | 30 GB | yes (`steam_api64.dll`) | none found | 2026-12-01: single-player, online co-op, cross-platform multiplayer, Family Sharing; no anti-cheat, third-party account or EULA named | stopped: data-collection consent screen (experiment 58; the game's own consent dialog at the start; the proxy log was of the stub `FactoryGameSteam.exe`) |
+| 5 | 2670630 | Supermarket Simulator | yes (`StateFlags` 4) | 2.2 GB | yes (`steam_api64.dll`) | none found | 2026-12-01: single-player, online co-op, Family Sharing; no anti-cheat, third-party account or EULA named | recorded (experiment 58) |
+| 6 | 1326470 | Sons Of The Forest | yes (`StateFlags` 4) | 16 GB | yes (`steam_api64.dll`) | none found | 2026-12-01: single-player, online co-op, Family Sharing; no anti-cheat, third-party account or EULA named | recorded (experiment 58) |
+| 7 | 2709570 | Supermarket Together | yes (`StateFlags` 4) | 12 GB | yes (`steam_api64.dll`) | none found | 2026-12-01: single-player, online co-op, Family Sharing; no anti-cheat, third-party account or EULA named | recorded (experiment 58) |
 
 The maintainer named "Forza Horizon"; Forza Horizon 5 is the one
-installed. All five are installed, so the 10 GB limit applies only to an
-update the official client requires before a start.
+installed. Sons Of The Forest and Supermarket Together were added on
+2026-12-01 for experiment 58 from local data (installed, `StateFlags` 4,
+`steam_api64.dll`; ADR 0071, section 5). All seven are installed, so the
+10 GB limit applies only to an update the official client requires
+before a start.
+
+**Mod files.** The install folders of Supermarket Simulator (`bepinex`,
+`doorstop_config.ini`, `winhttp.dll`, `mlloader`,
+`vortex.deployment.json`) and Cyberpunk 2077 (`mods`, `red4ext`,
+`vortex.deployment.json`) hold files named for mod loaders or a mod
+manager (file names only; nothing was opened). Installed games are used
+as installed (ADR 0071): nothing is disabled, moved or written. A
+recording of such a game may contain calls that installed mods make,
+not only the game's own; the result of its run says so.
 
 States: **planned** (not run yet), **recorded** (reference run done,
 entry in `games.json`), **not observed: …** (not run, with the reason),

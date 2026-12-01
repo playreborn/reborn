@@ -10,14 +10,38 @@ first, so the maintainer can read a day's work quickly and stop anything.
   sign-in state.
 - Implementing `SetRichPresence`, `GetFriendCount`, `GetFriendByIndex` in
   the shim (account and friends data).
-- `SteamInput006` position 6 (narrowed by experiment 42): the maintainer
-  has a controller and will connect it when the agent asks; experiment
-  57 is being planned for that run.
+- `SteamInput006` 6 with a controller (experiment 57, PR #102): you
+  connected the Xbox controller and the runs are over (you may unplug
+  it); the result is not decided, because the controller was not
+  reported to either game. Possible causes (all four from the plan): the
+  controller was not connected, or not seen by the official client
+  (both unlikely: Windows saw it before and after each run), or Steam
+  Input is not enabled for its type in your settings or the game's
+  defaults (the official client's library showed "Controllers Not
+  Supported" for another game, The Thief), or position 6 is
+  `BNewDataAvailable`, which reports nothing for a controller nobody
+  touches. A later plan needs a game
+  with Steam Input support (chosen from local data only); whether you
+  want to opt in Xbox controllers to Steam Input in the official
+  client's settings, or use another controller, is your decision (the
+  agent changes no setting).
 - Note: Aperture Desk Job needs a controller to start, so it is
   unsuitable for runs without input; later plans skip it.
 
 ## Log
 
+- 2026-12-01: experiment 57 (PR #102, branch `loop/plan-42-controller`,
+  run proxy from draft PR #100 at `b9a3973` with `Init` forwarded):
+  not decided (the controller was not reported). One Xbox controller
+  connected by the maintainer and untouched, seen by Windows before and
+  after each run, no dialog. `SteamInput006` 6 returned 0 in all 65
+  observations in Chronigma and all 51 in HoloCure, no write at `rdx`,
+  no change line; setup checks and conditions held in both. Causes
+  recorded first: Steam Input not enabled for these games or the Xbox
+  type, or `BNewDataAvailable` with an untouched controller. Position 6
+  stays narrowed (experiment 42). HoloCure also called `SteamInput006`
+  38, new (not yet in `coverage.md`). No input, no `rebornd`. Plan time
+  2026-12-01 11:28:25.
 - 2026-12-01: second round for The Thief (PR #101, branch
   `loop/round2-thief`; addendum committed 11:05:37, before the runs).
   Experiment 51: match, `SteamUtils010` 18 confirmed as

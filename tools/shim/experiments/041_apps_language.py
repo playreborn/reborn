@@ -93,7 +93,7 @@ GAMES = {
     588430: ("Fallout Shelter", "FS"),
     4301370: ("Linsips", "LS"),
 }
-PLAN_COMMITTED = None  # set to the plan commit's local committer time before any run
+PLAN_COMMITTED = datetime(2026, 12, 1, 3, 1, 6)  # commit f6fd01a on loop/plan-22-apps-language (plan after review, local committer time)
 STEAM_ROOT = Path(r"C:\Program Files (x86)\Steam")
 USAGE = ("usage: python tools/shim/experiments/041_apps_language.py <log> <log>\n"
          "       python tools/shim/experiments/041_apps_language.py --l0\n"
@@ -520,10 +520,10 @@ def self_check():
         if user_language(manifest) != "german" or user_language('"AppState"\n{\n}\n') is not None:
             failed += 1
             print("self-check 'manifest parser' -> MISMATCH")
-        # Start checks: PLAN_COMMITTED None rejects all.
-        if main([fs, fs], quiet=True) or main([fs, ls], quiet=True):
+        # Start checks: made-up logs are not in starts.log, so main rejects them.
+        if main([fs, ls], quiet=True):
             failed += 1
-            print("self-check 'start checks, no plan time': expected MISMATCH -> MISMATCH")
+            print("self-check 'logs not in starts.log': expected MISMATCH -> MISMATCH")
         failed += start_self_check(fs, ls)
     print("self-check:", "match" if failed == 0 else f"MISMATCH ({failed} cases)")
     return failed == 0
@@ -558,6 +558,12 @@ def start_self_check(fs, ls):
         if main([fs, ls], quiet=True):
             failed += 1
             print("self-check 'log before the plan time': expected MISMATCH -> MISMATCH")
+        PLAN_COMMITTED = None
+        observelog.start_of = lambda path: datetime(2026, 1, 1, 12, 0, 1)
+        said = []
+        if main([fs, ls], quiet=True, said=said) or                 "plan time not set yet (PLAN_COMMITTED) -> MISMATCH" not in said:
+            failed += 1
+            print("self-check 'no plan time': expected its rejection -> MISMATCH")
     finally:
         PLAN_COMMITTED, observelog.app_of, observelog.start_of = saved
     return failed

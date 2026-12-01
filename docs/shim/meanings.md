@@ -6727,3 +6727,7 @@ one of the two games (one log per game), and a log whose start is earlier
 than `PLAN_COMMITTED` (left `None` until the final plan commit); it prints
 only counts, yes/no and match or mismatch, never the text, the language
 or addresses. `--self-check` runs it on made-up logs.
+
+**Plan time:** 2026-12-01 03:01:06 (local committer time of commit
+f6fd01a on `loop/plan-22-apps-language`, the plan after review);
+`PLAN_COMMITTED` holds it, so only logs started later count.

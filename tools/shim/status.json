@@ -374,8 +374,8 @@
   },
   "SteamUser021": {
     "2": [
-      "candidate",
-      "GetSteamID"
+      "confirmed",
+      "GetSteamID (experiment 48, under A1)"
     ],
     "1": [
       "candidate",
@@ -513,19 +513,19 @@
   "STEAMINVENTORY_INTERFACE_V003": {
     "6": [
       "candidate",
-      "GetAllItems, GrantPromoItems, TriggerItemDrop or AddPromoItem (writes a result handle) (experiment 34: H3 mismatched in Cave Crawlers)"
+      "GetAllItems, GrantPromoItems, TriggerItemDrop or AddPromoItem (writes a result handle) (experiment 34: H3 mismatched in Cave Crawlers; experiment 47: H3 mismatched in Cave Crawlers, B2 and B3 in Bongo Cat)"
     ],
     "1": [
-      "candidate",
-      "GetResultItems or SerializeResult"
+      "confirmed",
+      "GetResultItems (experiment 47, under A8, A9 and AS)"
     ],
     "3": [
       "confirmed",
       "GetResultTimestamp"
     ],
     "21": [
-      "candidate",
-      "GetItemDefinitionIDs (experiment 34: Cave Crawlers group mismatched on H3/C1; C3 and C4 matched)"
+      "confirmed",
+      "GetItemDefinitionIDs (experiment 47, under A1 for Cave Crawlers and A3)"
     ],
     "26": [
       "confirmed",
@@ -537,11 +537,11 @@
     ],
     "11": [
       "candidate",
-      "AddPromoItem, TriggerItemDrop, GrantPromoItems or a no-argument call"
+      "AddPromoItem, TriggerItemDrop, GrantPromoItems or a no-argument call (experiment 47: B1 and B2 mismatched)"
     ],
     "13": [
       "candidate",
-      "AddPromoItems, GetItemsByID, GetItemsWithPrices or a call with leftover arguments"
+      "AddPromoItems, GetItemsByID, GetItemsWithPrices or a call with leftover arguments (experiment 47: B1 and B2 mismatched; 13 wrote no handle at rdx by the plan's definition)"
     ],
     "20": [
       "candidate",

@@ -8832,6 +8832,883 @@ one that polls callbacks after the position, so that a `UserStatsStored_t`
 None of the recorded `…VERSION012` games does either; a later plan
 needs another game.
 
+## `STEAMINVENTORY_INTERFACE_V003`: where each result handle comes from (loop iteration 29)
+
+`python tools/shim/coverage.py` on `main` (2026-12-01, `c9d0d25`; no
+change to `coverage.md` or `gaps.md`). Open inventory rows of `gaps.md`:
+1 and 6 (candidates, 2 games), 5, 11, 13, 20 and 21 (candidates, 1 game)
+and 2 (not known). No open pull request (`gh pr list`: #75, #78 to #82)
+works on them. Planned here: **6, 1 and 21** (they meet in the result
+handles and the callbacks 4700, 4701 and 4702), with **11 and 13** as a
+by-product of the same reads and **20** recorded. Not planned: **5** (no
+read tells a void function from another, loop iteration 17a) and **2**
+(a read could hand back an account ID, deferred in loop iteration 17a;
+unchanged).
+
+Page read once, 2026-12-01:
+<https://partner.steamgames.com/doc/api/ISteamInventory>. Used below:
+the signatures of every function; "Returns a new result handle via
+`pResultHandle`" for `AddPromoItem`, `AddPromoItems`, `ConsumeItem`,
+`DeserializeResult`, `ExchangeItems`, `GenerateItems`, `GetAllItems`,
+`GetItemsByID`, `GrantPromoItems`, `TransferItemQuantity`,
+`TriggerItemDrop` and `SubmitUpdateProperties( handle, pResultHandle )`
+(the only one with the handle pointer second); `GetResultItems`: "If
+`pOutItemsArray` is NULL then this will return the number of elements
+the array needs to hold", false "if the handle is invalid or not ready,
+if the array is too small, or if the user has no items";
+`SerializeResult`: a NULL buffer returns the required size, results
+have "a built-in timestamp" and "a short signature which can't be
+forged"; `GetItemsWithPrices` only "after a successful call to
+RequestPrices"; `SteamInventoryResultReady_t` (`m_handle`, `m_result`),
+fired when a result leaves `k_EResultPending`, "exactly one callback per
+handle"; `SteamInventoryFullUpdate_t` (`m_handle`) only for
+`GetAllItems`, with the ResultReady "immediately afterwards";
+`SteamInventoryDefinitionUpdate_t` (no fields);
+`k_SteamInventoryResultInvalid` is -1.
+
+### What the recordings add since experiment 34
+
+Logs looked at with `tools/shim/observelog.py` (raw logs stay on the
+recorder's computer): Cave Crawlers `observe-31272`, `-58500`, `-45060`
+and `-48464` (2026-12-01), Bongo Cat `observe-27548`, `-15652` and
+`-51464` (2026-12-01, ran about 120 s).
+
+- **Cave Crawlers' second 4700.** In the three older logs 6 wrote 7 and
+  the extra 4700 carried 6; in `observe-48464` 6 wrote 0 and the extra
+  4700 carried 1. It always comes within a millisecond of the 4702 and
+  the two calls of 21 that follow it, before the 4701; the game never
+  passes its handle to any call (no 1, 3 or 5 for it). The only
+  inventory calls before it are 6, 21 and 20.
+- **Handle values do not follow call order.** Bongo Cat calls 11, 13 and
+  6 in that order; 6 wrote 2 in `observe-15652` (the other 4700s carried
+  1 and 0), but 5 in `observe-27548` (the others 7 and 6), and 1 in
+  `observe-51464` (the others 2 and 0). Values come back after the game
+  frees a result (5): in `observe-51464` the handle of 6 came back for
+  18 at about 60 s and for a second call of 6 at about 120 s. So which
+  call made a result can only be read, not inferred from the order.
+- **Bongo Cat passes handles with non-zero upper 32 bits** to 1, 3 and 5
+  (`rdx` holds the handle in its low 32 bits and other bits above). A1
+  of experiment 34 (32-bit arguments arrive with zero upper bits) does
+  not hold for Bongo Cat; this plan compares low 32 bits there and uses
+  A1 for Cave Crawlers only, where every recorded handle argument (1,
+  20) had zero upper bits.
+- **Order of callbacks.** In `observe-51464` the 4700s for the two
+  handles not written by 6 came before the 4701; the 4701 was still
+  followed directly by the 4700 for 6's handle (H2 of experiment 34).
+- **Position 1** (`after r9`, first four bytes): Cave Crawlers calls it
+  once for 6's handle with `r8` 0 and returns 1 with 0 at `r9`, and calls
+  it no second time. Bongo Cat calls it for each handle twice, first with
+  `r8` 0, then with a heap buffer; the number at `r9` is above 0x7e for
+  6's handle and 1 for the other two, the same after both calls; for the
+  result of 18 at 60 s it was 0, still with result 1. The page's "false
+  ... if the user has no items" does not describe a true result with 0;
+  noted as an observation for any later shim answer (Reborn must answer
+  as the client does), not as a prediction.
+
+### Candidates, every function on the page
+
+**Position 6**: experiment 14 left `GetAllItems`, `GrantPromoItems`,
+`TriggerItemDrop` and `AddPromoItem`, the functions that write "a new
+result handle" through their first argument and fit one pointer argument
+plus leftovers. Listing every function again: `ConsumeItem` and
+`TransferItemQuantity` (only values after the handle pointer) fit the
+shape too, as `r8` (4, 0x27, 0x2f in Bongo Cat, a heap address in Cave
+Crawlers) and `r9` could be taken as an item ID and a quantity. The
+other handle writers need a pointer to read where 6 had a small value in
+Bongo Cat (A3; one position is one function in every game), and the rest of the page returns no handle through `rdx`. Only
+`GetAllItems` is tied to `SteamInventoryFullUpdate_t` (A6), which rules
+out all five others once H2 ties the 4701 to 6's handle.
+
+**Position 1** (shape: a handle that got a 4700 in `rdx`'s low 32 bits,
+`r8` NULL then a buffer, `r9` a stack address, result 1):
+
+| Functions (page) | Ruled out by |
+| --- | --- |
+| `GetResultItems( resultHandle, pOutItemsArray, punOutItemsArraySize )` | fits (P1 to P5) |
+| `SerializeResult( resultHandle, pOutBuffer, punOutBufferSize )` | P3: a size of at most 1 (AS) |
+| `GetResultStatus`, `GetResultTimestamp` (confirmed as 3), `DestroyResult`, `CheckResultSteamID` (write nothing through `r9`) | P2: the call wrote at `r9` (A8) |
+| `GetResultItemProperty( handle, index, pchPropertyName, … )` (`r9` an input text) | P2 (A8) |
+| `GetItemDefinitionProperty( iDefinition, pchPropertyName, pchValueBuffer, … )` (writes a text at `r9`) | P5: the written first byte is no text; A9 (`rdx` is a handle) |
+| `GetEligiblePromoItemDefinitionIDs( CSteamID, pItemDefIDs, punItemDefIDsArraySize )` | A9 (`rdx` is the handle the game just got, in every call: no Steam ID) |
+| `GetItemPrice`, `GetItemDefinitionIDs`, `GetItemsWithPrices` and the rest | `rdx` is a handle (A9), not an item definition, a pointer or a Steam ID; the handle writers return no count at `r9` |
+
+**Position 21** (Cave Crawlers): the table of loop iteration 17a, with
+two rows changed, because the extra 4700 means C1 of experiment 34 ("no
+other call created a result") is no longer used:
+
+- `ExchangeItems` (writes a result handle): C4, a call with a non-zero
+  `r9` below 0x10000, which is no `punArrayGenerateQuantity` pointer
+  (A3).
+- `SubmitUpdateProperties( handle, pResultHandle )` (writes a result
+  handle at `r8`): C5. Two true calls with the same `r8` would leave two
+  different new handles there (the first is still live: Cave Crawlers
+  never calls 5); C5 predicts the same number after both.
+
+Every other row stays as in loop iteration 17a (C3, C4 under A1 for Cave
+Crawlers, A3). C5 adds what `GetItemDefinitionIDs` itself says: with
+`pItemDefIDs` NULL it returns the number of definitions (at least 1 when
+it returns true, as false means "none exist"), and the buffer call
+leaves that number.
+
+**Positions 11 and 13** (Bongo Cat): if B1 and B2 match, each writes a
+result handle at `rdx` that gets exactly one 4700. With A3 extended to
+pointers a function reads through (Bongo Cat's `r8` 8 to 0x38 at 11 is
+no pointer; A1 does not hold there), that leaves for **11**:
+`AddPromoItem`, `TriggerItemDrop`, `GrantPromoItems`, `ConsumeItem`,
+`TransferItemQuantity`; for **13** (`r8` a heap address, `r9` 2):
+`AddPromoItems`, `GetItemsByID`, `GrantPromoItems`, `AddPromoItem`,
+`TriggerItemDrop`, `ConsumeItem`, `TransferItemQuantity`,
+`DeserializeResult`. Ruled out for both: every function that writes no
+handle at `rdx` (among them `LoadItemDefinitions`,
+`GetNumItemsWithPrices`, `StartUpdateProperties`,
+`SendItemDropHeartbeat`), `GetAllItems` (position 6), and for 13
+`GetItemsWithPrices` (13 comes before `RequestPrices`, position 26, and
+writes a handle, not definitions), `GenerateItems` and `ExchangeItems`
+(`r9` 2 is no pointer, A3). 11 and 13 are different positions, so at
+most one of them is `GrantPromoItems`. Recorded as narrowed, not
+confirmed.
+
+**Position 20** (Cave Crawlers, `rdx` 0xf, `r8` the heap address 6 had
+in `r8`, `r9` small, result 1): recorded only (X). If it wrote the extra
+4700's handle at `r8`, the only page function that writes a result
+handle through its second argument is `SubmitUpdateProperties` (`rdx`
+0xf is no pointer, A3), which would explain the extra 4700.
+
+### Experiment 47 (planned 2026-12-01, before the runs)
+
+**New reads** (`crates/shim-observe`, `READS`; ADR 0053 and the new ADR
+0069, which adds `Read::OutputBytesAround`: the same 16 bytes at the
+same address, read as the call starts and after it returns, logged as
+`after <reg>->[…] before […]`):
+
+- position 6 at `rdx` (was `after` only since experiment 14; changed in
+  review): a result handle. H1 to H3 rest on the handle 6 wrote, and a
+  handle 0 or 1 after the call at a stack address the game reuses could
+  be left over from earlier, so 6 is read before the call too;
+- position 1 at `r9` (was `after` only since experiment 14): a number of
+  items (`GetResultItems`) or a buffer size (`SerializeResult`), or game
+  memory for the functions that write nothing there;
+- positions 11 and 13 at `rdx`: a result handle, or for
+  `GetItemsWithPrices` public item definition IDs;
+- position 20 at `r8`: a result handle (`SubmitUpdateProperties`), a
+  price (`GetItemPrice`), or for the other candidates the game's own
+  heap memory at an address it passed to 6 before;
+- position 21 at `r8`: the number of the game's item definitions
+  (`GetItemDefinitionIDs`, public game data) or a result handle
+  (`SubmitUpdateProperties`).
+
+No candidate writes a ticket, a token, a password or an account
+identifier. Where a candidate writes nothing (20, and 1 for the
+functions P2 rules out), the 16 bytes are the game's memory at an
+address it passed, as with every earlier `OutputBytes` read; they stay
+in the local log, the script uses only bytes 0..4 and prints only match
+or mismatch, and `docs/shim/` quotes no value read. 4700 and 4701 are
+listed since experiment 34; no new callback number.
+
+**Assumptions:** A2, A6 and A7 as in experiment 34. A3 as there, extended
+to pointers a function reads through. A1 for Cave Crawlers only (see
+above). A8: memory behind a parameter the page gives as input only (a
+const pointer or a value) is not changed by the call. A9: a value equal
+to a result handle the game just got in a 4700, in every call (three
+different handles in Bongo Cat), is that handle, not a `CSteamID` or an
+item definition. AS: a serialized result set, which has "a built-in
+timestamp" and "a short signature which can't be forged", is longer than
+one byte.
+
+**Terms:** the window is every call and callback header before the first
+call of 17 or 18 (Bongo Cat starts them at about 60 s; not in the
+reference runs). A call "wrote h" (6, 11, 13 and 20 alike): its
+`after … before` note has both readings readable, their first four bytes
+different, and the after reading's first four bytes h. For 6 this is
+stricter than in experiments 14 and 34, which took the `after rdx`
+reading alone (changed in review; no prediction changes otherwise). The
+4700s "for h after a write" are those carrying h from the write up to
+the next write of h by 6, 11, 13 or 20 (values are reused).
+
+**Predictions** (`tools/shim/experiments/047_inventory_handle_sources.py`),
+both games:
+
+- H1: 6 is called; every call returns 1 and wrote a small handle.
+- H2: at least one 4701; each has size 4, bytes 0..4 a handle a call of
+  6 wrote before it, and the next callback header is a 4700 for it.
+- H3: every 4700 has size 8 and payload bytes; every handle 6 wrote gets
+  exactly one 4700 after the write and is read by 1 or 3 after it. (H3 of
+  experiment 34 asked this of every 4700; the extra 4700 of Cave Crawlers
+  is now handled by X, see below.)
+
+Group CC (Cave Crawlers):
+
+- C2, C3, C4: as in experiment 34.
+- C5: in the NULL-then-buffer pair of C3 both calls have an `after r8 …
+  before` note; the NULL call left N >= 1 at `r8`, the buffer call N too.
+- X (recorded, not predicted): each 4700 for a handle 6 did not write is
+  counted once, as "from 20" (only a call of 20 before it wrote that
+  handle at `r8`), "from 21" (only a call of 21 did), "from 20 and 21"
+  (both did) or "from no logged call"; and for position 1 whether every
+  call returned 1 and left at most 1 at `r9`.
+
+Group BC (Bongo Cat):
+
+- B1: 11 and 13 are each called; every call returns 1 and wrote a small
+  handle at `rdx`.
+- B2: the handles of 6, 11 and 13 are pairwise different; every handle
+  11 or 13 wrote gets exactly one 4700 after the write and is read by 1
+  or 3 after it.
+- B3: every 4700 carries a handle a call of 6, 11 or 13 wrote before it.
+- P1: 1 is called; every call returns 1, has an `after r9 … before` note,
+  and has in `rdx`'s low 32 bits a handle that got a 4700 at or before
+  the call.
+- P2: some call of 1 with `r8` 0 wrote at `r9` (first four bytes differ
+  before and after).
+- P3: some call of 1 with `r8` 0 that returned 1 left at most 1 at `r9`.
+- P5: some call of 1 with `r8` 0 that wrote at `r9` left a first byte
+  that is neither 0 nor printable ASCII (0x20 to 0x7e).
+
+**Cave Crawlers' two-4700 pattern, fixed in advance:** no prediction
+counts the extra 4700 for or against 6, 1 or 21. H3 asks for exactly one
+4700 per handle of 6, so a second 4700 for 6's handle still mismatches;
+a 4700 for another handle is classified by X only. If X says "from 20",
+position 20 becomes the candidate `SubmitUpdateProperties` (experiment
+47, X; a later plan has to predict it before it can be confirmed), and
+the extra 4700 is the ResultReady of that result. If X says "from no
+logged call", the source stays open and is written down as such; it
+changes nothing decided here. "From 21" would contradict C5's reading of
+21 and is reported as it is; but the count N that 21's NULL call writes
+at `r8` can equal a small handle (handles are small numbers), which
+gives a false "from 21". That is why X decides nothing, also not
+against 21.
+
+**What a match decides:**
+
+- H1 to H3 in both games, B2 and B3: `STEAMINVENTORY_INTERFACE_V003` 6
+  `GetAllItems` (experiment 47, under A6 and A7), callback 4701
+  `SteamInventoryFullUpdate_t` and 4700 `SteamInventoryResultReady_t`
+  (under A7: every 4700 in Bongo Cat tied to exactly one call that wrote
+  its handle, the page's "exactly one callback per handle").
+- P1, P2, P3 and P5: 1 `GetResultItems` (experiment 47, under A8, A9 and
+  AS).
+- C2 to C5: 21 `GetItemDefinitionIDs` (experiment 47, under A1 for Cave
+  Crawlers and A3); 4702 stays a candidate
+  `SteamInventoryDefinitionUpdate_t` by size.
+- B1 and B2: 11 and 13 narrowed to the lists above.
+
+Each of the four is decided by its own checks; a mismatch leaves that
+row as it is and does not touch the others. A mismatch of a log check
+(a log given twice, another game, a log started before the plan commit,
+a game without a log) fails all four.
+
+**Checked before the plan time** on earlier logs (script functions
+called with the plan time set back; these logs predate the new reads):
+Cave Crawlers `observe-48464` and `observe-45060`: H1, H2, H3, C2, C3 and
+C4 matched with the first plan's "wrote" for 6 (the `after rdx` reading
+alone), C5 mismatched (no `after r8 … before` notes yet), X counted one
+4700 "from no logged call". Bongo Cat `observe-51464`, `observe-27548`
+and `observe-15652`: H1 to H3 matched; B1 to B3 and P1 to P5 mismatched
+(no `after … before` notes). With the stricter "wrote" of the review,
+the same logs give H1 to H3 a mismatch in all five (they have no
+`after rdx … before` note at 6, so 6 wrote nothing by that definition),
+and X counts both 4700s of Cave Crawlers "from no logged call"; C2 to C4
+still match. The predictions were written from these logs, so they are
+not the test; only fresh runs after the plan commit are.
+`--self-check` runs made-up logs through every check and the log checks.
+
+**Plan time** (`PLAN_COMMITTED`, local committer time of the plan after
+review, as `run.sh` writes `starts.log`): 2026-12-01 05:15:13 (commit
+`2082576` on `loop/plan-29-inventory`). A log started earlier is
+rejected.
+
+**Runs** (proxy built from this branch: `cargo build -p
+reborn-shim-observe`; a proxy from another branch has no `after …
+before` notes), one each, started after the plan commit, no input:
+
+- `tools/shim/run.sh 2143030` (Cave Crawlers): its inventory calls and
+  callbacks come by about 1.7 s.
+- `tools/shim/run.sh 3419430` (Bongo Cat): by about 1.5 s.
+
+Keep the default wait (40 s after Steam loaded), so Bongo Cat does not
+reach its own 17 and 18 at about 60 s (if it does, the window leaves
+them out). No inventory call is asked for: Bongo Cat's 11 and 13 at
+start are the game's own calls, recorded in every earlier run; the
+experiment only reads what the game's calls write (red lines 3 to 5).
+Item data of the account go into `docs/shim/` only as counts and yes or
+no.
+
+**Result of experiment 47: mixed (1 and 21 match; 6/4700/4701 and 11/13
+mismatch)** (agent runs by the main session on 2026-12-01 after the plan
+time 05:15:13, proxy built from the plan branch at `56944d7`; logs
+recorded by `run.sh` with the default wait: `observe-66580` Cave
+Crawlers (05:17), `observe-59980` Bongo Cat (05:19); no `rebornd`; both
+games loaded the proxy and closed normally after the close request; no
+input), checked by the script:
+
+```text
+observe-66580.log (Cave Crawlers): window is the whole log
+observe-66580.log (Cave Crawlers) H1: 1 calls of 6, all true with a small handle written: yes -> match
+observe-66580.log (Cave Crawlers) H2: 1 of 1 callbacks 4701 with size 4, a handle of 6 and a 4700 for it next -> match
+observe-66580.log (Cave Crawlers) H3: 2 of 2 callbacks 4700 with size 8; 0 of 1 handles of 6 with exactly one 4700, read by 1 or 3 after it -> MISMATCH
+observe-66580.log (Cave Crawlers) C2: 1 callbacks 4702, all size 1: yes -> match
+observe-66580.log (Cave Crawlers) C3: 1 calls of 21 before the first 4702 (all false: yes), 2 after (all true: yes), NULL-then-buffer pair: yes -> match
+observe-66580.log (Cave Crawlers) C4: buffers wide: yes, a wide r9: yes, a small non-zero r9: yes -> match
+observe-66580.log (Cave Crawlers) C5: a count of at least 1 at r8 after the NULL call, the same after the buffer call: yes -> match
+    X (recorded): 1 callbacks 4700 not for a handle of 6: 0 from 20, 0 from 21, 0 from 20 and 21, 1 from no logged call
+    position 1 (recorded): 1 calls, all true: yes; at most 1 at r9 after 1 of 1 calls with r8 0
+observe-59980.log (Bongo Cat): window ends at the first call of 17 or 18
+observe-59980.log (Bongo Cat) H1: 1 calls of 6, all true with a small handle written: yes -> match
+observe-59980.log (Bongo Cat) H2: 1 of 1 callbacks 4701 with size 4, a handle of 6 and a 4700 for it next -> match
+observe-59980.log (Bongo Cat) H3: 3 of 3 callbacks 4700 with size 8; 1 of 1 handles of 6 with exactly one 4700, read by 1 or 3 after it -> match
+observe-59980.log (Bongo Cat) B1: 1 of 1 calls of 11, 0 of 1 calls of 13 true with a small handle written at rdx -> MISMATCH
+observe-59980.log (Bongo Cat) B2: handles of 6, 11 and 13 all different: no; 1 of 1 handles of 11 and 13 with exactly one 4700, read by 1 or 3 after it -> MISMATCH
+observe-59980.log (Bongo Cat) B3: 2 of 3 callbacks 4700 for a handle 6, 11 or 13 wrote -> MISMATCH
+observe-59980.log (Bongo Cat) P1: 6 of 6 calls of 1 true, with bytes before and after at r9, for a handle with a 4700 -> match
+observe-59980.log (Bongo Cat) P2: 3 of 3 calls of 1 with r8 0 wrote at r9 -> match
+observe-59980.log (Bongo Cat) P3: 2 of 3 calls of 1 with r8 0 left at most 1 at r9 -> match
+observe-59980.log (Bongo Cat) P5: 3 of 3 writing calls of 1 left a first byte that is no text -> match
+position 6 and callbacks 4700, 4701: MISMATCH
+position 1: match
+position 21: match
+positions 11 and 13 (narrowed): MISMATCH
+experiment 47: MISMATCH
+```
+
+The log checks passed (no log given twice, the right games, both logs
+started after the plan time), so each of the four parts is decided by
+its own checks, as the plan fixed ("a mismatch leaves that row as it is
+and does not touch the others"). The overall "MISMATCH" line is the
+script's summary of all four parts. Bongo Cat reached its own 17 or 18
+within the default wait this time; the window left everything from that
+call on out, as the plan fixed.
+
+**Reading** (as fixed before the runs, per part):
+
+- **6, 4700 and 4701:** H3 mismatched in Cave Crawlers, and B2 and B3 in
+  Bongo Cat. `STEAMINVENTORY_INTERFACE_V003` 6 stays a candidate
+  (`GetAllItems`, `GrantPromoItems`, `TriggerItemDrop` or
+  `AddPromoItem`), and the callbacks 4700 and 4701 stay unconfirmed.
+- **1:** P1, P2, P3 and P5 matched (Bongo Cat). The plan decides 1 by
+  these checks alone, not by H1 to H3: **1 is confirmed as
+  `GetResultItems`** (experiment 47, under A8, A9 and AS).
+- **21:** C2, C3, C4 and C5 matched (Cave Crawlers). The plan decides 21
+  by these checks alone: **21 is confirmed as `GetItemDefinitionIDs`**
+  (experiment 47, under A1 for Cave Crawlers and A3). Callback 4702 stays
+  a candidate `SteamInventoryDefinitionUpdate_t` by size, as the plan
+  fixed.
+- **11 and 13:** B1 and B2 mismatched. The rows stay as they are; the
+  narrowed lists of this plan are not applied.
+
+**What the mismatching lines show** (from the script lines and the
+script's definitions only; no value read is quoted):
+
+- Cave Crawlers H3: the log has two 4700s; X counts one of them as not
+  for 6's handle, and H2 found the 4700 for 6's handle right after the
+  4701, so 6's handle got exactly one 4700. The part of H3 that failed is
+  therefore "read by 1 or 3 after it": no call of 1 or 3 had 6's handle
+  in `rdx`'s low 32 bits at or after that 4700. The one call of 1 in the
+  window (true, at most 1 at `r9`) came before that 4700 or carried
+  another value. In `observe-48464` and `observe-45060`, before the plan,
+  H3 matched with the first plan's "wrote", so there 1 or 3 read 6's
+  handle after its 4700.
+- Bongo Cat B1: 11's one call returned true and wrote a small handle; 13's
+  one call did not meet "true with a small handle written at `rdx`".
+- Bongo Cat B2: the line counts one handle of 11 and 13, and B1 found
+  11's, so 13 wrote nothing by the plan's definition (the first four
+  bytes at `rdx` the same before and after, or a side unreadable). With
+  only two of the three positions writing, "all different" cannot hold;
+  the line does not show two equal handles. 11's handle got exactly one
+  4700 and was read by 1 or 3.
+- Bongo Cat B3: of three 4700s, two carry a handle 6 or 11 wrote before
+  them; the third carries a handle no call of 6, 11 or 13 wrote by the
+  plan's definition. P1 still found every call of 1 for a handle with a
+  4700.
+
+**Notes for a later plan** (not conclusions):
+
+- 13 may write its result handle to a stack slot that already held the
+  same value, the case the plan named for 6 ("a handle 0 or 1 after the
+  call at a stack address the game reuses could be left over from
+  earlier"); the third 4700 of Bongo Cat would then be 13's. A plan could
+  tie a 4700 to 13 by the value at `rdx` after the call when no other
+  call wrote that value, fixed before the runs.
+- 13 may also write no handle at `rdx` at all (a new candidate shape);
+  then the candidates for 13 change (functions that return a handle
+  elsewhere or none), and the third 4700 needs another source. A later
+  plan has to list the page again for that shape.
+- Cave Crawlers may call 1 before the ResultReady of 6's result arrives;
+  a later H3 for Cave Crawlers could ask for a read by 1 or 3 after the
+  write instead of after the 4700, decided before any run.
+- The extra 4700 of Cave Crawlers stays "from no logged call" (X), as in
+  the logs before the plan; 20 stays recorded only.
+
+**LOOP step 7:** no shim answer and no shadow entry for 1 or 21.
+`GetResultItems` hands the game the account's items, which is account
+data from Valve's inventory service; `GetItemDefinitionIDs` returns false
+until the definitions arrive (4702) and then the game's item definitions,
+which also come from Valve's inventory service. Reborn cannot compute
+either answer without an inventory request to Valve, which `rebornd`
+does not make; that is a separate decision.
+
+## `SteamUser021` and `022` position 2: experiment 38 on the remaining versions (experiment 48)
+
+Experiment 38 (repeat, match) confirmed `SteamUser020` and `023` position
+2 as "`GetSteamID` (experiment 38, under A1)". `SteamUser021` (3 games)
+and `022` (1 game) position 2 are compared by the same proxy code
+(`crates/shim-observe/src/proxy.rs`: the `Shadow::SteamId` rows for all
+four versions, covered by the test
+`the_steam_id_candidate_is_shadowed_never_read_as_text_and_never_answered`),
+but no game on them was run with `rebornd` signed in, so `gaps.md` keeps
+them as candidates. This plan runs experiment 38's predictions on them.
+No game was run for it; recordings were read with
+`tools/shim/observelog.py`, and only shapes and counts are written here.
+No Rust code changes: the proxy already compares 021 and 022, and
+`reborn-shim-protocol` stays as it is.
+
+### What is recorded
+
+Every `observe-*.log` in Reborn's data folder with a call of `SteamUser021`
+or `022` position 2 (19 logs, 2026-12-01), mapped to the game by
+`SteamUtils010` position 9 (`GetAppID`) where `starts.log` has no line:
+
+| Game | App | Version | Logs | Position 2 per run | 0x44d per run |
+| --- | --- | --- | --- | --- | --- |
+| Baldi's Basics Classic Remastered | 1712830 | `SteamUser021` | 11 | 1, at 58 to 66 ms | one in 10 runs (412 to 475 ms); none in the reference run `observe-49756`, which made no `STEAMUSERSTATS` call at all |
+| HoloCure - Save the Fans! | 2420510 | `SteamUser021` | 5 | 1, at 57 to 105 ms | one in every run (1.6 to 3.7 s) |
+| Paper Lily - Chapter 1 | 2220360 | `SteamUser021` | 2 | 1 | none (no `STEAMUSERSTATS` call) |
+| The Thief, the Witch, the Toad, and the Mushroom. | 2233770 | `SteamUser022` | 1 | 1, at 70 ms | one, at 1.3 s |
+
+- In all 19 calls `rax` at the return equals `rdx` at the call, as in
+  experiment 38's 554 calls.
+- In every log the call right before the first call of position 2 is
+  `SteamClient020` position 5 (the getter that hands out the `SteamUser`
+  object), and position 2 comes before any 0x44d of the run; it is the
+  only call of position 2 in each run.
+- The three games with a 0x44d call `STEAMUSERSTATS_INTERFACE_VERSION012`
+  position 0 (`RequestCurrentStats`) and no `RequestUserStats` for another
+  user, so their 0x44d answers the game's own stats.
+- The Baldi's Basics and HoloCure runs of experiment 42 (`observe-34292`,
+  `observe-3276`, 2026-12-01, the current proxy, no `rebornd`) already
+  carry a shadow line `shadow: no Reborn answer (…)` after the call of
+  `SteamUser021` position 2 and after the 0x44d's bytes 12..20: the
+  comparison is reached on 021, only the answer was missing. Both games
+  closed normally after `run.sh`'s close request there.
+
+### The page, read again
+
+<https://partner.steamgames.com/doc/api/ISteamUser>, re-read on
+2026-12-01 (one fetch; the page names `STEAMUSER_INTERFACE_VERSION`
+"SteamUser019" and, as always, gives meanings, never positions): 32
+functions, the same list as in experiment 38's section. Only `GetSteamID`
+("`CSteamID GetSteamID();`", "Gets the Steam ID of the account currently
+logged into the Steam client.") returns a class; 24 return a number,
+`bool`, enum or handle (`BeginAuthSession`, `BIsBehindNAT`,
+`BIsPhoneIdentifying`, `BIsPhoneRequiringVerification`,
+`BIsPhoneVerified`, `BIsTwoFactorEnabled`, `BLoggedOn`,
+`BSetDurationControlOnlineState`, `DecompressVoice`,
+`GetAuthSessionTicket`, `GetAuthTicketForWebApi`, `GetAvailableVoice`,
+`GetDurationControl`, `GetEncryptedAppTicket`, `GetGameBadgeLevel`,
+`GetHSteamUser`, `GetPlayerSteamLevel`, `GetUserDataFolder`, `GetVoice`,
+`GetVoiceOptimalSampleRate`, `InitiateGameConnection`,
+`RequestEncryptedAppTicket`, `RequestStoreAuthURL`,
+`UserHasLicenseForApp`); 7 return nothing (`AdvertiseGame`,
+`CancelAuthTicket`, `EndAuthSession`, `StartVoiceRecording`,
+`StopVoiceRecording`, `TerminateGameConnection`, `TrackAppUsageEvent`).
+The elimination is experiment 38's, unchanged: R with C1 rules out the
+24, A1 rules out the 7.
+
+### Experiment 48 (planned 2026-12-01, before the runs)
+
+Plan time: 2026-12-01 05:25:14 +0100 (local committer time of commit
+`98aa2fb` on `loop/plan-30-steam-id-021-022`, the plan after review;
+`PLAN_COMMITTED` in the script). Logs started earlier are rejected.
+
+**Tool:** experiment 38's, unchanged (ADR 0063; `Shadow::SteamId`,
+`steam_id_digest_at`, `callback_steam_id_at`; `compare_steam_id`;
+`rebornd`'s `steam_id_answer`; `CompareSteamId`, shim protocol 0.5 or
+later; `main` is at 0.6). Nothing is added or changed.
+
+**Games** (at most three; together they cover both versions):
+
+| Game | App | Version | Position 2 per run | 0x44d |
+| --- | --- | --- | --- | --- |
+| Baldi's Basics Classic Remastered | 1712830 | `SteamUser021` | 1 | usually one, at about 0.4 s (10 of 11 recorded runs) |
+| HoloCure - Save the Fans! | 2420510 | `SteamUser021` | 1 | one, at 1.6 to 3.7 s |
+| The Thief, the Witch, the Toad, and the Mushroom. | 2233770 | `SteamUser022` | 1 | one, at about 1.3 s |
+
+The Thief, the Witch, the Toad, and the Mushroom. is the only recorded game
+on `022`. Paper Lily (`021`) is left out: Baldi's Basics and HoloCure
+cover `021` in two games, and both also get a 0x44d.
+
+**The 0x44d part, decided in advance:** all three games deliver a 0x44d
+for their own stats in their recorded runs (Baldi's Basics in 10 of 11),
+so experiment 38's 0x44d
+predictions (A2, B2, C2, G, survey Z) are kept. The proxy compares bytes
+12..20 anyway in a shadow session, and the stats shadow's one
+`ClientGetUserStats` per 0x44d (experiment 30) is sent whether or not it
+is judged, so the part costs nothing more. It does **not** decide
+`GetSteamID`: it is printed with its own verdict, as further evidence
+for experiment 38's 0x44d reading in three more games.
+
+**Status before the run.** `SteamUser021` and `022` position 2:
+candidate `GetSteamID`. 0x44d bytes 12..20 and 4..8: confirmed
+(experiment 38); bytes 20..24 unexplained.
+
+**Conditions for the runs.** As for experiment 38: `rebornd`, built from
+`main` at or after this plan's merge (protocol 0.5 or later), signed in
+to the test account with the stored login while the official client runs
+and stays signed in to the same account (ADR 0055 stage 1;
+`tools/shim/check_account.py`, which `run.sh` calls before anything is
+armed, must print ok before every run). One counted run per game. Each
+arm fills a shadow cloud folder for the game (side effect, not compared;
+at most one fill a minute, `FILL_COOLDOWN`). Valve requests Reborn adds
+per run: one `ClientGetUserStats` for the stats shadow of the 0x44d; the
+Steam ID comparison adds none. The status change of experiment 33
+(`watch_friends` sets the own status to online after sign-in) happens
+again; accepted there. Nothing is written to the account.
+
+**Input** (ADR 0049, 0060 decision 3): none. Every compared call comes
+before any title screen (position 2 within about 0.1 s, the 0x44d within
+4 s). A game that waits at a title screen or a dialog is left there;
+`run.sh`'s close request ends the run.
+
+**Steps for the main session** (in a normal terminal, not the desktop
+app; on `main` at or after the merge of this plan with `PLAN_COMMITTED`
+set):
+
+1. Check: the official client runs and is signed in to the test account
+   (`python -I tools/shim/check_account.py` prints ok); no game runs;
+   `target/debug/reborn-observe.exe status` says not armed.
+   **Pre-run check for the 022 part:** read `StateFlags` from
+   `C:\Program Files (x86)\Steam\steamapps\appmanifest_2233770.acf`
+   (`grep '"StateFlags"'`; only that line is looked at). Only if it is `4`
+   (the value in the manifests of the two other games on 2026-12-01) is
+   The Thief, the Witch, the Toad, and the Mushroom. run in step 5.
+   Otherwise (on 2026-12-01 it is `6`, with an update pending) the 022
+   part is skipped this round: the agent starts no update, download or
+   verification, in neither client; it adds to `digest.md` under "Waiting
+   for the maintainer" a plain request to let the official client update
+   the game; and the reading for `SteamUser022` this round is "not run".
+   The 021 part (Baldi's Basics, HoloCure) is run and decided
+   independently of it.
+2. Build: `cargo build -p rebornd -p reborn-cli -p reborn-shim-observe`.
+3. Start `rebornd` in the background with its output in a local file
+   outside the repository (for example `target/debug/rebornd.exe >
+   <scratch>/rebornd-048.log 2>&1`); this log stays on the computer and is
+   never quoted beyond the lines named here.
+4. Sign `rebornd` in with the stored login: `target/debug/reborn-cli.exe
+   daemon library > /dev/null` (not shown). Then
+   `target/debug/reborn-cli.exe daemon status | grep -c ', signed in,'`
+   must print `1` (the status line names the account; only the count is
+   looked at). Nothing is typed: no password, no code.
+5. `tools/shim/run.sh 1712830 60` (Baldi's Basics Classic Remastered),
+   then `tools/shim/run.sh 2420510 60` (HoloCure - Save the Fans!), then,
+   only if the pre-run check of step 1 read `StateFlags` `4`,
+   `tools/shim/run.sh 2233770 60` (The Thief, the Witch, the Toad, and the
+   Mushroom.), each in the foreground. **Do not run `reborn-observe arm
+   --app` by hand before `run.sh`** (experiment 33, step 5). `run.sh`
+   keeps the one-minute gap itself (ADR 0052).
+
+For **every** game of step 5:
+
+- **Before the run counts:** `run.sh` printed no "not started" line (the
+  account check), and the arm output it shows contains `rebornd: shadow
+  session registered for app <id>.` If `rebornd` refused instead, the run
+  does not count; it may be repeated once after the cause is gone,
+  without any sign-in retry loop (a refusal for `not_signed_in` is a
+  stop, below).
+- **After each `run.sh`, before the next start:** take a screenshot with
+  `powershell -NoProfile -ExecutionPolicy Bypass -File tools/shim/shot.ps1
+  -Out <scratch>/048-<id>.png`, look at it for dialogs of the official
+  client, of the game or of Windows, and **delete it** once looked at (it
+  may show the account, ADR 0044); check `rebornd`'s log for `connection
+  to Steam lost`, `signed out` and `reconnecting failed`; run the status
+  check of step 4, which must still print `1`. Any of these failing is a
+  stop (below).
+
+6. `target/debug/reborn-cli.exe daemon shutdown`;
+   `target/debug/reborn-observe.exe status` says not armed (if `run.sh`
+   ended early, `reborn-observe disarm`).
+7. Check `rebornd`'s log once more for the three lines of the per-run
+   check (there must be none), then run
+   `python tools/shim/experiments/048_steam_id_021_022.py` with the logs
+   `run.sh` named (`log observe-<pid>.log`), full paths: three, or the two
+   of Baldi's Basics and HoloCure when the 022 part was skipped.
+
+**How long.** Each run takes about two to three minutes (gap, launch,
+60 s after Steam loaded, close); the three runs about eight minutes. The
+60 s leave room for the shadow worker, whose stats shadow of the 0x44d
+may wait up to 30 s (`STATS_WAIT`).
+
+**Stop rule:** experiment 38's, unchanged (ADR 0055 "Two sign-ins at
+once", ADR 0044 as amended by ADR 0060, LOOP.md "Stop and ask the
+maintainer"):
+
+- `rebornd` or `reborn-cli` asks for Steam Guard, a code, a mobile
+  confirmation or a password, or the sign-in fails: stop, no retry, shut
+  `rebornd` down, no game is started.
+- `check_account.py` does not print ok: stop; the agent does not sign
+  either client in or switch accounts (a sign-in, so the maintainer does
+  it).
+- Either client is logged off or kicked during the runs (the official
+  client shows itself offline or signed out, or a dialog about another
+  sign-in; `rebornd`'s log shows `connection to Steam lost`, `signed out`
+  or `reconnecting failed`): no further start; the running game is left
+  to `run.sh`'s close request and two-minute wait, `run.sh` disarms,
+  `rebornd` is shut down, the run does not count, and neither client is
+  signed in again by the agent.
+- Any dialog of the official client (a cloud conflict, an agreement, a
+  purchase): stop, nothing is accepted, the dialog is left as it is.
+- An update, a download or any dialog at the launch of a game (of the
+  official client, of the game or of Windows): a stop for that game. The
+  run does not count, nothing is accepted or clicked, and the agent starts
+  no update; the other games are decided independently unless another
+  stop applies.
+- Valve shows a rate limit or a warning: no further start (ADR 0052).
+- A game still running two minutes after the close request (`run.sh`
+  prints `STILL RUNNING after 2 minutes`): the agent checks that two
+  minutes have passed since the close request, that the process ID still
+  exists and that its executable path is the game's (`Get-Process -Id
+  <pid>`, `Path` under the game's `steamapps\common` folder), then ends
+  that one process with `taskkill /F /PID <pid>` (ADR 0060 decision 4;
+  never the official client, `rebornd` or any other process), notes it in
+  the result and goes on. Its log counts if it has the calls.
+
+A run that a stop ends, or a game that does not start, does not count and
+may be repeated once with this plan after the cause is gone. A run that
+completed counts, whatever it shows; it is not repeated to get another
+result.
+
+**What the proxy writes:** as in experiment 38 (call line with `rdx` and
+`r8, r9, xmm hidden: Steam ID`, result line with `rax` and `xmm0 hidden`,
+one shadow line per compared call; for a 0x44d the step-4d line, the
+stats shadow line and the `callback 0x44d bytes 12..20 <note>` line). No
+Steam ID, digest or byte of one is ever logged by these lines.
+
+**Predictions** (`tools/shim/experiments/048_steam_id_021_022.py`),
+experiment 38's, per game, with V the game's version above: S (survey),
+A1 (at least one call of V position 2 with a result line), R (every call
+of position 2 with a result line returned the address `rdx` held), B1
+(each has exactly one shadow line after its result on the same thread;
+no orphan shadow line; no call without a result line), C1 (every such
+shadow line is exactly `shadow match`); A2 (at least one 0x44d with a
+payload of size 24), B2 (each has exactly one `bytes 12..20` line; none
+without its 0x44d), C2 (every such line is exactly `shadow match`), G
+(bytes 4..8 of every 0x44d payload zero), Z (survey: bytes 20..24 zero
+or not, equal or not). "SteamUser part" is A1, R, B1 and C1; "0x44d
+part" is A2, B2, C2 and G.
+
+**Log checks** (LOOP.md step 4): the script rejects a log given twice, a
+log `run.sh` did not record in `starts.log` for one of the three games
+(`observelog.app_of`), a second log of one game, and a log whose start
+(`observelog.start_of`) is earlier than the plan commit
+(`PLAN_COMMITTED`, set in a follow-up commit; while it is unset every log
+is rejected). A rejected log blocks every confirmation. A missing game is
+not a rejection, but its version cannot be confirmed. When no log of The
+Thief, the Witch, the Toad, and the Mushroom. is given (and every log given
+belongs to a known game), the script prints that `SteamUser022` was not
+run this round ("`SteamUser022` position 2: not run (experiment 48), stays
+candidate GetSteamID") and decides `SteamUser021` from the two other games
+alone; its overall line is then "experiment 48 (SteamUser022 not run)". The script prints
+only counts, versions, the kind of each note, `zero` / `not zero` /
+`equal`, and match or MISMATCH: no register value, payload byte, digest
+or reason text. `--self-check` runs made-up logs and a made-up
+`starts.log` in a temporary folder (`LOCALAPPDATA` pointed there,
+restored after) through `main` and checks the exact lines printed for 26
+cases: plan time unset, all three matching, a duplicate log, a wrong
+game, a game given twice, a log started too early, a log not in
+`starts.log`, 022 not run with 021 matching, 022 not run with a 021
+mismatch, 022 not run with a 021 game missing, a 021 game missing, two
+calls on one game, and one
+case per prediction (a wrong version, a result that is not `rdx`, a
+Steam ID mismatch, a `rebornd` older than 0.5, a skipped comparison, a
+missing shadow line, a shadow line on another thread, a call without a
+result line, an orphan shadow line, a bytes 12..20 mismatch, a 0x44d
+without its line, no 0x44d, non-zero bytes 4..8, two 0x44d with
+different bytes 20..24). It prints "self-check: match".
+
+**Already checked** (before the plan time, a scratch copy loaded with the
+plan time set to 2000; nothing in the repository changed): on
+`observe-34292` (Baldi's Basics) and `observe-3276` (HoloCure), recorded
+by `run.sh` for experiment 42 without `rebornd`, S shows `SteamUser021`
+1 call each; A1, R, B1, A2, B2 and G match; C1 and C2 mismatch with the
+note kind `no Reborn answer`, as expected without `rebornd`; Z `zero`.
+`main` on those two prints "2 of 3 games with an accepted log", and both
+versions "stays candidate" (C1). On `observe-30208` (The Thief, the
+Witch, the Toad, and the Mushroom., 2026-11-21, an older proxy, no
+`starts.log` log line, so run through `check` directly) S shows
+`SteamUser022` 1 call, A1 and R match, B1 and C1 mismatch (no shadow
+lines then), and the 0x44d part mismatches (no payload note in that proxy
+version). `--self-check` prints "self-check: match".
+
+**Reading, fixed in advance.**
+
+- **Confirmation, per version, under A1:** no log rejected, and every game
+  of the version has an accepted log whose SteamUser part matches:
+  `SteamUser021` needs Baldi's Basics **and** HoloCure, `SteamUser022`
+  needs The Thief, the Witch, the Toad, and the Mushroom. The script then
+  prints "`SteamUser02x` position 2: GetSteamID (experiment 48, under
+  A1)", and `meanings.md`, `status.json` and later the shim's comments
+  carry that tag. What it means is experiment 38's: every logged call
+  returned the address it was passed in `rdx`, and right after the return
+  the 8 bytes there were the account's Steam ID as `rebornd` has it from
+  its own Valve session (compared by SHA-256 only, ADR 0063, read as a
+  little-endian 64-bit number, experiment 38's assumption A2, which can
+  only turn a match into a mismatch). The 24 functions with a result in
+  `rax` are ruled out by R with C1; the 7 without a result only under
+  **A1** (*the 8 bytes at the address are what the call wrote, not a
+  Steam ID the game had already stored in that stack slot, and `rax` is
+  not left equal to `rdx` by a function without a result at every call*).
+  For these games A1 is supported, not proven, by the recordings: the one
+  call of position 2 comes right after the game got the `SteamUser`
+  object and before any 0x44d, so the game had no Steam ID from those to
+  keep. "experiment 48: match" needs both versions.
+- **`SteamUser022` not run** (the pre-run check did not read `StateFlags`
+  `4`, so no log of The Thief, the Witch, the Toad, and the Mushroom.):
+  the reading for `SteamUser022` this round is "not run", and the version
+  stays "candidate `GetSteamID`". `SteamUser021` is decided by its two
+  games as above; the script's overall line is "experiment 48
+  (SteamUser022 not run): match" or "MISMATCH". A later round may run the
+  022 part alone with this plan once the official client has updated the
+  game and the pre-run check reads `4`; only its `SteamUser022` reading
+  counts.
+- **A version whose games are missing or did not match** stays
+  "candidate `GetSteamID`" (the script prints "stays candidate").
+- **The 0x44d part** (own verdict): a match adds three games to
+  experiment 38's confirmation of bytes 12..20 (the account's own Steam
+  ID) and 4..8 (zero). It does not change the reading of position 2.
+- **Z** only collects data on bytes 20..24.
+
+**How a mismatch is recorded.** The script's output is quoted here;
+nothing in the shim, the proxy or `rebornd` is changed to make it match
+without a new plan.
+
+- `shadow mismatch` at position 2 (C1): the 8 bytes are not the account's
+  Steam ID as `rebornd` has it (or not little-endian). The version stays a
+  candidate; since the same code matched on 020 and 023, a new plan first
+  checks the run's conditions (both clients on one account,
+  `check_account.py`) before it looks at the meaning.
+- `shadow mismatch (result is not the address rdx held)`, or a MISMATCH of
+  R: the hidden-return-pointer shape did not hold in that run; recorded as
+  a finding against it for that version.
+- A1 MISMATCH (no call on the expected version, for example after a game
+  update that asks for another `SteamUser` version): not compared on that
+  version; recorded with S's survey; the version stays a candidate.
+- `shadow: no Reborn answer`, `shadow: skipped`, `shadow: no app ID
+  given`, `shadow: no worker thread` or a missing shadow line (B1 or C1):
+  the call was not compared; recorded as "not compared" with the kind of
+  note, and no conclusion either way.
+- `shadow mismatch` on a `bytes 12..20` line, or a MISMATCH of G: recorded
+  against experiment 38's 0x44d reading for that game ("not zero", never a
+  value); the shim does not write 0x44d bytes 12..20 or 4..8 until a new
+  plan explains it. Position 2's reading is not affected.
+
+**What may be quoted** (ADR 0063): the script's output, the kinds and
+counts of the notes, and `zero` / `not zero` / `equal`. Never a Steam ID,
+an account ID, a digest, a register value or payload byte that may be
+one, the leftover text at `rdx`, or the account's name; raw logs,
+`rebornd`'s log and screenshots stay on the recorder's computer.
+
+**After a confirmation (LOOP.md step 7, not part of this plan):** ADR 0068
+already decides the answer ("`SteamUser021` and `022` position 2: a
+later run of experiment 38's plan on those versions, then the same
+answer"). For each confirmed version the shim hands out a `SteamUser021`
+or `022` object by text, as for `020` and `023`, answers only position 2
+with `rebornd`'s `SteamId` (protocol 0.6, no change) written as a
+little-endian 64-bit number to the address in `rdx`, returns that
+address, and stops the game at every other position. No proxy change: the
+shadow entries already exist, and answer mode in the proxy stays never
+(ADR 0046, 0063).
+
+**Result of experiment 48: match (021); 022 not run** (agent runs by the
+main session on 2026-12-01, after the plan time 2026-12-01 05:25:14 that
+the script holds, with binaries built from this plan's branch at
+`d6c1431`, the plan after review with the plan time set).
+
+- **Pre-run check for the 022 part:** `StateFlags` of The Thief, the
+  Witch, the Toad, and the Mushroom. (2233770) read `6`, so the 022 part
+  was skipped as the plan fixed: no update, download or verification was
+  started, and the reading for `SteamUser022` this round is "not run".
+- **`rebornd`:** its own instance, signed in with the stored login, no
+  prompt; the status check of step 4 printed `1` before and after each
+  run; none of the three lines of the per-run check (`connection to Steam
+  lost`, `signed out`, `reconnecting failed`) in its log; shut down after
+  the runs (step 6); `reborn-observe` not armed.
+- **Baldi's Basics Classic Remastered (1712830):** `observe-39144`
+  (05:27); `run.sh` showed "shadow session registered", the game loaded
+  the proxy and closed normally after the close request.
+- **HoloCure - Save the Fans! (2420510):** `observe-7888` (05:30); the
+  same.
+- No dialog on the screenshot after either run; each was deleted once
+  looked at. No input.
+
+Script output (`048_steam_id_021_022.py`, the two logs), as printed:
+
+```text
+The Thief, the Witch, the Toad, and the Mushroom.: no log given, SteamUser022 not run this round
+observe-39144.log (Baldi's Basics Classic Remastered) S: calls of position 2 {'SteamUser021': 1}
+observe-39144.log (Baldi's Basics Classic Remastered) A1: 1 calls of SteamUser021 #2 with a result line -> match
+observe-39144.log (Baldi's Basics Classic Remastered) R: 1 of 1 calls returned the address rdx held -> match
+observe-39144.log (Baldi's Basics Classic Remastered) B1: 1 of 1 calls with exactly one shadow line after the result on the same thread, 0 shadow lines without a call, 0 calls without a result line -> match
+observe-39144.log (Baldi's Basics Classic Remastered) C1: shadow notes {'match': 1} -> match
+observe-39144.log (Baldi's Basics Classic Remastered) A2: 1 callbacks 0x44d, 1 with payload size 24 -> match
+observe-39144.log (Baldi's Basics Classic Remastered) B2: 1 of 1 callbacks with exactly one bytes 12..20 line, 0 lines without a callback -> match
+observe-39144.log (Baldi's Basics Classic Remastered) C2: bytes 12..20 notes {'match': 1} -> match
+observe-39144.log (Baldi's Basics Classic Remastered) G: bytes 4..8 zero in 1 of 1 callbacks (0 without 24 logged bytes) -> match
+observe-39144.log (Baldi's Basics Classic Remastered) Z: bytes 20..24 per callback ['zero']; all equal: n/a (fewer than two)
+observe-39144.log (Baldi's Basics Classic Remastered): SteamUser part match, 0x44d part match
+observe-7888.log (HoloCure - Save the Fans!) S: calls of position 2 {'SteamUser021': 1}
+observe-7888.log (HoloCure - Save the Fans!) A1: 1 calls of SteamUser021 #2 with a result line -> match
+observe-7888.log (HoloCure - Save the Fans!) R: 1 of 1 calls returned the address rdx held -> match
+observe-7888.log (HoloCure - Save the Fans!) B1: 1 of 1 calls with exactly one shadow line after the result on the same thread, 0 shadow lines without a call, 0 calls without a result line -> match
+observe-7888.log (HoloCure - Save the Fans!) C1: shadow notes {'match': 1} -> match
+observe-7888.log (HoloCure - Save the Fans!) A2: 1 callbacks 0x44d, 1 with payload size 24 -> match
+observe-7888.log (HoloCure - Save the Fans!) B2: 1 of 1 callbacks with exactly one bytes 12..20 line, 0 lines without a callback -> match
+observe-7888.log (HoloCure - Save the Fans!) C2: bytes 12..20 notes {'match': 1} -> match
+observe-7888.log (HoloCure - Save the Fans!) G: bytes 4..8 zero in 1 of 1 callbacks (0 without 24 logged bytes) -> match
+observe-7888.log (HoloCure - Save the Fans!) Z: bytes 20..24 per callback ['zero']; all equal: n/a (fewer than two)
+observe-7888.log (HoloCure - Save the Fans!): SteamUser part match, 0x44d part match
+SteamUser part: match
+0x44d part: match
+experiment 48 (SteamUser022 not run): match
+SteamUser021 position 2: GetSteamID (experiment 48, under A1)
+SteamUser022 position 2: not run (experiment 48), stays candidate GetSteamID
+```
+
+**Reading, as fixed beforehand.**
+
+- **`SteamUser021`: match in both games.** No log was rejected, and
+  Baldi's Basics and HoloCure each have an accepted log whose SteamUser
+  part matched: the one call of position 2 per run returned the address
+  `rdx` held, and right after the return the 8 bytes there were the
+  account's Steam ID as `rebornd` has it from its own Valve session
+  (compared by SHA-256 only, ADR 0063, read as a little-endian 64-bit
+  number, assumption A2). **`SteamUser021` position 2 is confirmed as
+  "`GetSteamID` (experiment 48, under A1)"**: the 24 functions of the page
+  with a result in `rax` are ruled out by R with C1, the 7 without a
+  result only under A1 (*the 8 bytes at the address are what the call
+  wrote, not a Steam ID the game had already stored in that stack slot,
+  and `rax` is not left equal to `rdx` by a function without a result at
+  every call*), supported in these games by the call coming right after
+  the game got the `SteamUser` object and before any 0x44d.
+- **`SteamUser022`: not run.** The pre-run check read `StateFlags` `6`;
+  the version stays "candidate `GetSteamID`". A later round may run the
+  022 part alone with this plan once the official client has updated the
+  game and the check reads `4` (request in `digest.md`, "Waiting for the
+  maintainer").
+- **The 0x44d part: match in both games** (own verdict). Bytes 12..20 were
+  the account's own Steam ID and bytes 4..8 zero in Baldi's Basics and
+  HoloCure, two more games for experiment 38's 0x44d reading. It does not
+  change the reading of position 2. **Z:** bytes 20..24 zero in both.
+
+**LOOP step 7:** as ADR 0068 decided for this case ("`SteamUser021` and
+`022` position 2: a later run of experiment 38's plan on those versions,
+then the same answer"), the shim now hands out a `SteamUser021` object by
+text (Baldi's Basics asks for it at `SteamClient020` position 5,
+`objects.md` stage 3; every `SteamClient` getter position hands out by
+text) and answers only position 2 with `rebornd`'s `SteamId` (protocol
+0.6, no change), written as a little-endian 64-bit number to the address
+in `rdx`, returning that address; every other position stops the game
+(`crates/shim/src/objects.rs`, `user_021`). `SteamUser022` still has no
+object. No proxy change: the shadow entry for 021 already exists, and
+answer mode in the proxy stays never (ADR 0046, 0063).
+
 ## `SteamUser020` and `SteamUser023` position 12: no separating experiment (loop iteration 31)
 
 Gap rows `SteamUser020` 12 (2 games) and `SteamUser023` 12 (1 game), both

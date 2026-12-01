@@ -6551,11 +6551,25 @@ maintainer does it). The shape findings above (R 5 of 5, G zero) are
 recorded as observations only.
 
 **Effect on experiment 37** (`observe-57832`, `observe-50000`): those runs
-had the same condition (the official client on another account than the
-test account). Its survey compares the official client's list with
+most likely had the same condition (the official client on another
+account than the test account). This is inferred, not verified: the
+account was checked only after experiment 38's run, and the maintainer
+did not switch accounts in between. Its survey compares the official client's list with
 Reborn's list from the test account's schema; the counts matched, so
 both schemas held the same achievements, but the official **order** came
 from another account. Since whether the order depends on the account is
 the open question (ADR 0061, 0062), experiment 37's "none holds" stays
 recorded but is not taken as evidence about the order until it is
 repeated with both clients on the test account.
+
+**Account check for every run from now on.** `tools/shim/check_account.py`
+(called by `run.sh` before anything is armed or logged) stops a run
+unless `steam.exe` runs and the account signed in last in the official
+client's `config\loginusers.vdf` (newest `timestamp`) is the test account
+and the account of Reborn's shadow cloud folder. It prints only yes or
+no. The registry value `ActiveUser` is not used: inside the Claude
+desktop app it showed a stale value after the maintainer switched
+accounts. After the maintainer signed the official client in to the
+test account (2026-12-01), the check printed "the test account, same as
+Reborn's -> ok". Experiments 37 and 38 are repeated with their plans;
+the runs above do not count, since their precondition failed.

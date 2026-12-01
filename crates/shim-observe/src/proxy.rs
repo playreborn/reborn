@@ -338,6 +338,16 @@ const READS: &[(&str, usize, Read)] = &[
     // was listed for experiment 32 too; since ADR 0059 (decision 2) it is
     // shadowed and its text is never logged ([`Shadow::AchievementName`]).
     ("STEAMUSERSTATS_INTERFACE_VERSION013", 23, Read::ResultText),
+    // `docs/shim/meanings.md`, experiment 39 (ADR 0053): candidate
+    // `GetStat( name, int32 * )` writes the stat's value at the address in
+    // `r8`. The other candidates write an unlock flag, a global total or a
+    // percentage there; none is a ticket, a token, a password or an
+    // account identifier.
+    (
+        "STEAMUSERSTATS_INTERFACE_VERSION013",
+        1,
+        Read::OutputBytes("r8"),
+    ),
     // `docs/shim/meanings.md`, experiment 44 (ADR 0053): position 39,
     // called with a stat name after each result of position 37, writes at
     // `r8`; its candidates on the `ISteamUserStats` page read a value by
@@ -3020,6 +3030,32 @@ mod tests {
             after_for("STEAMUSERSTATS_INTERFACE_VERSION013", 15, &registers, 0),
             None
         );
+    }
+
+    #[test]
+    fn experiment_39_reads() {
+        let registers = saved(0x1111_0000, 0x2222_0000, 0x3333_0000);
+        // Position 1: the 16 bytes at `r8` after the call returns.
+        assert_eq!(
+            after_for("STEAMUSERSTATS_INTERFACE_VERSION013", 1, &registers, 0),
+            Some(After::Bytes {
+                register: "r8",
+                address: 0x2222_0000
+            })
+        );
+        // Position 3 (candidate `SetStat`) gets a number in `r8`, not an
+        // address: nothing is read there, nor at position 1 of the other
+        // versions.
+        assert_eq!(
+            after_for("STEAMUSERSTATS_INTERFACE_VERSION013", 3, &registers, 0),
+            None
+        );
+        for interface in [
+            "STEAMUSERSTATS_INTERFACE_VERSION011",
+            "STEAMUSERSTATS_INTERFACE_VERSION012",
+        ] {
+            assert_eq!(after_for(interface, 1, &registers, 0), None, "{interface}");
+        }
     }
 
     #[test]

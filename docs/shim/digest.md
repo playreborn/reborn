@@ -10,11 +10,9 @@ first, so the maintainer can read a day's work quickly and stop anything.
   sign-in state.
 - Implementing `SetRichPresence`, `GetFriendCount`, `GetFriendByIndex` in
   the shim (account and friends data).
-- Please close the official client's dialog "Grab your controller!"
-  for Aperture Desk Job (1902490); the agent left it open (experiment 56
-  stopped there, nothing clicked).
-- Battle for Wesnoth (599390) was added and installed for experiment 56
-  but has no Steam API library in its folder; it can be uninstalled.
+- `SteamInput006` position 6 (narrowed by experiment 42): the maintainer
+  has a controller and will connect it when the agent asks; experiment
+  57 is being planned for that run.
 - Note: Aperture Desk Job needs a controller to start, so it is
   unsuitable for runs without input; later plans skip it.
 
@@ -28,6 +26,11 @@ first, so the maintainer can read a day's work quickly and stop anything.
   updated game now calls `SteamUser023` position 2 (shadow match there,
   already confirmed), so `SteamUser022` stays candidate; its only
   recorded caller is The Thief's older reference run. No shim change.
+- 2026-12-01 (morning): the maintainer closed the "Grab your
+  controller!" dialog, uninstalled Battle for Wesnoth, and The Thief
+  now has `StateFlags` 4 (no update pending), so those three waiting
+  items are done. The maintainer allows the agent to close harmless
+  dialogs of the official client in future (ADR 0070 being written).
 - 2026-12-01: experiment 56 (PR #99, branch
   `loop/plan-41-language-third-caller`): no third caller, stopped.
   Classic Marathon (added and installed, run once without input, ended
@@ -261,6 +264,13 @@ first, so the maintainer can read a day's work quickly and stop anything.
   detectable here). The shim accepts the hook or NULL and never calls it
   (Reborn's choice); no shadow entry (no result). 018/019 34 stay
   candidates. 154 of 220 confirmed.
+- 2026-12-01: experiment 42 (`SteamInput006` position 6, PR #75):
+  **match** in Baldi's Basics, Chronigma and HoloCure, so position 6 is
+  narrowed to `GetConnectedControllers`, `BNewDataAvailable` or
+  `GetSessionInputConfigurationSettings`, not confirmed; telling them
+  apart needs a controller (see "Waiting for the maintainer"). Numbers
+  unchanged: 153 of 220.
+
 - 2026-12-01: experiments 37 and 38 repeated with both clients on the
   test account (PR #76; binaries from `main` 1996c8e, a recorded
   deviation). 38: **match** in Dark Deception, Gravitas and A Park Full

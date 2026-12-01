@@ -383,7 +383,7 @@
     ],
     "6": [
       "candidate",
-      "GetConnectedControllers"
+      "narrowed: GetConnectedControllers, BNewDataAvailable or GetSessionInputConfigurationSettings (experiment 42)"
     ]
   },
   "SteamUser020": {

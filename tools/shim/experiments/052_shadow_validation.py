@@ -102,7 +102,7 @@ GAMES = {
     FS: ("Fallout Shelter", LANGUAGE),
     LS: ("Linsips", LANGUAGE),
 }
-PLAN_COMMITTED = None  # set in a follow-up commit: local committer time of the final plan
+PLAN_COMMITTED = datetime(2026, 12, 1, 7, 8, 7)  # commit c4483ae on loop/plan-37-shadow-validation (plan after review, local committer time)
 MATCH, MISMATCH = "match", "MISMATCH"
 K_MATCH, K_MISMATCH, K_NONE, K_OTHER = "match", "mismatch", "no comparison", "other"
 LINE = re.compile(r"^(\d+) ms ThreadId\((\d+)\) (\S+?)#(\d+) (call|return) (\d+) (.*)$")

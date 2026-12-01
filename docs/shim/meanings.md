@@ -11266,6 +11266,7 @@ The parser was also tried, with a temporary plan time, on three of the
 unplanned logs named above (counts only); that is a tool check, not
 evidence.
 
-**Plan time** (`PLAN_COMMITTED`): not set yet (`None`); set in a
-follow-up commit on this branch to the local committer time of the
-final plan, before any run.
+**Plan time** (`PLAN_COMMITTED`, local committer time of the plan after
+review, as `run.sh` writes `starts.log`): 2026-12-01 07:08:07 (commit
+`c4483ae` on `loop/plan-37-shadow-validation`). A log started earlier is
+rejected.

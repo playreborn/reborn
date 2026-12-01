@@ -22,9 +22,9 @@ first, so the maintainer can read a day's work quickly and stop anything.
   `loop/plan-37-shadow-validation`): shadow validation under a plan for
   `InputInit` (`SteamInput006` 0: Baldi's Basics, Chronigma, HoloCure),
   `GameLanguage` (`STEAMAPPS_INTERFACE_VERSION008` 4: Fallout Shelter,
-  Linsips, the only recorded callers) and `BatteryPower`
+  Linsips, the only recorded callers linked to a game) and `BatteryPower`
   (`SteamUtils010` 14, all five). Five runs, no input, no `rebornd`
-  (all three are computed in the proxy). `PLAN_COMMITTED` not set yet.
+  (all three are computed in the proxy). Plan time 2026-12-01 07:08:07.
 - 2026-12-01: loop iteration 36 (branch `loop/survey-36-single-rows`):
   survey of the remaining single-game "not known" rows, no run, no
   experiment (52 stays free). `SteamNetworking005` 7: candidate, narrowed

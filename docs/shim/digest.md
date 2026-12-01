@@ -18,6 +18,16 @@ first, so the maintainer can read a day's work quickly and stop anything.
 
 ## Log
 
+- 2026-12-01: experiment 55 (PR #98, branch
+  `loop/plan-40-input-init-repeat`, run proxy from draft PR #97 at
+  `043d0f8`): match. Repeat of experiment 54 with D fixed in advance as
+  two screenshots (`t` + 30.0 s and `t` + 38.0 s after `[S_API]`; all six
+  screenshot lines `yes`). `SteamInput006` 0 (`Init`) answered
+  by the proxy in Baldi's Basics, Chronigma and HoloCure; every
+  prediction matched in all three. `InputInit` answer mode may be merged
+  via the follow-up PR #97 with a review pass; covers runs without a
+  controller only. Three runs, no input, no `rebornd`, no dialog. Plan
+  time 2026-12-01 09:21:53.
 - 2026-12-01: experiment 54 (PR #96, branch
   `loop/plan-39-input-init-answer`, run proxy from draft PR #95 at
   `3b95789`): mismatch (D in HoloCure). `SteamInput006` 0 (`Init`)

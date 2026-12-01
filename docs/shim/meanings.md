@@ -12197,3 +12197,391 @@ if either shows the game's content as described. Everything except D
 matched in all three games, including `SteamInput006` positions 3 and 6
 (E1 to E4: the same calls, results, `rdx` kinds and zero bytes at `rdx`
 after 6 as with the official client's `Init`).
+
+## Repeat of the first answer-mode run of `SteamInput006` `Init` (experiment 55)
+
+Experiment 54 ended in a mismatch on one prediction only: D (first
+screen) in HoloCure, where the single screenshot about 30 s after the
+`[S_API]` line showed the game's window entirely black. Every other
+prediction matched in all three games. **Experiment 54's result stands
+as recorded** (mismatch; draft pull request #95 closed; `InputInit`
+shadow-only); this plan does not reinterpret it. Experiment 55 repeats
+experiment 54 in full, with **one change, fixed here before any run:
+D is judged from two screenshots per game** instead of one.
+
+**The change, and that it was made after seeing the result:** experiment
+54's "Notes for a later plan" proposed it after the HoloCure black frame
+was seen; its extra observation (a screenshot about 10 s later, not part
+of the result) showed the intro story as normal, most likely a fade
+between intro pictures. So this change is not blind to experiment 54's
+data, and this plan says so. Why it is still not tuning to pass:
+
+- The criterion for a screenshot is the same, word for word (experiment
+  54's "Expected first screen", below): each screenshot is judged on its
+  own against it. Only the sampling is widened, from one moment to two
+  fixed moments (about 30 s and about 38 s after the `[S_API]` line).
+- Both judgements are recorded (`first-screen-1` and `first-screen-2` in
+  the screens file, both printed by the script and copied into the
+  result); neither can be left out after seeing the other: a missing
+  line leaves the game not decided, never matched, whatever the other
+  line says.
+- A game that is black, white, frozen, showing a dialog or an error at
+  both moments is still a mismatch; every other prediction (A, B1 to B3,
+  E1 to E4, C, G, R) is experiment 54's, unchanged, with the same
+  references and tolerances.
+- The second moment is fixed by `run.sh`, not by experiment 54's extra
+  screenshot: 38 s is the latest time that is safely before the close
+  request (timing below). That it lies near the extra screenshot's time
+  (about 40 s) is known and stated here.
+
+What the widening costs: a game that reaches its first screen only
+between about 30 s and 38 s after the `[S_API]` line now passes D, where
+experiment 54 would have failed it. A delay of up to 8 s in reaching the
+first screen is therefore not detected by this plan; experiment 53's
+references for the expected screens were judged at about 30 s. The
+reverse also passes D now: a game whose first screen is right at about
+30 s and that shows an error, a dialog or "not responding" at about 38 s.
+Such a later change is not detected by D (C and G still check the close).
+
+**Timing, checked against `tools/shim/run.sh` and `dbwin.ps1` at plan
+time:** `run.sh` starts `dbwin.ps1 -Seconds 60 -Launch` (`CAPTURE`
+default 60), whose stopwatch starts before it launches the game, so an
+`[S_API]` line (the one `run.sh` takes the game's PID from) is written
+less than 60 s after the capture starts; the capture ends at 60 s, then
+`run.sh` waits `sleep "$WAIT"` (default 40) before its close request
+(`taskkill`; the `game already gone` check runs right before it). The
+close request therefore comes at least 40 s after the `[S_API]` line's
+time, and both screenshots (about 30 s and at most 39 s after it) are
+taken before it. The `[S_API]` line's time is the `HH:mm:ss.fff` stamp
+`dbwin.ps1` writes at its start in `run-live.txt`.
+
+**Run-only proxy branch:** as in experiment 54, the runs need a proxy
+whose `ANSWERS` lists `SteamInput006` 0 (experiment 53, "How answer mode
+is armed"). It is on `loop/run-55-input-init-answer` (commit `043d0f8`,
+from `main` at `47f7154`, draft pull request #97, not merged before the
+result): experiment 54's run commit `3b95789` (closed draft #95),
+cherry-picked, with the same two changes in
+`crates/shim-observe/src/proxy.rs` and only its comments changed to name
+experiment 55:
+
+- `ANSWERS` gets `("SteamInput006", 0, Shadow::InputInit)`, answered by
+  `answer_input_init`, which returns `INPUT_INIT_ANSWER` (1, true), with
+  a test.
+- `READS` gets `("SteamInput006", 6, Read::OutputBytes("rdx"))`, the same
+  entry as experiment 42 (PR #75, still open at plan time; ADR 0053),
+  with a test.
+
+Whether the `ANSWERS` entry goes to `main` is decided by the result: a
+match, a follow-up merges it (draft #97 marked ready, with its own review
+pass under ADR 0051); a mismatch, it is dropped (#97 closed and the
+branch deleted). The OK that `ANSWERS` requires is given for these runs
+only, by the main session under the maintainer's delegation of
+2026-11-23 (ADR 0060). Nothing else is armed differently: `run.sh` with
+`--app`, as in experiments 52 to 54.
+
+**Unchanged from experiment 54** (its section above): what the proxy
+logs in answer mode and after position 6; the references (each game's
+experiment 52 log: Baldi's Basics Classic Remastered `observe-64112`
+(07:09:33), Chronigma `observe-47744` (07:12:24), HoloCure - Save the
+Fans! `observe-58236` (07:15:15), all 2026-12-01, pinned by name and
+start in `starts.log`); the bytes at `rdx` (E4: every logged call of 6
+leaves 16 readable zero bytes, as in all 117 calls of experiment 42);
+the tolerances (B1 to B3 and C as in experiment 53, E1 max(2, 10 %)).
+Experiment 54's own logs (`observe-49156`, `observe-21484`,
+`observe-56488`) are not references and are rejected as new logs (they
+started before this plan's time).
+
+### Experiment 55 (planned 2026-12-01, before the runs)
+
+One agent run (ADR 0044) of each game with `tools/shim/run.sh <app id>`
+(default wait and capture; `NOAPP` not set) and the proxy built
+(`cargo build -p reborn-shim-observe -p reborn-shim`) from
+`loop/run-55-input-init-answer` at `043d0f8`, at least one minute apart
+(ADR 0045), in the order Baldi's Basics Classic Remastered (1712830),
+Chronigma (4051150), HoloCure - Save the Fans! (2420510): three runs,
+one per game. Each game to its first screen and closed by `run.sh`'s
+normal close request; no input (ADR 0049 is not used); no controller
+connected; no client setting changed; the official client signed in to
+the test account (`run.sh` checks it); no `rebornd`. Then
+`python tools/shim/experiments/055_input_init_answer_repeat.py --screens <scratch>/055-screens.txt --runlog <scratch>/055-run-<app id>.txt ... <logs>`
+from this plan's branch, with the logs `run.sh` named
+(`log observe-<pid>.log`), full paths, and one `--runlog` per log: one
+per game that ran, none of a game skipped or stopped.
+
+**Before the first game** (`<scratch>` is the main session's scratch
+folder, outside the repository; nothing in it is committed):
+
+1. A separate worktree of the run branch, for example
+   `git worktree add <scratch>/run-55 043d0f8`; in it
+   `cargo build -p reborn-shim-observe -p reborn-shim`. Every `run.sh`
+   below is started from that worktree.
+2. `./target/debug/reborn-observe.exe status` (in that worktree) says not
+   armed.
+3. In this plan's checkout: `cargo build -p reborn-shim-observe`, so that
+   `--pre-run` can run `target/debug/reborn-observe.exe status` there.
+4. `<scratch>/055-screens.txt` and `<scratch>/055-run-<app id>.txt` do
+   not exist yet (files of an earlier attempt, also experiment 54's, are
+   moved away, never reused).
+
+**Per game, in this order:**
+
+1. **Pre-run check (a script step; never skipped):**
+   `python tools/shim/experiments/055_input_init_answer_repeat.py --pre-run <app id> --screens <scratch>/055-screens.txt`
+   from this plan's branch, right before step 2. As in experiment 54: it
+   refuses, writing nothing, unless `reborn-observe status` of this
+   checkout exits 0 and says `Not armed.` with no `Armed` line and no
+   `The value points to the proxy.` line; then it appends
+   `<app id> stateflags-before <value> <YYYY-MM-DD HH:MM:SS>` and prints
+   `-> run` (exit 0) only for `4`. Anything else: the game is not started
+   this round, no update, download, installation or verification is
+   started, and a plain request to let the official client update it
+   goes under "Waiting for the maintainer" in `digest.md`.
+2. Only after `-> run`, from the run worktree, in the background with
+   its output saved:
+   `tools/shim/run.sh <app id> > <scratch>/055-run-<app id>.txt 2>&1`.
+3. Wait until `<Reborn data>/shim-observe/run-live.txt` has a line
+   containing `[S_API]`; note that line's time stamp `t`.
+4. **Two screenshots, at fixed times:** at about `t` + 30 s
+   `powershell -NoProfile -ExecutionPolicy Bypass -File tools/shim/shot.ps1 -Out <scratch>/055-shot-<app id>-1.png`,
+   and at about `t` + 38 s (not later than `t` + 39 s) the same with
+   `-Out <scratch>/055-shot-<app id>-2.png`. Nothing is judged between
+   them; a screenshot that could not be taken in its time is not taken
+   later (its line is then missing, and the game is not decided).
+   Screenshot 1 is taken no earlier than `t` + 28 s and no later than
+   `t` + 33 s. The result records both offsets from `t` per game.
+5. Then look at screenshot 1 alone, compare it with the expected first
+   screen below and append `<app id> first-screen-1 yes` or
+   `<app id> first-screen-1 no` to `<scratch>/055-screens.txt`; then
+   screenshot 2 alone, the same, with `first-screen-2`. Both lines are
+   written whatever the first one says. Delete both screenshots (they may
+   show the account; ADR 0044). No `[S_API]` line: no screenshots and no
+   lines (the game is then not decided).
+6. When `run.sh` has ended: the after-run screenshot (below), and the
+   `run.sh` output noted for the result (`exited after ~<n>s`, or one of
+   `game already gone before close request`, `STILL RUNNING`,
+   `PROXY NOT LOADED`).
+
+No power check (experiment 54's reason).
+
+**Screens file** (`--screens`): only lines of these three forms, at most
+one of each per game, app IDs of the three games only (anything else,
+also experiment 54's single `first-screen yes|no` line, a
+`first-screen-3` line, experiment 53's `power-after` lines and a
+`stateflags-before` line without its time or with an impossible time,
+rejects the file and nothing is decided):
+
+```
+<app id> stateflags-before <value> <YYYY-MM-DD HH:MM:SS>   (written by --pre-run only)
+<app id> first-screen-1 yes|no                             (screenshot about 30 s after [S_API])
+<app id> first-screen-2 yes|no                             (screenshot about 38 s after [S_API])
+```
+
+**`run.sh` outputs** (`--runlog`, one per log): as in experiment 54
+(each must exist, be given once and have exactly one line
+`log observe-<pid>.log` naming a log given that no other `--runlog` file
+names; only that line and `game already gone before close request` are
+read).
+
+**Expected first screen** (experiment 54's, unchanged; applied to each
+screenshot on its own): the game's own window in front, drawn (not
+black, white or frozen with a "not responding" title), no error or crash
+message of the game, no dialog of the official client or of Windows,
+the desktop not showing in its place, and showing:
+
+- Baldi's Basics Classic Remastered (1712830): the game's title window
+  with Play, Website and Exit.
+- Chronigma (4051150): the main menu (Play Story, Settings, Credits,
+  Exit).
+- HoloCure - Save the Fans! (2420510): windowed intro story text.
+
+`yes` when all of that holds; `no` otherwise (also when the window shows
+a message about controllers or input that the description does not
+name).
+
+**After each `run.sh`, before the next start:** a screenshot with
+`tools/shim/shot.ps1`, looked at for dialogs of the official client, the
+game or Windows, and deleted once looked at (ADR 0044).
+
+**Stop rule** (experiment 53's and 54's, unchanged): an update, a
+download or any dialog at a game's launch stops that game (the run does
+not count, nothing is accepted or clicked, the game is not started again
+this round); any dialog of the official client stops the experiment,
+nothing accepted. No log of a stopped or skipped game is passed to the
+script. A game that does not close within two minutes of the close
+request may be ended under ADR 0060; its log is passed and C then
+decides.
+
+**Predictions** (per game, the answer-mode log against the reference;
+the script's labels): **A, B1, B2, B3, E1 to E4, C, G, R and S exactly as
+in experiment 54** (its "Predictions"): A, `SteamInput006` 0 called as
+often as in the reference (at least once), each call answered by Reborn
+on its thread between call and result line, result true, no shadow or
+other line; B1 to B3, the other positions in the first 10 000 ms (same
+set, counts within max(2, 10 %), same first-call order before the first
+callback); E1 to E4, positions 3 and 6 (same calls, one result each,
+every result of 6 exactly 0, same `rdx` kinds, after every call of 6 one
+`after rdx->` line with 16 readable zero bytes); C, the same last three
+calls, each with a result, the log ending with the last one's result; G,
+no `game already gone before close request` in the `run.sh` output; R,
+`<app id> stateflags-before 4 <time>` with the time between
+`PLAN_COMMITTED` and the game's start in `starts.log` (both inclusive,
+to the second), otherwise not decided; S, a survey only. The only
+changed prediction:
+
+- **D (same screen, two screenshots):** the screens file has both
+  `<app id> first-screen-1 ...` and `<app id> first-screen-2 ...`. D
+  matches when at least one of them is `yes`, and is a mismatch when both
+  are `no`. When either line is missing, D leaves the game not decided
+  (unless another prediction fails), also when the other line is `yes`.
+
+A game **matched** when A, B1, B2, B3, E1 to E4, C, G and D match and
+R holds.
+
+**Reading, fixed beforehand:**
+
+- **Match** (all three games matched: `experiment 55: match`):
+  `InputInit` answer mode may be merged: draft #97 is marked ready and
+  merged as a follow-up with its own review pass (ADR 0051), with
+  `PROGRESS.md` updated there. As in experiment 54's reading, the match
+  covers runs without a controller connected only; answering `Init` with
+  a controller connected needs its own experiment before anything relies
+  on it. If PR #75 is merged first, its identical `READS` entry is kept
+  once. The result records both screenshot lines of every game, and
+  experiment 54's mismatch stays in this file as recorded.
+- **Mismatch** in any accepted log (A, B1, B2, B3, E1 to E4, C, G or D
+  fails while position 0 was answered and R holds): `InputInit` stays
+  shadow-only; draft #97 is closed and the `ANSWERS` entry dropped. The
+  difference is recorded here (labels and kinds only, no values). A
+  second mismatch on D alone is not answered by widening D again: a
+  later plan then looks at what the game shows, as experiment 54's
+  reading says for any mismatch, before anything else is changed.
+- **Not decided:** as in experiment 54 (a rejected log, screens file or
+  `run.sh` output; no answer mode or no `READS` entry in a log, setup
+  errors; a missing or overwritten reference; R not holding; a missing
+  `first-screen-1` or `first-screen-2` line or no `run.sh` output and no
+  other mismatch; fewer than three games matched without a mismatch).
+  The missing games are then run under a new plan with the same
+  predictions; until all three have matched, `InputInit` stays
+  shadow-only.
+
+The script is experiment 54's with only D and the screens lines changed
+(and its texts naming experiment 55). It rejects a log given twice, a
+reference log given as a new log, a log `starts.log` does not tie to one
+of the three games, a second log of a game, and a log whose start is
+earlier than `PLAN_COMMITTED` (left `None` until the final plan commit,
+so every log is rejected until then). It prints only counts, kinds,
+position labels, the two screenshot answers (yes, no or missing) and
+match or mismatch, never a register value, an address, a byte, a text
+or a result value; `--pre-run` prints only the `StateFlags` number.
+`--self-check` runs `main` and `--pre-run` on made-up data in a
+temporary folder as in experiment 54: 112 cases with exact lines.
+These are experiment 54's 102 with the screens lines in the new form
+(its case of `StateFlags` not 4 with the first screen not reached now
+with both screenshots `no`: not decided; the pre-run lines read back
+with both screenshot lines), its three D cases replaced by ten (one
+screenshot of two `yes`, in either order: match; both `no`: mismatch;
+only `first-screen-1` or only `first-screen-2`, each with `yes` and with
+`no`: not decided; no screenshot line: not decided; one line missing
+together with another mismatch: mismatch; both `yes` together with
+another mismatch: mismatch), and three new rejections of the screens
+file (experiment 54's single `first-screen yes` line, a `first-screen-3`
+line, a repeated `first-screen-2` line).
+A check that the self-check catches faults, run before this plan (a
+copy of the script with one change at a time): with D needing both
+screenshots `yes`, D decided from one line, D from only the first or
+only the second screenshot, both `no` not counted as a mismatch,
+experiment 54's single line or a third screenshot line accepted, or a
+repeated screenshot line accepted (8 changes), and experiment 54's
+kinds of change (the true byte, the ready value, the tolerance, the
+byte kinds, the `rdx` kinds, the three-game rule, either bound of the
+pre-run time dropped, the start bound made strict, the `game already
+gone` rule, the missing-output rule, the status check dropped or made
+to ignore the proxy line, a `run.sh` output rejection dropped: 14
+changes), the self-check fails each time (22 of 22 caught).
+
+**Plan time** (`PLAN_COMMITTED`, local committer time of the plan after
+review, as `run.sh` writes `starts.log`): 2026-12-01 09:21:53 (commit
+`dd5cd5e`, the plan after review). A log started earlier is rejected,
+and a pre-run check written earlier does not satisfy R.
+
+**Result of experiment 55: match** (agent runs by the main session on
+2026-12-01 after the plan time 09:21:53, proxy built from the run branch
+`loop/run-55-input-init-answer` at `043d0f8` (draft pull request #97),
+`--pre-run` and the evaluation from the plan checkout at `3ea19f7`; no
+`rebornd`; logs recorded by `run.sh` with the default wait, no input, in
+the plan's order and with the plan's per-game steps: `--pre-run` printed
+`StateFlags 4 -> run`, `run.sh` ran in the background, the two
+screenshots were taken by a timer at `t` + 30.0 s and `t` + 38.0 s after
+the `[S_API]` line's time stamp `t`, each judged alone against the
+plan's expected first screen and deleted, and the after-run screenshot
+showed no dialog and was deleted: `observe-57728` Baldi's Basics Classic
+Remastered (09:24), `observe-25040` Chronigma (09:27), `observe-55196`
+HoloCure - Save the Fans! (09:30); all three closed normally after the
+close request). Screenshot offsets from `t` per game: Baldi's Basics
+30.0 s and 38.0 s, Chronigma 30.0 s and 38.0 s, HoloCure 30.0 s and
+38.0 s. The screens file had `first-screen-1 yes` and
+`first-screen-2 yes` for all three games: Baldi's Basics showed its
+title window both times, Chronigma its main menu both times, HoloCure
+its intro story pictures with text both times. No game was skipped or
+stopped. Checked by the script (it prints only counts, labels and match
+or mismatch):
+
+```text
+observe-57728.log (Baldi's Basics Classic Remastered) A: 1 logged calls of SteamInput006 0, 1 in the reference, 1 with one answered line on the call's thread, 1 with a result line, 1 answered between call and result, 1 with the result true, 0 answered lines without a call, 0 shadow lines, 0 other lines -> match
+observe-57728.log (Baldi's Basics Classic Remastered) B1: 36 other positions called in the first 10000 ms, 36 in the reference -> match
+observe-57728.log (Baldi's Basics Classic Remastered) B2: 36 positions in both, 0 with a count outside the tolerance -> match
+observe-57728.log (Baldi's Basics Classic Remastered) B3: first-call order before the first callback compared over 34 positions -> match
+observe-57728.log (Baldi's Basics Classic Remastered) E1: SteamInput006#3 called with 50 logged calls up to 50, called with 50 in the reference; SteamInput006#6 called with 1 logged calls up to 50, called with 1 in the reference -> match
+observe-57728.log (Baldi's Basics Classic Remastered) E2: SteamInput006#3 80 of 80 calls with one result line; SteamInput006#6 1 of 1 calls with one result line, 1 with the result exactly 0 -> match
+observe-57728.log (Baldi's Basics Classic Remastered) E3: SteamInput006#3 rdx kinds one, zero, in the reference one, zero; SteamInput006#6 rdx kinds address-like, in the reference address-like -> match
+observe-57728.log (Baldi's Basics Classic Remastered) E4: 1 logged calls of SteamInput006#6, 1 with one after-rdx line on the call's thread after the result, 1 with 16 zero bytes, 0 with non-zero bytes, 0 not readable, 0 other lines of positions 3 and 6 -> match
+observe-57728.log (Baldi's Basics Classic Remastered) C: last three calls the same as the reference's, 3 of 3 with a result line, log ends with the last result -> match
+observe-57728.log (Baldi's Basics Classic Remastered) G: run.sh output does not say the game was already gone before the close request -> match
+observe-57728.log (Baldi's Basics Classic Remastered) D: first-screen-1 yes, first-screen-2 yes; first screen reached: yes -> match
+observe-57728.log (Baldi's Basics Classic Remastered) R: StateFlags 4, checked after the plan commit and not after the game's start
+observe-57728.log (Baldi's Basics Classic Remastered) S: positions after the window the same
+observe-57728.log (Baldi's Basics Classic Remastered): matched
+observe-25040.log (Chronigma) A: 1 logged calls of SteamInput006 0, 1 in the reference, 1 with one answered line on the call's thread, 1 with a result line, 1 answered between call and result, 1 with the result true, 0 answered lines without a call, 0 shadow lines, 0 other lines -> match
+observe-25040.log (Chronigma) B1: 33 other positions called in the first 10000 ms, 33 in the reference -> match
+observe-25040.log (Chronigma) B2: 33 positions in both, 0 with a count outside the tolerance -> match
+observe-25040.log (Chronigma) B3: first-call order before the first callback compared over 30 positions -> match
+observe-25040.log (Chronigma) E1: SteamInput006#3 called with 50 logged calls up to 50, called with 50 in the reference; SteamInput006#6 called with 50 logged calls up to 50, called with 50 in the reference -> match
+observe-25040.log (Chronigma) E2: SteamInput006#3 66 of 66 calls with one result line; SteamInput006#6 66 of 66 calls with one result line, 66 with the result exactly 0 -> match
+observe-25040.log (Chronigma) E3: SteamInput006#3 rdx kinds zero, in the reference zero; SteamInput006#6 rdx kinds address-like, in the reference address-like -> match
+observe-25040.log (Chronigma) E4: 66 logged calls of SteamInput006#6, 66 with one after-rdx line on the call's thread after the result, 66 with 16 zero bytes, 0 with non-zero bytes, 0 not readable, 0 other lines of positions 3 and 6 -> match
+observe-25040.log (Chronigma) C: last three calls the same as the reference's, 3 of 3 with a result line, log ends with the last result -> match
+observe-25040.log (Chronigma) G: run.sh output does not say the game was already gone before the close request -> match
+observe-25040.log (Chronigma) D: first-screen-1 yes, first-screen-2 yes; first screen reached: yes -> match
+observe-25040.log (Chronigma) R: StateFlags 4, checked after the plan commit and not after the game's start
+observe-25040.log (Chronigma) S: positions after the window the same
+observe-25040.log (Chronigma): matched
+observe-55196.log (HoloCure - Save the Fans!) A: 1 logged calls of SteamInput006 0, 1 in the reference, 1 with one answered line on the call's thread, 1 with a result line, 1 answered between call and result, 1 with the result true, 0 answered lines without a call, 0 shadow lines, 0 other lines -> match
+observe-55196.log (HoloCure - Save the Fans!) B1: 16 other positions called in the first 10000 ms, 16 in the reference -> match
+observe-55196.log (HoloCure - Save the Fans!) B2: 16 positions in both, 0 with a count outside the tolerance -> match
+observe-55196.log (HoloCure - Save the Fans!) B3: first-call order before the first callback compared over 13 positions -> match
+observe-55196.log (HoloCure - Save the Fans!) E1: SteamInput006#3 called with 50 logged calls up to 50, called with 50 in the reference; SteamInput006#6 called with 50 logged calls up to 50, called with 50 in the reference -> match
+observe-55196.log (HoloCure - Save the Fans!) E2: SteamInput006#3 51 of 51 calls with one result line; SteamInput006#6 51 of 51 calls with one result line, 51 with the result exactly 0 -> match
+observe-55196.log (HoloCure - Save the Fans!) E3: SteamInput006#3 rdx kinds one, zero, in the reference one, zero; SteamInput006#6 rdx kinds address-like, in the reference address-like -> match
+observe-55196.log (HoloCure - Save the Fans!) E4: 51 logged calls of SteamInput006#6, 51 with one after-rdx line on the call's thread after the result, 51 with 16 zero bytes, 0 with non-zero bytes, 0 not readable, 0 other lines of positions 3 and 6 -> match
+observe-55196.log (HoloCure - Save the Fans!) C: last three calls the same as the reference's, 3 of 3 with a result line, log ends with the last result -> match
+observe-55196.log (HoloCure - Save the Fans!) G: run.sh output does not say the game was already gone before the close request -> match
+observe-55196.log (HoloCure - Save the Fans!) D: first-screen-1 yes, first-screen-2 yes; first screen reached: yes -> match
+observe-55196.log (HoloCure - Save the Fans!) R: StateFlags 4, checked after the plan commit and not after the game's start
+observe-55196.log (HoloCure - Save the Fans!) S: positions after the window the same
+observe-55196.log (HoloCure - Save the Fans!): matched
+SteamInput006 0 in answer mode: matched in 3 games, mismatch in 0, not decided in 0, not run in 0
+InputInit answer mode may be merged (SteamInput006 0; follow-up pull request with a review pass)
+experiment 55: match
+```
+
+**Reading** (as fixed before the runs): all three games matched, so
+**`InputInit` answer mode may be merged**: the answer mode for
+`SteamInput006` 0 (`Init`) in the proxy goes in through the follow-up
+pull request #97 (marked ready, merged after its own review pass,
+ADR 0051), with `PROGRESS.md` updated there. The match covers runs
+without a controller connected only; answering `Init` with a controller
+connected needs its own experiment before anything relies on it.
+Experiment 54's mismatch stays in this file as recorded. No
+`status.json` change: the meaning was confirmed by experiment 13, and
+this plan claims no new meaning. The shim's unconditional `true`
+(`crates/shim`, `input_init`) is not changed by this result.

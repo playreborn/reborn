@@ -7444,3 +7444,72 @@ input and no longer wait are needed; no `rebornd` session is needed.
 - Whether the game ever receives a message through the hook (as for
   experiment 40).
 - `SteamClient019` 38 (`SteamInput001` objects, no page function).
+
+**Result of experiment 45: match** (agent runs by the main session on
+2026-12-01 after the plan time 04:20:21, proxy built from the plan branch
+at `13441bd`; logs recorded by `run.sh` with the default wait:
+`observe-55572` Gravitas (about 04:21; no `[S_API]` line, as the
+conditions expected, and `run.sh` found the log through the game's
+processes), `observe-20376` Dark Deception (04:23); no `rebornd`; both
+games closed normally after the close request, Dark Deception without a
+crash; no input), checked by the script:
+
+```text
+observe-55572.log (Gravitas) W0: asked for SteamClient018, expected SteamClient018 -> match
+observe-55572.log (Gravitas) W1: 1 calls of position 34 (0 with rdx 0), first rdx wide: yes, 0 with a missing or 32-bit non-zero rdx, 0 with a text -> match
+observe-55572.log (Gravitas) W2: first call executable outside steamclient64: yes, 0 calls without the expected 'after rdx' line -> match
+observe-55572.log (Gravitas) W3: 1 calls with a wide r8 -> match
+observe-55572.log (Gravitas) W4: 0 calls without a result line -> match
+observe-55572.log (Gravitas) W5: 1 calls of position 7, rdx 0 and r8 at most 0xffff: yes, rax wide: yes, before the first call of position 3: yes -> match
+observe-55572.log (Gravitas) W0 to W4: match
+observe-20376.log (Dark Deception) W0: asked for SteamClient019, expected SteamClient019 -> match
+observe-20376.log (Dark Deception) W1: 1 calls of position 34 (0 with rdx 0), first rdx wide: yes, 0 with a missing or 32-bit non-zero rdx, 0 with a text -> match
+observe-20376.log (Dark Deception) W2: first call executable outside steamclient64: yes, 0 calls without the expected 'after rdx' line -> match
+observe-20376.log (Dark Deception) W3: 1 calls with a wide r8 -> match
+observe-20376.log (Dark Deception) W4: 0 calls without a result line -> match
+observe-20376.log (Dark Deception) W5: 1 calls of position 7, rdx 0 and r8 at most 0xffff: yes, rax wide: yes, before the first call of position 3: yes -> match
+observe-20376.log (Dark Deception) W0 to W4: match
+experiment 45: match
+position 7: SetLocalIPBinding (experiments 24 and 45, under A1, A2, A3 and A4)
+```
+
+As fixed beforehand:
+
+- W0 to W4 matched in both games, so `SteamClient018` 34 and
+  `SteamClient019` 34 are confirmed as "`SetWarningMessageHook`
+  (experiment 45, under A1 and A2)". As expected the NULL branch of W2
+  was not exercised (one call per run, never NULL), and, as in experiment
+  40, a false A2 (a stale code pointer left in `rdx` before a call
+  without arguments) is not detectable here.
+- W5 matched in both games as well, so `SteamClient018` 7 and
+  `SteamClient019` 7 are recorded as "`SetLocalIPBinding` (experiments 24
+  and 45, under A1, A2, A3 and A4)", each assumption doing this:
+  - A1 and A2: 34 is the hook (above);
+  - A3 (each function of the page holds at most one position of a
+    version): with the hook at 34, `SetWarningMessageHook(null)` no longer
+    fits 7, and neither do the functions confirmed at other positions of
+    018 and 019;
+  - A4 (a `uint32` result clears the upper 32 bits of `rax`): 7's wide
+    `rax`, checked again by W5 on the fresh logs, rules out
+    `GetIPCCallCount`.
+
+  It is a confirmation that rests on A3 and A4, not on a separating
+  observation; the script's last line says so.
+
+Valve's page, read once more on 2026-12-01 for the shim answer (one
+fetch), gives `void SetLocalIPBinding( uint32 unIP, uint16 usPort )` and
+`void SetWarningMessageHook( SteamAPIWarningMessageHook_t pFunction )`:
+neither has a result, so the wide `rax` at 7 is a leftover, as noted
+above.
+
+**In the shim since 2026-12-01** (`crates/shim/src/objects.rs`): 018 and
+019 position 34 use `client_set_warning_message_hook`, the function of
+experiment 40 (accepts the hook or NULL, returns nothing, never calls or
+stores it; Reborn's choice). Position 7 is `set_local_ip_binding`: it
+accepts the IP and port and returns nothing. Reborn does not bind sockets
+for the game, and the shim has no game server connection to bind, so
+ignoring the values is Reborn's choice, not a recorded behaviour (no
+recording shows what the official client does with them). The order
+before 3 (`CreateLocalUser`) is not checked: the page's "must be set
+before" is a rule for the caller. No proxy shadow entry for either: both
+return nothing, so there is no result to compare.

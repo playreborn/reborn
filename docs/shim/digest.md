@@ -17,6 +17,23 @@ first, so the maintainer can read a day's work quickly and stop anything.
 
 ## Log
 
+- 2026-12-01: experiment 50 run (PR #88): `STEAMINVENTORY_INTERFACE_V003`
+  6 with 4700/4701 mismatch, 11 and 13 not decided. H1 to H3 matched in
+  Cave Crawlers and two Bongo Cat logs, but the third Bongo Cat run never
+  called 6, 11 or 13 and still got a 4701 and four 4700s. All rows stay
+  as they are; a later plan has to handle runs without inventory calls.
+- 2026-12-01: loop iteration 33, experiment 50 planned (branch
+  `loop/plan-33-inventory-followup`): `STEAMINVENTORY_INTERFACE_V003` 6
+  with callbacks 4700/4701, and 11 and 13, after experiment 47. The logs
+  show why 47 mismatched: Cave Crawlers reads 6's handle right after the
+  4701, before its 4700 (H3 now asks for a read after the call); in Bongo
+  Cat the game clears each handle slot first, and the third 4700 carries
+  exactly the value 13's unchanged slot held, so 13 either wrote a handle
+  equal to the cleared value or writes none. Lists re-derived from the
+  page for both shapes (handle at `rdx` / no handle). One Cave Crawlers
+  and three Bongo Cat runs; 13 is decided only if a run gives it (or the
+  third result) a value other than the cleared one, else "not decided".
+  No new reads, no ADR. Plan time 2026-12-01 06:00:05 (`c8a6068`).
 - 2026-12-01: loop iteration 32 (branch `loop/plan-32-screenshots`):
   `STEAMSCREENSHOTS_INTERFACE_VERSION003` 3: no separating experiment
   without input. All 11 recorded runs (HoloCure 6, Pixel Puzzles 5) call

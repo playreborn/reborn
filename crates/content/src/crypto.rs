@@ -9,7 +9,7 @@ use std::fmt;
 
 use aes::Aes256;
 use aes::cipher::block_padding::{NoPadding, Pkcs7};
-use aes::cipher::{BlockDecryptMut, KeyInit, KeyIvInit};
+use aes::cipher::{BlockModeDecrypt, KeyInit, KeyIvInit};
 
 const IV_LEN: usize = 16;
 
@@ -56,24 +56,25 @@ pub(crate) fn decrypt(data: &[u8], key: &DepotKey) -> Result<Vec<u8>, CryptoErro
         return Err(CryptoError::TooShort);
     }
     let (encrypted_iv, body) = data.split_at(IV_LEN);
-    let iv = ecb::Decryptor::<Aes256>::new(key.0.as_slice().into())
-        .decrypt_padded_vec_mut::<NoPadding>(encrypted_iv)
+    let mut iv = [0u8; IV_LEN];
+    ecb::Decryptor::<Aes256>::new(key.as_bytes().into())
+        .decrypt_padded_b2b::<NoPadding>(encrypted_iv, &mut iv)
         .map_err(|_| CryptoError::BadPadding)?;
-    cbc::Decryptor::<Aes256>::new(key.0.as_slice().into(), iv.as_slice().into())
-        .decrypt_padded_vec_mut::<Pkcs7>(body)
+    cbc::Decryptor::<Aes256>::new(key.as_bytes().into(), &iv.into())
+        .decrypt_padded_vec::<Pkcs7>(body)
         .map_err(|_| CryptoError::BadPadding)
 }
 
 /// The inverse of [`decrypt`], for tests.
 #[cfg(test)]
 pub(crate) fn encrypt(plain: &[u8], key: &DepotKey, iv: [u8; IV_LEN]) -> Vec<u8> {
-    use aes::cipher::BlockEncryptMut;
+    use aes::cipher::BlockModeEncrypt;
 
-    let mut out = ecb::Encryptor::<Aes256>::new(key.0.as_slice().into())
-        .encrypt_padded_vec_mut::<NoPadding>(&iv);
+    let mut out =
+        ecb::Encryptor::<Aes256>::new(key.as_bytes().into()).encrypt_padded_vec::<NoPadding>(&iv);
     out.extend(
-        cbc::Encryptor::<Aes256>::new(key.0.as_slice().into(), iv.as_slice().into())
-            .encrypt_padded_vec_mut::<Pkcs7>(plain),
+        cbc::Encryptor::<Aes256>::new(key.as_bytes().into(), &iv.into())
+            .encrypt_padded_vec::<Pkcs7>(plain),
     );
     out
 }

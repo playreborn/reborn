@@ -268,6 +268,22 @@ const READS: &[(&str, usize, Read)] = &[
         6,
         Read::OutputBytes("r8"),
     ),
+    // `docs/shim/meanings.md`, experiment 43 (ADR 0053): the same kind of
+    // call in the next two versions. The candidates write an unlock flag
+    // (`GetAchievement`), a stat value (`GetStat`), a global total
+    // (`GetGlobalStat`) or a percentage (`GetAchievementAchievedPercent`)
+    // at the address in `r8`; none is a ticket, a token, a password or an
+    // account identifier.
+    (
+        "STEAMUSERSTATS_INTERFACE_VERSION012",
+        6,
+        Read::OutputBytes("r8"),
+    ),
+    (
+        "STEAMUSERSTATS_INTERFACE_VERSION013",
+        5,
+        Read::OutputBytes("r8"),
+    ),
     // `docs/shim/meanings.md`, experiment 14: candidate `GetAllItems`
     // writes a result handle at the address in `rdx`.
     ("STEAMINVENTORY_INTERFACE_V003", 6, Read::OutputBytes("rdx")),
@@ -2871,6 +2887,39 @@ mod tests {
             describe_after(long.as_ptr() as u64, After::ResultText),
             "result: no text"
         );
+    }
+
+    #[test]
+    fn experiment_43_reads() {
+        let registers = saved(0x1111_0000, 0x2222_0000, 0x3333_0000);
+        // The 16 bytes at `r8` after the call returns, for exactly these
+        // two positions.
+        for (interface, position) in [
+            ("STEAMUSERSTATS_INTERFACE_VERSION012", 6),
+            ("STEAMUSERSTATS_INTERFACE_VERSION013", 5),
+        ] {
+            assert_eq!(
+                after_for(interface, position, &registers, 0),
+                Some(After::Bytes {
+                    register: "r8",
+                    address: 0x2222_0000
+                }),
+                "{interface} {position}"
+            );
+        }
+        // Not the neighbouring positions, nor the other version's number.
+        for (interface, position) in [
+            ("STEAMUSERSTATS_INTERFACE_VERSION012", 5),
+            ("STEAMUSERSTATS_INTERFACE_VERSION012", 7),
+            ("STEAMUSERSTATS_INTERFACE_VERSION013", 6),
+            ("STEAMUSERSTATS_INTERFACE_VERSION013", 8),
+        ] {
+            assert_eq!(
+                after_for(interface, position, &registers, 0),
+                None,
+                "{interface} {position}"
+            );
+        }
     }
 
     #[test]

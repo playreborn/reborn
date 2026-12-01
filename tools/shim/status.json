@@ -303,7 +303,7 @@
     ],
     "13": [
       "candidate",
-      "FileExists, FilePersisted or FileForget"
+      "FileExists, FilePersisted or FileForget; not ruled out: GetSyncPlatforms, FileWriteStreamOpen, SetSyncPlatforms (no separating experiment, loop iteration 25)"
     ]
   },
   "STEAMUSERSTATS_INTERFACE_VERSION011": {
@@ -413,7 +413,7 @@
     ],
     "6": [
       "candidate",
-      "GetAchievement, GetStat, GetGlobalStat or GetAchievementAchievedPercent (or a name-only write)"
+      "narrowed: GetAchievement or a function that writes nothing at r8 (experiment 43)"
     ],
     "14": [
       "confirmed",
@@ -443,7 +443,7 @@
     ],
     "5": [
       "candidate",
-      "GetAchievement, GetStat, GetGlobalStat or GetAchievementAchievedPercent (or a name-only write)"
+      "narrowed: GetAchievement, GetStat or a function that writes nothing at r8 (experiment 43)"
     ],
     "9": [
       "confirmed",
@@ -547,7 +547,7 @@
   "STEAMREMOTESTORAGE_INTERFACE_VERSION016": {
     "13": [
       "candidate",
-      "a function taking only a file name (FileExists, FilePersisted, FileForget, FileDelete, GetFileSize and others)"
+      "a function taking a file name (FileExists, FilePersisted, FileForget, FileDelete, GetFileSize and six others incl. FileReadAsync; FileWriteAsync likely ruled out; no separating experiment, loop iteration 25)"
     ],
     "0": [
       "confirmed",

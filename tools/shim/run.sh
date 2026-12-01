@@ -18,6 +18,9 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 D="$LOCALAPPDATA/Reborn/data/shim-observe"
 STARTS="$D/starts.log"
 mkdir -p "$D"
+# The official client must use the test account (experiment 38 ran with
+# another account signed in). Checked before anything is armed or logged.
+python -I "$HERE/check_account.py" || { echo "not started: sign the official client in to the test account"; exit 1; }
 LAST=$(tail -1 "$STARTS" 2>/dev/null | cut -c1-19)
 if [ -n "$LAST" ]; then
   GAP=$(( $(date +%s) - $(date -d "$LAST" +%s) ))

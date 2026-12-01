@@ -113,6 +113,7 @@ import os
 import re
 import sys
 import tempfile
+from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -123,7 +124,7 @@ CC, BC = 2143030, 3419430
 GAMES = {CC: ("Cave Crawlers", "CC"), BC: ("Bongo Cat", "BC")}
 READY, FULL, DEFINITIONS = 4700, 4701, 4702
 LATE = (17, 18)
-PLAN_COMMITTED = None  # set in a follow-up commit to the final plan commit's local committer time
+PLAN_COMMITTED = datetime(2026, 12, 1, 5, 15, 13)  # commit 2082576 on loop/plan-29-inventory (plan after review, local committer time)
 
 AROUND = re.compile(r"^after (rdx|r8|r9)->(\[[0-9a-f ]+\]|not readable) before (\[[0-9a-f ]+\]|not readable)$")
 MATCH, MISMATCH = "match", "MISMATCH"
@@ -541,7 +542,6 @@ def self_check():
     """Runs made-up logs through every check and through main's log checks
     in a temporary folder (LOCALAPPDATA pointed there, restored after)."""
     global PLAN_COMMITTED
-    from datetime import datetime
     saved_env, saved_plan = os.environ.get("LOCALAPPDATA"), PLAN_COMMITTED
     failed = []
     with tempfile.TemporaryDirectory() as tmp:

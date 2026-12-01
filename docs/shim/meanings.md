@@ -8579,6 +8579,11 @@ still match. The predictions were written from these logs, so they are
 not the test; only fresh runs after the plan commit are.
 `--self-check` runs made-up logs through every check and the log checks.
 
+**Plan time** (`PLAN_COMMITTED`, local committer time of the plan after
+review, as `run.sh` writes `starts.log`): 2026-12-01 05:15:13 (commit
+`2082576` on `loop/plan-29-inventory`). A log started earlier is
+rejected.
+
 **Runs** (proxy built from this branch: `cargo build -p
 reborn-shim-observe`; a proxy from another branch has no `after …
 before` notes), one each, started after the plan commit, no input:

@@ -8879,7 +8879,7 @@ later; `main` is at 0.6). Nothing is added or changed.
 
 | Game | App | Version | Position 2 per run | 0x44d |
 | --- | --- | --- | --- | --- |
-| Baldi's Basics Classic Remastered | 1712830 | `SteamUser021` | 1 | one, at about 0.4 s |
+| Baldi's Basics Classic Remastered | 1712830 | `SteamUser021` | 1 | usually one, at about 0.4 s (10 of 11 recorded runs) |
 | HoloCure - Save the Fans! | 2420510 | `SteamUser021` | 1 | one, at 1.6 to 3.7 s |
 | The Thief, the Witch, the Toad, and the Mushroom. | 2233770 | `SteamUser022` | 1 | one, at about 1.3 s |
 
@@ -8888,7 +8888,8 @@ on `022`. Paper Lily (`021`) is left out: Baldi's Basics and HoloCure
 cover `021` in two games, and both also get a 0x44d.
 
 **The 0x44d part, decided in advance:** all three games deliver a 0x44d
-for their own stats in their recorded runs, so experiment 38's 0x44d
+for their own stats in their recorded runs (Baldi's Basics in 10 of 11),
+so experiment 38's 0x44d
 predictions (A2, B2, C2, G, survey Z) are kept. The proxy compares bytes
 12..20 anyway in a shadow session, and the stats shadow's one
 `ClientGetUserStats` per 0x44d (experiment 30) is sent whether or not it
@@ -8925,6 +8926,18 @@ set):
 1. Check: the official client runs and is signed in to the test account
    (`python -I tools/shim/check_account.py` prints ok); no game runs;
    `target/debug/reborn-observe.exe status` says not armed.
+   **Pre-run check for the 022 part:** read `StateFlags` from
+   `C:\Program Files (x86)\Steam\steamapps\appmanifest_2233770.acf`
+   (`grep '"StateFlags"'`; only that line is looked at). Only if it is `4`
+   (the value in the manifests of the two other games on 2026-12-01) is
+   The Thief, the Witch, the Toad, and the Mushroom. run in step 5.
+   Otherwise (on 2026-12-01 it is `6`, with an update pending) the 022
+   part is skipped this round: the agent starts no update, download or
+   verification, in neither client; it adds to `digest.md` under "Waiting
+   for the maintainer" a plain request to let the official client update
+   the game; and the reading for `SteamUser022` this round is "not run".
+   The 021 part (Baldi's Basics, HoloCure) is run and decided
+   independently of it.
 2. Build: `cargo build -p rebornd -p reborn-cli -p reborn-shim-observe`.
 3. Start `rebornd` in the background with its output in a local file
    outside the repository (for example `target/debug/rebornd.exe >
@@ -8936,7 +8949,8 @@ set):
    must print `1` (the status line names the account; only the count is
    looked at). Nothing is typed: no password, no code.
 5. `tools/shim/run.sh 1712830 60` (Baldi's Basics Classic Remastered),
-   then `tools/shim/run.sh 2420510 60` (HoloCure - Save the Fans!), then
+   then `tools/shim/run.sh 2420510 60` (HoloCure - Save the Fans!), then,
+   only if the pre-run check of step 1 read `StateFlags` `4`,
    `tools/shim/run.sh 2233770 60` (The Thief, the Witch, the Toad, and the
    Mushroom.), each in the foreground. **Do not run `reborn-observe arm
    --app` by hand before `run.sh`** (experiment 33, step 5). `run.sh`
@@ -8964,8 +8978,9 @@ For **every** game of step 5:
    ended early, `reborn-observe disarm`).
 7. Check `rebornd`'s log once more for the three lines of the per-run
    check (there must be none), then run
-   `python tools/shim/experiments/048_steam_id_021_022.py` with the three
-   logs `run.sh` named (`log observe-<pid>.log`), full paths.
+   `python tools/shim/experiments/048_steam_id_021_022.py` with the logs
+   `run.sh` named (`log observe-<pid>.log`), full paths: three, or the two
+   of Baldi's Basics and HoloCure when the 022 part was skipped.
 
 **How long.** Each run takes about two to three minutes (gap, launch,
 60 s after Steam loaded, close); the three runs about eight minutes. The
@@ -8991,6 +9006,11 @@ maintainer"):
   signed in again by the agent.
 - Any dialog of the official client (a cloud conflict, an agreement, a
   purchase): stop, nothing is accepted, the dialog is left as it is.
+- An update, a download or any dialog at the launch of a game (of the
+  official client, of the game or of Windows): a stop for that game. The
+  run does not count, nothing is accepted or clicked, and the agent starts
+  no update; the other games are decided independently unless another
+  stop applies.
 - Valve shows a rate limit or a warning: no further start (ADR 0052).
 - A game still running two minutes after the close request (`run.sh`
   prints `STILL RUNNING after 2 minutes`): the agent checks that two
@@ -9031,15 +9051,22 @@ log `run.sh` did not record in `starts.log` for one of the three games
 (`observelog.start_of`) is earlier than the plan commit
 (`PLAN_COMMITTED`, set in a follow-up commit; while it is unset every log
 is rejected). A rejected log blocks every confirmation. A missing game is
-not a rejection, but its version cannot be confirmed. The script prints
+not a rejection, but its version cannot be confirmed. When no log of The
+Thief, the Witch, the Toad, and the Mushroom. is given (and every log given
+belongs to a known game), the script prints that `SteamUser022` was not
+run this round ("`SteamUser022` position 2: not run (experiment 48), stays
+candidate GetSteamID") and decides `SteamUser021` from the two other games
+alone; its overall line is then "experiment 48 (SteamUser022 not run)". The script prints
 only counts, versions, the kind of each note, `zero` / `not zero` /
 `equal`, and match or MISMATCH: no register value, payload byte, digest
 or reason text. `--self-check` runs made-up logs and a made-up
 `starts.log` in a temporary folder (`LOCALAPPDATA` pointed there,
-restored after) through `main` and checks the exact lines printed for 24
+restored after) through `main` and checks the exact lines printed for 26
 cases: plan time unset, all three matching, a duplicate log, a wrong
 game, a game given twice, a log started too early, a log not in
-`starts.log`, each version's game missing, two calls on one game, and one
+`starts.log`, 022 not run with 021 matching, 022 not run with a 021
+mismatch, 022 not run with a 021 game missing, a 021 game missing, two
+calls on one game, and one
 case per prediction (a wrong version, a result that is not `rdx`, a
 Steam ID mismatch, a `rebornd` older than 0.5, a skipped comparison, a
 missing shadow line, a shadow line on another thread, a call without a
@@ -9083,6 +9110,15 @@ version). `--self-check` prints "self-check: match".
   call of position 2 comes right after the game got the `SteamUser`
   object and before any 0x44d, so the game had no Steam ID from those to
   keep. "experiment 48: match" needs both versions.
+- **`SteamUser022` not run** (the pre-run check did not read `StateFlags`
+  `4`, so no log of The Thief, the Witch, the Toad, and the Mushroom.):
+  the reading for `SteamUser022` this round is "not run", and the version
+  stays "candidate `GetSteamID`". `SteamUser021` is decided by its two
+  games as above; the script's overall line is "experiment 48
+  (SteamUser022 not run): match" or "MISMATCH". A later round may run the
+  022 part alone with this plan once the official client has updated the
+  game and the pre-run check reads `4`; only its `SteamUser022` reading
+  counts.
 - **A version whose games are missing or did not match** stays
   "candidate `GetSteamID`" (the script prints "stays candidate").
 - **The 0x44d part** (own verdict): a match adds three games to

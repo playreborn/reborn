@@ -60,6 +60,13 @@ Reading, fixed in the plan:
   Mushroom.) has an accepted log and its SteamUser part matches. A version
   whose games are missing or mismatch stays "candidate GetSteamID".
 - "experiment 48: match" needs the SteamUser part of all three games.
+- SteamUser022 not run: the main session runs The Thief, the Witch, the
+  Toad, and the Mushroom. only if its appmanifest says StateFlags 4 (plan,
+  pre-run check). If no log of that game is given (and every log given
+  belongs to a known game), the script prints "SteamUser022 position 2: not
+  run (experiment 48), stays candidate GetSteamID" and decides SteamUser021
+  alone from the two other games; the overall line is then "experiment 48
+  (SteamUser022 not run): match" or "... MISMATCH".
 - The 0x44d part does not decide GetSteamID. It is printed with its own
   verdict as further evidence for experiment 38's 0x44d reading (bytes
   12..20 the account's Steam ID, bytes 4..8 zero), in three more games.
@@ -76,7 +83,7 @@ Never prints register values, payload bytes, digests or the reason text of
 a note; only counts, versions, the kind of each note, zero / not zero /
 equal, and match/MISMATCH.
 
-Usage: python tools/shim/experiments/048_steam_id_021_022.py <log> <log> <log>
+Usage: python tools/shim/experiments/048_steam_id_021_022.py <log> <log> [<log>]
        python tools/shim/experiments/048_steam_id_021_022.py --self-check
 (the second runs made-up logs and a made-up starts.log in a temporary
 folder, with LOCALAPPDATA pointed there, through every prediction and
@@ -119,6 +126,10 @@ def confirmed(version):
 
 def candidate(version):
     return f"{version} position 2: stays candidate GetSteamID"
+
+
+def not_run(version):
+    return f"{version} position 2: not run (experiment 48), stays candidate GetSteamID"
 
 
 def kind_of(note):
@@ -252,13 +263,15 @@ def check(lines, label, expected):
 
 def main(paths):
     """Checks the logs; prints the verdicts and the reading per version;
-    returns True if experiment 48 matched (SteamUser part in all three
-    games, no log rejected)."""
+    returns True if experiment 48 matched (SteamUser part in every game that
+    was expected to run, no log rejected). SteamUser022 counts as not run
+    when no log of its game is given and every log given belongs to a known
+    game (plan, pre-run check of StateFlags)."""
     rejected = False
     if PLAN_COMMITTED is None:
         print("plan time not set yet (PLAN_COMMITTED) -> MISMATCH")
         rejected = True
-    accepted, seen = {}, set()
+    accepted, seen, given = {}, set(), set()
     for path in paths:
         name, resolved = Path(path).name, Path(path).resolve()
         if resolved in seen:
@@ -267,6 +280,7 @@ def main(paths):
             continue
         seen.add(resolved)
         app = observelog.app_of(path)
+        given.add(app)
         if app not in GAMES or app in accepted:
             print(f"{name}: game {app} not expected or given twice -> MISMATCH")
             rejected = True
@@ -278,8 +292,12 @@ def main(paths):
             rejected = True
             continue
         accepted[app] = path
-    if set(accepted) != set(GAMES):
-        print(f"{len(accepted)} of {len(GAMES)} games with an accepted log -> MISMATCH")
+    skipped = TW not in given and None not in given
+    expected = {app for app in GAMES if not (skipped and app == TW)}
+    if skipped:
+        print(f"{GAMES[TW][0]}: no log given, SteamUser022 not run this round")
+    if set(accepted) != expected:
+        print(f"{len(accepted)} of {len(expected)} games with an accepted log -> MISMATCH")
     results = {}
     for app in GAMES:
         if app not in accepted:
@@ -290,12 +308,15 @@ def main(paths):
             user, callback = check(lines, label, version)
         results[app] = (all(user), all(callback))
         print(f"{label}: SteamUser part {verdict(all(user))}, 0x44d part {verdict(all(callback))}")
-    complete = not rejected and len(results) == len(GAMES)
+    complete = not rejected and set(results) == expected
     user_ok = complete and all(r[0] for r in results.values())
     print("SteamUser part:", verdict(user_ok))
     print("0x44d part:", verdict(complete and all(r[1] for r in results.values())))
-    print("experiment 48:", verdict(user_ok))
+    print("experiment 48 (SteamUser022 not run):" if skipped else "experiment 48:", verdict(user_ok))
     for version in VERSIONS:
+        if skipped and version == GAMES[TW][1]:
+            print(not_run(version))
+            continue
         apps = [app for app, (_, v) in GAMES.items() if v == version]
         ok = not rejected and all(app in results and results[app][0] for app in apps)
         print(confirmed(version) if ok else candidate(version))
@@ -440,10 +461,21 @@ def self_check():
             expect("not in starts.log", [bb, hc, str(unlisted)], False, [
                 "observe-106.log: game None not expected or given twice -> MISMATCH",
                 "2 of 3 games with an accepted log -> MISMATCH"] + nothing)
-            expect("SteamUser022 game missing", [bb, hc], False, [
-                "2 of 3 games with an accepted log -> MISMATCH",
-                "experiment 48: MISMATCH", "SteamUser part: MISMATCH", "0x44d part: MISMATCH",
-                confirmed("SteamUser021"), candidate("SteamUser022")])
+            skip = "The Thief, the Witch, the Toad, and the Mushroom.: no log given, SteamUser022 not run this round"
+            expect("SteamUser022 not run, SteamUser021 matching", [bb, hc], True, [
+                skip, "experiment 48 (SteamUser022 not run): match", "SteamUser part: match",
+                "0x44d part: match", confirmed("SteamUser021"), not_run("SteamUser022")])
+            hc_bad = record("observe-301.log", HC, "2030-01-03 10:00:00",
+                            made_up_log("SteamUser021", user=[(True, "shadow mismatch", 1, True)]))
+            expect("SteamUser022 not run, SteamUser021 mismatch", [bb, hc_bad], False, [
+                skip, "observe-301.log (HoloCure - Save the Fans!) C1: shadow notes {'mismatch': 1} -> MISMATCH",
+                "observe-301.log (HoloCure - Save the Fans!): SteamUser part MISMATCH, 0x44d part match",
+                "experiment 48 (SteamUser022 not run): MISMATCH", "SteamUser part: MISMATCH",
+                "0x44d part: match", candidate("SteamUser021"), not_run("SteamUser022")])
+            expect("SteamUser022 not run, a SteamUser021 game missing", [bb], False, [
+                skip, "1 of 2 games with an accepted log -> MISMATCH",
+                "experiment 48 (SteamUser022 not run): MISMATCH", "SteamUser part: MISMATCH",
+                "0x44d part: MISMATCH", candidate("SteamUser021"), not_run("SteamUser022")])
             expect("one SteamUser021 game missing", [bb, tw], False, [
                 "2 of 3 games with an accepted log -> MISMATCH",
                 "experiment 48: MISMATCH", "SteamUser part: MISMATCH", "0x44d part: MISMATCH",

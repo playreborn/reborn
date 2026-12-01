@@ -17,6 +17,11 @@ first, so the maintainer can read a day's work quickly and stop anything.
 
 ## Log
 
+- 2026-12-01: experiment 39 repeat of the Bongo Cat group (runs
+  `observe-47032`, `observe-70060`, no input): not decided again, run A
+  set none of the names run B reads. `…VERSION013` 1 and 3 stay
+  "narrowed (experiment 39)"; group BC is not repeated without a new
+  plan (red line 4: no playing to provoke stat writes), PR #86.
 - 2026-12-01: experiment 48 **match (021); 022 not run** (PR #85, loop
   iteration 30): Baldi's Basics Classic Remastered `observe-39144`,
   HoloCure `observe-7888`, `rebornd` signed in. `SteamUser021` position 2

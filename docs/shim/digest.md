@@ -18,6 +18,17 @@ first, so the maintainer can read a day's work quickly and stop anything.
 
 ## Log
 
+- 2026-12-01: loop iteration 36 (branch `loop/survey-36-single-rows`):
+  survey of the remaining single-game "not known" rows, no run, no
+  experiment (52 stays free). `SteamNetworking005` 7: candidate, narrowed
+  to `AllowP2PPacketRelay`, `AcceptP2PSessionWithUser`,
+  `CloseP2PSessionWithUser`, `GetMaxPacketSize` or
+  `GetSocketConnectionType`; `SteamMatchMakingServers002` 10: candidate,
+  narrowed to six handle-only functions; `SteamGameServer012` 7: 22
+  functions fit, not known. All three: no separating experiment. Eight
+  rows skipped as settled earlier (RemoteStorage 014 21/22, 016 22, UGC
+  016 67, 020 74, UserStats 012 2, 013 8, Inventory 2); newer logs add
+  nothing.
 - 2026-12-01: experiment 51 run (PR #90): `SteamUtils010` 4
   `GetIPCountry` and 23 `GetSteamUILanguage` confirmed (under A1), 17
   narrowed (no separating experiment), 10, 18 and 26 not run (The Thief

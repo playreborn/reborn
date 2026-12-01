@@ -629,5 +629,17 @@
       "confirmed",
       "InitGameServer (experiment 31, under A3)"
     ]
+  },
+  "SteamMatchMakingServers002": {
+    "10": [
+      "candidate",
+      "narrowed: a function taking only a server list or server query handle (CancelQuery, CancelServerQuery, GetServerCount, IsRefreshing, RefreshQuery or ReleaseRequest; under A1; no separating experiment, loop iteration 36)"
+    ]
+  },
+  "SteamNetworking005": {
+    "7": [
+      "candidate",
+      "narrowed: AllowP2PPacketRelay, AcceptP2PSessionWithUser, CloseP2PSessionWithUser, GetMaxPacketSize or GetSocketConnectionType (under A1; no separating experiment, loop iteration 36)"
+    ]
   }
 }

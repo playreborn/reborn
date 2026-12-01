@@ -3,6 +3,8 @@
 //! Steam writes one such file per installed (or installing) app into each
 //! library folder. The root key is `"AppState"`.
 
+use std::path::{Path, PathBuf};
+
 use crate::Error;
 use crate::fields::{
     key_path, optional_number, optional_str, parse_number, required_number, required_str, section,
@@ -35,6 +37,11 @@ pub struct AppManifest {
     pub last_played: Option<u64>,
     /// `InstalledDepots`: which manifest of each depot is installed.
     pub installed_depots: Vec<InstalledDepot>,
+    /// `UserConfig` -> `language`: the language the official client keeps
+    /// for the app (seen in real manifests, e.g. `"language" "english"`).
+    /// `None` if absent or empty; manifests Reborn writes leave
+    /// `UserConfig` empty.
+    pub language: Option<String>,
 }
 
 impl AppManifest {
@@ -63,6 +70,7 @@ impl AppManifest {
             last_updated: optional_number(state, ROOT, "LastUpdated")?,
             last_played: optional_number(state, ROOT, "LastPlayed")?,
             installed_depots: read_installed_depots(state)?,
+            language: read_language(state)?,
         })
     }
 
@@ -70,6 +78,107 @@ impl AppManifest {
     pub fn is_fully_installed(&self) -> bool {
         self.state_flags & Self::STATE_FULLY_INSTALLED != 0
     }
+}
+
+fn read_language(state: &Object) -> Result<Option<String>, Error> {
+    let context = format!("{ROOT}/UserConfig");
+    match state.get("UserConfig") {
+        None => Ok(None),
+        Some(Value::Object(config)) => Ok(optional_str(config, &context, "language")?
+            .filter(|language| !language.is_empty())
+            .map(str::to_owned)),
+        Some(Value::String(_)) => Err(Error::WrongType {
+            key: context,
+            expected: "an object",
+        }),
+    }
+}
+
+/// Where the app manifest of the game a file belongs to lies.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GameManifestPath {
+    /// `<library>/steamapps/appmanifest_<app_id>.acf`.
+    pub manifest: PathBuf,
+    /// The `<installdir>` folder the file lies in, to check against the
+    /// manifest's [`AppManifest::install_dir`].
+    pub install_dir: String,
+}
+
+/// For a file below `<library>/steamapps/common/<installdir>/`, such as a
+/// game's executable, the path of the app manifest of `app_id` in the same
+/// library and the `<installdir>` name; `None` for any other path. The
+/// folder names `steamapps` and `common` are compared without regard to
+/// ASCII case, as Windows does; the innermost such pair counts. Only the
+/// path is looked at: the caller reads the file and checks that its
+/// `appid` and `installdir` fit.
+///
+/// The layout is the one Reborn's own libraries use (`reborn_core`'s
+/// `library` and `launch` modules) and that libraries of the official
+/// client show.
+pub fn manifest_path_for_game_file(file: &Path, app_id: u32) -> Option<GameManifestPath> {
+    let named = |path: &Path, name: &str| {
+        path.file_name()
+            .and_then(|found| found.to_str())
+            .is_some_and(|found| found.eq_ignore_ascii_case(name))
+    };
+    file.ancestors().find_map(|folder| {
+        let common = folder.parent()?;
+        let steamapps = common.parent()?;
+        if !named(common, "common") || !named(steamapps, "steamapps") {
+            return None;
+        }
+        Some(GameManifestPath {
+            manifest: steamapps.join(format!("appmanifest_{app_id}.acf")),
+            install_dir: folder.file_name()?.to_str()?.to_owned(),
+        })
+    })
+}
+
+/// Why [`game_language`] has no language.
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum GameLanguageError {
+    /// The file does not lie below `steamapps/common/<installdir>/`.
+    #[error("the game does not lie below steamapps/common")]
+    NotInLibrary,
+    /// The app manifest cannot be read.
+    #[error("its app manifest cannot be read ({0})")]
+    Unreadable(std::io::ErrorKind),
+    /// The app manifest cannot be parsed.
+    #[error("its app manifest cannot be parsed ({0})")]
+    Invalid(Error),
+    /// The manifest's `appid` is another app.
+    #[error("the app manifest is for another app")]
+    OtherApp,
+    /// The game's folder is not the manifest's `installdir`.
+    #[error("the game's folder is not the manifest's installdir")]
+    OtherFolder,
+    /// The manifest has no (or an empty) `UserConfig` -> `language`.
+    #[error("the app manifest names no language")]
+    NoLanguage,
+}
+
+/// The [`AppManifest::language`] of the game whose file (such as its
+/// executable) is `game_file` and whose app is `app_id`: read from the
+/// manifest [`manifest_path_for_game_file`] finds, whose `appid` must be
+/// `app_id` and whose `installdir` must be the game's folder (compared
+/// without regard to ASCII case, as Windows does).
+pub fn game_language(game_file: &Path, app_id: u32) -> Result<String, GameLanguageError> {
+    let location =
+        manifest_path_for_game_file(game_file, app_id).ok_or(GameLanguageError::NotInLibrary)?;
+    let text = std::fs::read_to_string(&location.manifest)
+        .map_err(|error| GameLanguageError::Unreadable(error.kind()))?;
+    let manifest = AppManifest::parse(&text).map_err(GameLanguageError::Invalid)?;
+    if manifest.app_id != app_id {
+        return Err(GameLanguageError::OtherApp);
+    }
+    if !manifest
+        .install_dir
+        .eq_ignore_ascii_case(&location.install_dir)
+    {
+        return Err(GameLanguageError::OtherFolder);
+    }
+    manifest.language.ok_or(GameLanguageError::NoLanguage)
 }
 
 fn read_installed_depots(state: &Object) -> Result<Vec<InstalledDepot>, Error> {
@@ -306,5 +415,100 @@ mod tests {
             .and_then(|depots| depots.get_object("481"))
             .unwrap();
         assert_eq!(depot.get_str("manifest"), Some("3183503801510301321"));
+    }
+
+    #[test]
+    fn reads_the_user_config_language() {
+        let text = "\"AppState\"\n{\n\t\"appid\"\t\t\"480\"\n\t\"installdir\"\t\t\"Spacewar\"\n\t\"UserConfig\"\n\t{\n\t\t\"language\"\t\t\"german\"\n\t}\n}\n";
+        let manifest = AppManifest::parse(text).unwrap();
+        assert_eq!(manifest.language.as_deref(), Some("german"));
+    }
+
+    #[test]
+    fn a_missing_or_empty_language_is_none() {
+        let written = AppManifest::parse(&sample().to_text()).unwrap();
+        assert_eq!(written.language, None, "Reborn writes an empty UserConfig");
+        let none = "\"AppState\"\n{\n\t\"appid\"\t\t\"480\"\n\t\"installdir\"\t\t\"Spacewar\"\n}\n";
+        assert_eq!(AppManifest::parse(none).unwrap().language, None);
+        let empty = "\"AppState\"\n{\n\t\"appid\"\t\t\"480\"\n\t\"installdir\"\t\t\"Spacewar\"\n\t\"UserConfig\"\n\t{\n\t\t\"language\"\t\t\"\"\n\t}\n}\n";
+        assert_eq!(AppManifest::parse(empty).unwrap().language, None);
+        let wrong = "\"AppState\"\n{\n\t\"appid\"\t\t\"480\"\n\t\"installdir\"\t\t\"Spacewar\"\n\t\"UserConfig\"\t\t\"x\"\n}\n";
+        assert!(matches!(
+            AppManifest::parse(wrong),
+            Err(Error::WrongType { .. })
+        ));
+    }
+
+    #[test]
+    fn finds_the_manifest_of_a_game_file() {
+        let library = Path::new("lib");
+        let file = library
+            .join("SteamApps")
+            .join("Common")
+            .join("Spacewar")
+            .join("bin")
+            .join("game.exe");
+        assert_eq!(
+            manifest_path_for_game_file(&file, 480),
+            Some(GameManifestPath {
+                manifest: library.join("SteamApps").join("appmanifest_480.acf"),
+                install_dir: "Spacewar".to_owned(),
+            })
+        );
+        let folder = library.join("steamapps").join("common").join("Spacewar");
+        assert_eq!(
+            manifest_path_for_game_file(&folder, 480).map(|found| found.install_dir),
+            Some("Spacewar".to_owned())
+        );
+    }
+
+    #[test]
+    fn game_language_reads_the_manifest_of_the_library() {
+        let library =
+            std::env::temp_dir().join(format!("reborn-formats-language-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&library);
+        let game = library.join("steamapps").join("common").join("Spacewar");
+        std::fs::create_dir_all(&game).unwrap();
+        let exe = game.join("game.exe");
+        assert_eq!(
+            game_language(&exe, 480),
+            Err(GameLanguageError::Unreadable(std::io::ErrorKind::NotFound))
+        );
+        let manifest = library.join("steamapps").join("appmanifest_480.acf");
+        let text = "\"AppState\"\n{\n\t\"appid\"\t\t\"480\"\n\t\"installdir\"\t\t\"spacewar\"\n\t\"UserConfig\"\n\t{\n\t\t\"language\"\t\t\"german\"\n\t}\n}\n";
+        std::fs::write(&manifest, text).unwrap();
+        assert_eq!(game_language(&exe, 480), Ok("german".to_owned()));
+        std::fs::write(&manifest, text.replace("480", "481")).unwrap();
+        assert_eq!(game_language(&exe, 480), Err(GameLanguageError::OtherApp));
+        std::fs::write(&manifest, text.replace("spacewar", "Other")).unwrap();
+        assert_eq!(
+            game_language(&exe, 480),
+            Err(GameLanguageError::OtherFolder)
+        );
+        std::fs::write(&manifest, sample().to_text()).unwrap();
+        assert_eq!(game_language(&exe, 480), Err(GameLanguageError::NoLanguage));
+        let _ = std::fs::remove_dir_all(&library);
+        assert_eq!(
+            game_language(Path::new("game.exe"), 480),
+            Err(GameLanguageError::NotInLibrary)
+        );
+    }
+
+    #[test]
+    fn other_paths_have_no_manifest() {
+        for file in [
+            Path::new("lib")
+                .join("games")
+                .join("Spacewar")
+                .join("game.exe"),
+            Path::new("lib")
+                .join("common")
+                .join("Spacewar")
+                .join("game.exe"),
+            Path::new("lib").join("steamapps").join("common"),
+            Path::new("lib").join("steamapps").join("game.exe"),
+        ] {
+            assert_eq!(manifest_path_for_game_file(&file, 480), None, "{file:?}");
+        }
     }
 }

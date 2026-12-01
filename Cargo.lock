@@ -3848,6 +3848,7 @@ name = "reborn-shim"
 version = "0.2.0"
 dependencies = [
  "interprocess",
+ "reborn-formats",
  "reborn-shim-protocol",
  "windows-sys 0.61.2",
 ]
@@ -3859,6 +3860,7 @@ dependencies = [
  "anyhow",
  "clap",
  "interprocess",
+ "reborn-formats",
  "reborn-platform",
  "reborn-shim-protocol",
  "sha1 0.11.0",

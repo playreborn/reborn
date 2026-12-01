@@ -146,8 +146,8 @@
       "BShutdownIfAllPipesClosed"
     ],
     "34": [
-      "candidate",
-      "SetWarningMessageHook"
+      "confirmed",
+      "SetWarningMessageHook (experiment 40, under A1 and A2)"
     ],
     "*interface": [
       "confirmed",
@@ -188,8 +188,8 @@
       "BShutdownIfAllPipesClosed"
     ],
     "32": [
-      "candidate",
-      "SetWarningMessageHook"
+      "confirmed",
+      "SetWarningMessageHook (experiment 40, under A1 and A2)"
     ]
   },
   "SteamClient023": {
@@ -210,8 +210,8 @@
       "GetISteamGenericInterface"
     ],
     "30": [
-      "candidate",
-      "SetWarningMessageHook"
+      "confirmed",
+      "SetWarningMessageHook (experiment 40, under A1 and A2)"
     ],
     "*interface": [
       "confirmed",
@@ -284,8 +284,8 @@
       "BIsSubscribedApp or BIsAppInstalled"
     ],
     "4": [
-      "candidate",
-      "GetCurrentGameLanguage or GetAvailableGameLanguages"
+      "confirmed",
+      "GetCurrentGameLanguage (experiment 41, under A1 and A3)"
     ]
   },
   "STEAMREMOTESTORAGE_INTERFACE_VERSION014": {
@@ -364,8 +364,8 @@
   },
   "SteamUser020": {
     "2": [
-      "candidate",
-      "GetSteamID"
+      "confirmed",
+      "GetSteamID (experiment 38, under A1)"
     ],
     "12": [
       "candidate",
@@ -390,8 +390,8 @@
   },
   "SteamUser023": {
     "2": [
-      "candidate",
-      "GetSteamID"
+      "confirmed",
+      "GetSteamID (experiment 38, under A1)"
     ],
     "1": [
       "candidate",

@@ -1,0 +1,59 @@
+# Popular games
+
+The second game list beside M4 (ADR 0071): well-known games the
+maintainer wants Reborn to run. The test account borrows them through
+Steam Families; the licences come from Valve (red line 3). M4's list
+(`m4-games.md`) and goal do not change.
+
+This file holds the **planned** games and the state of each. A game gets
+an entry in the `popular` list of `tools/shim/games.json` only together
+with its reference recording; from then on it counts in `coverage.md`,
+`gaps.md` and the "Popular games" section of `PROGRESS.md`.
+
+## Rules in short
+
+The full rules are in ADR 0071, section 4. In short: the test account
+only; one reference run per game to the main menu, all calls forwarded
+(`NOAPP=1`); no input except past a launcher, settings, language or
+title screen; never online play, servers or multiplayer menus. A
+purchase, a sign-in or linking of any third-party account, an agreement
+or an administrator prompt is a stop for the maintainer. An anti-cheat
+found in the install folder or on the store page means the game is not
+run with the proxy; one that shows only at the run makes the game
+unsupported for observation, with no retry. Installed games are used as
+installed; new installs and required updates stay within 10 GB unless
+the maintainer allows more for a game here. The agent never touches the
+family settings.
+
+## The list
+
+Local facts read on 2026-12-01 from the official client's app manifests
+(app ID, name, `StateFlags`, size on disk only) and file names in the
+install folders; no store page read yet. "Anti-cheat in install folder"
+means a folder or installer named for an anti-cheat was found there.
+
+| # | App | Name | Installed | Size on disk | 64-bit | Anti-cheat in install folder | Store page checked | State |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 1091500 | Cyberpunk 2077 | yes (`StateFlags` 4) | 73 GB | yes (`steam_api64.dll`) | none found | not yet | planned |
+| 2 | 1551360 | Forza Horizon 5 | yes (`StateFlags` 4) | 190 GB | yes (`steam_api64.dll`) | none found | not yet | planned |
+| 3 | 252490 | Rust | yes (`StateFlags` 4) | 56 GB | yes (`steam_api64.dll`) | `EasyAntiCheat` folder with an installer | not needed | not observed: anti-cheat (ADR 0071); not run |
+| 4 | 526870 | Satisfactory | yes (`StateFlags` 4) | 30 GB | yes (`steam_api64.dll`) | none found | not yet | planned |
+| 5 | 2670630 | Supermarket Simulator | yes (`StateFlags` 4) | 2.2 GB | yes (`steam_api64.dll`) | none found | not yet | planned |
+
+The maintainer named "Forza Horizon"; Forza Horizon 5 is the one
+installed. All five are installed, so the 10 GB limit applies only to an
+update the official client requires before a start.
+
+States: **planned** (not run yet), **recorded** (reference run done,
+entry in `games.json`), **not observed: …** (not run, with the reason),
+**unsupported: …** (a run showed an anti-cheat or DRM refusal; not
+retried), **stopped: …** (waiting for the maintainer, for example a
+sign-in, an agreement, a larger update or a borrowed game not
+available).
+
+## Adding a game
+
+Further candidates come only from games the maintainer names, or from
+local data: installed with `StateFlags` 4, 64-bit, available to the test
+account through Steam Families (ADR 0071, section 5). Add a row here
+first, with the same local facts; a 32-bit game is noted for M5.

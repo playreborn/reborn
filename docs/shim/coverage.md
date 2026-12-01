@@ -16,37 +16,40 @@ with `GetAppID` answered by Reborn, ADR 0046). "Recorded by: agent" means an AI
 agent on the maintainer's computer under ADR 0044 and 0045. Every game
 also asked `CreateInterface` for `SteamClient017` and made no calls
 through it. Since ADR 0056 the tables also count recordings of games
-outside the M4 list ("M4 list: no", the `extra` entries of
-`tools/shim/games.json`, from experiment runs); "What this shows so far"
-below is about the 20 M4 games.
+outside the M4 list ("List: other", the `extra` entries of
+`tools/shim/games.json`, from experiment runs), and since ADR 0071 the
+popular games ("List: popular", the `popular` entries,
+[`popular-games.md`](popular-games.md); recorded with the official
+client's answers only, no shadow or answer mode); "What this shows so
+far" below is about the 20 M4 games.
 
 ## Games
 
-| Game | Code | `SteamClient` | Recorded by | M4 list |
+| Game | Code | `SteamClient` | Recorded by | List |
 | --- | --- | --- | --- | --- |
-| Cave Crawlers (2143030) | CC | `SteamClient020` | maintainer | yes |
-| Bongo Cat (3419430) | BC | `SteamClient021` | maintainer | yes |
-| Coin Maker Simulator Demo (5191630) | CM | `SteamClient023` | maintainer | yes |
-| Baldi's Basics Classic Remastered (1712830) | BB | `SteamClient020` | agent | yes |
-| Linsips (4301370) | LS | `SteamClient023` | agent | yes |
-| Paper Lily - Chapter 1 (2220360) | PL | `SteamClient020` | agent | yes |
-| Please, Touch The Artwork 2 (2600140) | PT | `SteamClient020` | agent | yes |
-| An Arcade Full of Cats (2368470) | AC | `SteamClient021` | agent | yes |
-| Gravitas (1067310) | GR | `SteamClient018` | agent | yes |
-| Outcore: Desktop Adventure (1275670) | OC | `SteamClient020` | agent | yes |
-| Plant Therapy (2505120) | PY | `SteamClient020` | agent | yes |
-| Chronigma (4051150) | CH | `SteamClient021` | agent | yes |
-| The Thief, the Witch, the Toad, and the Mushroom. (2233770) | TW | `SteamClient020` | agent | yes |
-| One's Own Exile (3086720) | OE | `SteamClient021` | agent | yes |
-| Fallout Shelter (588430) | FS | `SteamClient021` | agent | yes |
-| HoloCure - Save the Fans! (2420510) | HC | `SteamClient020` | agent | yes |
-| Dark Deception (332950) | DD | `SteamClient019` | agent | yes |
-| UNBEATABLE [white label] (1290490) | UB | `SteamClient020` | agent | yes |
-| A Park Full of Cats (2610090) | PK | `SteamClient021` | agent | yes |
-| Cartapli : Fold Quest (4314560) | CA | `SteamClient023` | agent | yes |
-| VPet-Simulator (1920960) | VP | `SteamClient021` | agent | no |
-| Pixel Puzzles Ultimate Jigsaw Puzzles (351030) | PP | `SteamClient021` | agent | no |
-| Classic Marathon (2398450) | MA | `SteamClient021` | agent | no |
+| Cave Crawlers (2143030) | CC | `SteamClient020` | maintainer | M4 |
+| Bongo Cat (3419430) | BC | `SteamClient021` | maintainer | M4 |
+| Coin Maker Simulator Demo (5191630) | CM | `SteamClient023` | maintainer | M4 |
+| Baldi's Basics Classic Remastered (1712830) | BB | `SteamClient020` | agent | M4 |
+| Linsips (4301370) | LS | `SteamClient023` | agent | M4 |
+| Paper Lily - Chapter 1 (2220360) | PL | `SteamClient020` | agent | M4 |
+| Please, Touch The Artwork 2 (2600140) | PT | `SteamClient020` | agent | M4 |
+| An Arcade Full of Cats (2368470) | AC | `SteamClient021` | agent | M4 |
+| Gravitas (1067310) | GR | `SteamClient018` | agent | M4 |
+| Outcore: Desktop Adventure (1275670) | OC | `SteamClient020` | agent | M4 |
+| Plant Therapy (2505120) | PY | `SteamClient020` | agent | M4 |
+| Chronigma (4051150) | CH | `SteamClient021` | agent | M4 |
+| The Thief, the Witch, the Toad, and the Mushroom. (2233770) | TW | `SteamClient020` | agent | M4 |
+| One's Own Exile (3086720) | OE | `SteamClient021` | agent | M4 |
+| Fallout Shelter (588430) | FS | `SteamClient021` | agent | M4 |
+| HoloCure - Save the Fans! (2420510) | HC | `SteamClient020` | agent | M4 |
+| Dark Deception (332950) | DD | `SteamClient019` | agent | M4 |
+| UNBEATABLE [white label] (1290490) | UB | `SteamClient020` | agent | M4 |
+| A Park Full of Cats (2610090) | PK | `SteamClient021` | agent | M4 |
+| Cartapli : Fold Quest (4314560) | CA | `SteamClient023` | agent | M4 |
+| VPet-Simulator (1920960) | VP | `SteamClient021` | agent | other |
+| Pixel Puzzles Ultimate Jigsaw Puzzles (351030) | PP | `SteamClient021` | agent | other |
+| Classic Marathon (2398450) | MA | `SteamClient021` | agent | other |
 
 ## Positions by interface version
 

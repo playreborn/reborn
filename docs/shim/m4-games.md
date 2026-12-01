@@ -36,7 +36,9 @@ single-player listed on their store pages and no anti-cheat named.
 Not on it: How Fish Is Made (uses no Steam calls up to its menu, so it
 does not test the shim), and the 32-bit games, which belong to M5. All
 are free games; widely played paid games could join later through
-Steam Families, which the maintainer has not set up.
+Steam Families. The maintainer has since set Steam Families up; such
+games form a second list beside this one (ADR 0071,
+[`popular-games.md`](popular-games.md)), and this list does not change.
 
 The candidate table below stays as the record of how the list was
 found.

@@ -12585,3 +12585,228 @@ Experiment 54's mismatch stays in this file as recorded. No
 `status.json` change: the meaning was confirmed by experiment 13, and
 this plan claims no new meaning. The shim's unconditional `true`
 (`crates/shim`, `input_init`) is not changed by this result.
+
+## A third caller of `GetCurrentGameLanguage` (experiment 56)
+
+Experiment 52 matched the proxy's `GameLanguage` shadow entry
+(`STEAMAPPS_INTERFACE_VERSION008` 4, `GetCurrentGameLanguage`,
+experiment 41) in its only two recorded callers, Fallout Shelter
+(588430) and Linsips (4301370). LOOP.md step 7 asks for three games
+before answer mode, and experiment 52's reading says a third caller has
+to be recorded first and run with the same predictions under a later
+plan. This plan does that. No new meaning is claimed; the meaning is
+confirmed already.
+
+### Which games (2026-12-01)
+
+**Installed games first.** The local app manifests
+(`C:\Program Files (x86)\Steam\steamapps\appmanifest_*.acf`; only the
+`appid`, `name`, `installdir`, `StateFlags` and `LastOwner` lines were
+looked at, and `LastOwner` only compared with that of Linsips, a known
+test-account game, never printed) list eleven installed games at
+`StateFlags` 4 that the test account owns and that are not in
+`tools/shim/games.json`. None is a candidate:
+
+- 32-bit (only `steam_api.dll` in the game folder, checked again
+  today; M5): Super Jigsaw Puzzle: Generations (1036950), SCP –
+  Containment Breach (2178380), Travellin Cats in Paris (2313250),
+  Katawa Shoujo (3068300), Higurashi When They Cry Hou - Ch.1 (310360),
+  Life is Strange (319630), Nonogram - Master's Legacy (742500),
+  Coloring Pixels (897330), Cube Escape: Paradox (909080);
+- How Fish Is Made (1854430): `steam_api64.dll`, but it loaded no Steam
+  library up to its menu (`m4-games.md`);
+- Zaccaria Pinball (444930): `steam_api64.dll`, but in experiment 35
+  the official client reported that it could not be started (error 51)
+  and the game made no interface method call; that plan did not repeat
+  it because the cause is not known, and nothing has changed since.
+
+The other installed manifests have a different `LastOwner` (games of
+another account; ADR 0044 allows only games the test account owns) or
+are tools or Valve's test app (Spacewar, 480).
+
+**So the candidates are free games to add** (decided by the agent under
+the maintainer's delegation of 2026-11-23, ADR 0060; ADR 0044 and 0052
+allow adding free games that an experiment planned here needs, at most
+50 a day). From `recording-candidates.md` (store pages read on
+2026-11-22), the games not in `games.json` whose page says 64-bit and
+names no EULA, third-party account or anti-cheat, preferring games with
+many interface languages (a hint that the game asks for the language,
+not a source that it calls position 4; that shows only in the log):
+
+| Order | App | Name | Store page (2026-11-22) | Min. disk |
+| --- | --- | --- | --- | --- |
+| 1 | 2398450 | Classic Marathon | Workshop, Steam Cloud, Achievements; online co-op and PvP (run single-player only) | 100 MB, 64-bit |
+| 2 | 599390 | Battle for Wesnoth | Steam Cloud, 16 languages; online PvP (run single-player only) | 800 MB, 64-bit |
+| 3 | 1902490 | Aperture Desk Job | 28 languages, Source 2 engine | 4 GB, 64-bit |
+| 4 | 2093940 | vivid/stasis | Steam Leaderboards, Steam Cloud, Achievements | 4 GB, 64-bit |
+| 5 | 1653970 | Jigsaw Puzzle Dreams | Workshop, Steam Cloud, 6 paid DLC, online co-op | 4 GB, 64-bit |
+
+Left out: Picross Touch and Simutrans (EULA: the agent never accepts an
+agreement, ADR 0060), Quaver (third-party account), McOsu and Emily is
+Away (64-bit not stated; Emily is Away likely 32-bit), Zaccaria Pinball
+(above). vivid/stasis failed to install with a connection time-out in
+experiment 35; that was a network error, not a dialog asking for
+anything, so it is tried once more. Whether any of the five starts
+without input, a launcher or a first-run window is not known (no
+source); order 1 and 2 are the smallest downloads. Classic Marathon and
+Battle for Wesnoth are open-source games: their source is **not** read
+and is no source for the shim (red line 6, `recording-candidates.md`).
+
+**ADRs.** ADR 0044 (with 0045, 0049, 0052 and 0060) allows the runs and
+adding free games for an experiment planned here; ADR 0056 decision 3
+lets recordings of games outside the M4 list count in `coverage.md` and
+`gaps.md` and enter `games.json` as extra entries. No new ADR is needed.
+M4's list (`m4-games.md`) does not change.
+
+**`rebornd` is not needed:** `Shadow::GameLanguage` compares with
+`reborn_language`, which reads the `UserConfig` language of the game's
+app manifest in the proxy itself (experiment 52). `rebornd` is not
+started; the account-data entries then log `shadow: ...` notes, which
+the script counts in its survey line only.
+
+### Experiment 56 (planned 2026-12-01, before the runs)
+
+**Steps for the main session** (in a normal terminal, not the desktop
+app; on this plan's branch at the commit that sets `PLAN_COMMITTED`,
+proxy built from it with `cargo build -p reborn-shim-observe`; the
+`GameLanguage` shadow code is the one on `main`):
+
+1. Check: the official client runs and is signed in to the test account;
+   no game runs; `target/debug/reborn-observe.exe status` says not armed.
+2. Candidates, in the order of the table: read the store page once
+   (price free, size as above and at most 10 GB), add the free license
+   with the store page's button, then `steam://install/<app id>` with the
+   default folder (ADR 0044). If the official client shows any
+   agreement, payment, account or Windows administrator dialog while
+   adding or installing, that candidate is **dropped**: nothing is
+   accepted or clicked, and no further step (no other candidate, no run)
+   starts while a dialog of the official client stays open. An install
+   that fails with an error notice drops that candidate too (the notice
+   is left alone; experiment 35's deviation is not repeated). After the
+   download, search the whole game folder recursively for
+   `steam_api64.dll` and `steam_api.dll`; a game whose folder has only
+   `steam_api.dll` is **dropped** as 32-bit (M5; the proxy is 64-bit
+   only). Then read its `StateFlags` (only that line); only `4` is run.
+3. `tools/shim/run.sh <app id>` (default wait; `NOAPP` not set, so
+   `run.sh` arms with `--app`, which shadow mode needs) for each kept
+   candidate, in the order of the table, one run each; `run.sh` keeps
+   the one-minute gap (ADR 0052). **No input** is sent to any game
+   (ADR 0049 is not used): only the start, the wait and the normal close
+   request.
+4. **After each `run.sh`, before the next start:** a screenshot with
+   `tools/shim/shot.ps1`, looked at for dialogs of the official client,
+   the game or Windows, and deleted once looked at (ADR 0044).
+5. `target/debug/reborn-observe.exe status` says not armed (if `run.sh`
+   ended early, `reborn-observe disarm`). Then
+   `python tools/shim/experiments/056_language_third_caller.py <logs>`
+   with the logs `run.sh` named (`log observe-<pid>.log`), full paths:
+   one per game that ran, none of a game dropped or stopped.
+
+**Stop rules** (ADR 0044 as amended by ADR 0060, LOOP.md "Stop and ask
+the maintainer"):
+
+- An EULA, agreement, consent, account sign-in or linking screen, a
+  launcher, a settings or first-run window, or any other window that
+  waits for input at a game's launch is a **stop for that game**: it is
+  not accepted or clicked, the run does not count, its log is not given
+  to the script, and the game is not started again this round. It goes
+  under "Waiting for the maintainer" in `digest.md` only if it is an
+  agreement or an account question.
+- A game that does not start, crashes before the close request or gives
+  `no S_API line seen` **does not count** and is not repeated.
+- Any dialog of the official client during a run (a cloud conflict, an
+  agreement, a purchase, an error notice) **stops the experiment**;
+  nothing is accepted, and the logs of games already run are still
+  evaluated.
+- A game that does not close within two minutes of the close request
+  may be ended under ADR 0060; its log counts if the predictions can be
+  read from it.
+- A rate limit or warning from Valve: no further start (ADR 0052).
+
+**Predictions** (per log; the script's labels):
+
+- **R** (survey): the number of interface method lines. A log with none
+  (the game loaded the proxy but called no interface method) is no
+  recording and not a caller.
+- **S0** (survey, no verdict): the calls per position of every
+  `STEAMAPPS_INTERFACE_VERSION…` interface, and whether the game calls
+  `STEAMAPPS_INTERFACE_VERSION008` 4 at all (a **caller**). A call of
+  position 4 of another `…VERSION` is not counted as a caller (another
+  version's table may differ).
+- For every **caller**, as in experiment 52:
+  - **A:** every logged call of 008 4 has a result line; every logged
+    call has exactly one shadow line, on the thread of its call line and
+    after its result line; no shadow line of 008 4 without a call line.
+  - **B:** every shadow note of 008 4 is of kind match (at least one
+    note); zero mismatch, zero no comparison, zero other.
+- **S** (survey, no verdict): the kinds of the shadow notes of every
+  other position.
+
+A non-caller with a shadow line of 008 4 fails A (a proxy fault). A
+caller **has matched** when A and B match in its log.
+
+**Reading, fixed beforehand:**
+
+- **At least one new caller matched and every new caller matched:**
+  with Fallout Shelter and Linsips (experiment 52) `GameLanguage` has
+  matched in 2 + m games under plans, so the three-game condition of
+  LOOP.md step 7 is met. Answer mode for `STEAMAPPS_INTERFACE_VERSION008`
+  4 in the proxy (`ANSWERS`, with a test) may then follow as a
+  **separate pull request** with its own review pass (ADR 0051), and
+  its first answer-mode run is itself an experiment planned like 53 and
+  55 (ADR 0046). Not part of this plan. `experiment 56: match`.
+- **A shadow mismatch in any new caller:** Reborn's answer differs from
+  the official client's there; the entry stays shadow-only, answer mode
+  off, and assumption A3 of experiment 41 (the manifest's `UserConfig`
+  language is what the client answers) is questioned; a follow-up looks
+  at that game's calls first. The values are not written here.
+  `experiment 56: MISMATCH`.
+- **A caller without a valid comparison** (A or B failed without a
+  mismatch note: a missing, doubled, misplaced or other-thread shadow
+  line, `shadow: no app ID given` (a setup error) or `no Reborn answer,
+  <why>`): a proxy fault or setup error to fix first; the three-game
+  condition is not judged. `experiment 56: MISMATCH`.
+- **No new caller** among the games that ran (or none ran): the
+  condition stays unmet at two games, the entry stays shadow-only; a
+  later plan needs other games. `experiment 56: no third caller`.
+- Games dropped, stopped or not started are listed as "not run" and do
+  not change the reading.
+
+**`games.json`:** after the evaluation, every game whose log the script
+accepted and that has at least one interface method line (the script's
+`recorded` line) is added to `tools/shim/games.json` as an extra entry
+(ADR 0056 decision 3), in the existing form `[code, name, app ID, log,
+"agent"]`, with that run's log as its reference log; codes `MA`, `BW`,
+`AD`, `VS`, `JD` in table order. Callers and non-callers alike (the
+recording is what counts). Then `python tools/shim/coverage.py`
+regenerates `coverage.md` and `gaps.md` (never edited by hand). A game
+not run, or with no interface method call, is not added.
+
+**Script:** `tools/shim/experiments/056_language_third_caller.py`. It
+rejects a log given twice, a log `starts.log` does not tie to one of the
+five games (Fallout Shelter's and Linsips' logs included), a second log
+of a game, and a log whose start is earlier than `PLAN_COMMITTED` (left
+`None` until the final plan commit, so every log is rejected until
+then); a rejected log means nothing is decided. It prints only counts,
+kinds, interface names, positions and match or mismatch, never a
+language text, a note's values, an address or a register value.
+`--self-check` runs `main` on made-up logs and a made-up `starts.log` in
+a temporary folder (`LOCALAPPDATA` pointed there): 27 cases with exact
+lines, among them plan time not set, a log given twice, a game of
+experiment 52, a second log of a game, a log started too early, a log
+missing from `starts.log`, one caller among non-callers and a log
+without method calls, no caller, position 4 of another Apps version,
+no game run, games not run, a mismatch note, the "no text" mismatch, a
+match and a mismatch in one log, a missing shadow line, two shadow
+lines, a shadow line on another thread or before the result, a call
+without a result, a shadow line without a call (with and without
+calls), both no comparison notes, an other note, a mismatch and a
+broken caller beside a match, the survey of other notes, and a check
+that no made-up value or text is printed. The parser was also tried on
+experiment 52's Fallout Shelter and Linsips logs (`observe-62324`,
+`observe-66708`, under a made-up game label, counts only): both read as
+one call of 008 4 with A and B matching; that is a tool check, not
+evidence.
+
+**Plan time** (`PLAN_COMMITTED`, local committer time of the plan after
+review, as `run.sh` writes `starts.log`): not set yet.

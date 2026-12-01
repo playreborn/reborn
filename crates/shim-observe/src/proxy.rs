@@ -295,6 +295,13 @@ const READS: &[(&str, usize, Read)] = &[
     // `SetWarningMessageHook` takes a function of the game (whether the
     // address is executable; no account data).
     ("SteamUtils009", 16, Read::Executable("rdx")),
+    // `docs/shim/meanings.md`, experiment 40: candidate
+    // `SetWarningMessageHook` on `ISteamClient` takes a function of the
+    // game or NULL (whether the address is executable; no byte is read, no
+    // account data; ADR 0058).
+    ("SteamClient020", 34, Read::Executable("rdx")),
+    ("SteamClient021", 32, Read::Executable("rdx")),
+    ("SteamClient023", 30, Read::Executable("rdx")),
     // `docs/shim/meanings.md`, experiment 31: candidate `InitGameServer`
     // takes the game's app ID and a version text as its sixth and
     // seventh arguments, counting the object; only the app ID's low 32
@@ -2876,6 +2883,37 @@ mod tests {
             after_for("STEAMUSERSTATS_INTERFACE_VERSION013", 15, &registers, 0),
             None
         );
+    }
+
+    #[test]
+    fn experiment_40_reads() {
+        let registers = saved(0x1111_0000, 0x2222_0000, 0x3333_0000);
+        for (interface, position) in [
+            ("SteamClient020", 34),
+            ("SteamClient021", 32),
+            ("SteamClient023", 30),
+        ] {
+            assert_eq!(
+                after_for(interface, position, &registers, 0),
+                Some(After::Executable {
+                    register: "rdx",
+                    address: 0x1111_0000
+                }),
+                "{interface} {position}"
+            );
+        }
+        // Only the listed positions: the other `SteamClient…` calls, and
+        // the versions without a plan, are logged as before.
+        assert_eq!(after_for("SteamClient020", 32, &registers, 0), None);
+        assert_eq!(after_for("SteamClient021", 34, &registers, 0), None);
+        assert_eq!(after_for("SteamClient023", 34, &registers, 0), None);
+        assert_eq!(after_for("SteamClient018", 34, &registers, 0), None);
+        assert_eq!(after_for("SteamClient019", 34, &registers, 0), None);
+        // The NULL the candidate also takes ("Passing NULL unhooks") is
+        // logged as not executable, never read.
+        let null = saved(0, 0x2222_0000, 0x3333_0000);
+        let after = after_for("SteamClient020", 34, &null, 0).unwrap();
+        assert_eq!(describe_after(1, after), "after rdx: not executable");
     }
 
     #[test]

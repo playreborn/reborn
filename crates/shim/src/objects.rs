@@ -121,6 +121,32 @@ extern "C" fn shutdown_if_all_pipes_closed(_this: *const Object) -> bool {
     true
 }
 
+/// `SetWarningMessageHook`, confirmed "(experiment 40, under A1 and A2)"
+/// at `SteamClient020` 34, `SteamClient021` 32 and `SteamClient023` 30
+/// (`meanings.md`, "`ISteamClient` warning hook" and experiment 40): the
+/// first call passes one of the game's own functions in `rdx` (an
+/// executable address outside `steamclient64`, W1 and W2), a later call
+/// passes NULL. The meaning is from Valve's public `ISteamClient` page
+/// (<https://partner.steamgames.com/doc/api/ISteamClient>), as read for
+/// that experiment: a function pointer, void, "Passing NULL unhooks".
+///
+/// Reborn's choice, not a recording: the hook (or NULL) is accepted,
+/// nothing is returned, nothing is stored and the hook is **never
+/// called**. The page says warnings go to the hook when running under a
+/// debugger and info messages only with `-debug_steamapi`; Reborn does
+/// not emulate that, the shim has no warning messages of its own, and no
+/// recording shows what a hook call would carry. The address is never
+/// read or logged. No shadow-mode entry: there is no result to compare
+/// (LOOP.md step 7). `SteamClient018` and `019` 34 are not confirmed
+/// (not in experiment 40) and stay stops. A separate function from
+/// `SteamUtils009`'s, so each position keeps its own provenance.
+extern "C" fn client_set_warning_message_hook(_this: *const Object, _hook: *const c_void) {}
+
+/// Position of `client_set_warning_message_hook` per version (experiment 40).
+const WARNING_HOOK_020: usize = 34;
+const WARNING_HOOK_021: usize = 32;
+const WARNING_HOOK_023: usize = 30;
+
 fn interface_or_stop(version: Option<&str>) -> *mut c_void {
     match version.and_then(interface_for) {
         Some(object) => {
@@ -168,6 +194,7 @@ fn client_020() -> &'static Built {
     OBJECT.get_or_init(|| {
         let mut table = client_table(stubs!("SteamClient020"), USER_INTERFACE_POSITIONS_020);
         add_close_calls(&mut table, 23);
+        table[WARNING_HOOK_020] = client_set_warning_message_hook as *const () as usize;
         Built::new(table)
     })
 }
@@ -177,6 +204,7 @@ fn client_021() -> &'static Built {
     OBJECT.get_or_init(|| {
         let mut table = client_table(stubs!("SteamClient021"), USER_INTERFACE_POSITIONS_021);
         add_close_calls(&mut table, 23);
+        table[WARNING_HOOK_021] = client_set_warning_message_hook as *const () as usize;
         Built::new(table)
     })
 }
@@ -186,6 +214,7 @@ fn client_023() -> &'static Built {
     OBJECT.get_or_init(|| {
         let mut table = client_table(stubs!("SteamClient023"), USER_INTERFACE_POSITIONS_023);
         add_close_calls(&mut table, 22);
+        table[WARNING_HOOK_023] = client_set_warning_message_hook as *const () as usize;
         Built::new(table)
     })
 }
@@ -751,6 +780,63 @@ mod tests {
                 release_steam_pipe as *const () as usize,
                 "{version}"
             );
+        }
+    }
+
+    #[test]
+    fn steam_clients_accept_the_warning_hook_and_never_call_it() {
+        static CALLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        // Any executable function of the "game"; the hook's arguments
+        // were never recorded, so this claims no shape.
+        extern "C" fn hook() {
+            CALLED.store(true, std::sync::atomic::Ordering::SeqCst);
+        }
+        for (version, position) in [
+            ("SteamClient020", 34),
+            ("SteamClient021", 32),
+            ("SteamClient023", 30),
+        ] {
+            assert_eq!(
+                slot_of(version, position),
+                client_set_warning_message_hook as *const () as usize,
+                "{version} {position}"
+            );
+            // SAFETY: the position holds `client_set_warning_message_hook`,
+            // with this signature.
+            let set: extern "C" fn(*const Object, *const c_void) =
+                unsafe { std::mem::transmute(slot_of(version, position)) };
+            let client = object(version).cast::<Object>().cast_const();
+            // A function first, then NULL, as recorded (experiment 40).
+            set(client, hook as *const () as *const c_void);
+            set(client, std::ptr::null());
+        }
+        assert!(!CALLED.load(std::sync::atomic::Ordering::SeqCst));
+    }
+
+    #[test]
+    fn client_warning_hook_is_only_at_the_confirmed_positions() {
+        let hook = client_set_warning_message_hook as *const () as usize;
+        for (version, confirmed) in [
+            ("SteamClient020", Some(34)),
+            ("SteamClient021", Some(32)),
+            ("SteamClient023", Some(30)),
+            ("SteamClient018", None),
+            ("SteamClient019", None),
+            ("SteamUtils009", None),
+            ("SteamUtils010", None),
+        ] {
+            for position in (0..SLOTS).filter(|&p| Some(p) != confirmed) {
+                assert_ne!(slot_of(version, position), hook, "{version} {position}");
+            }
+        }
+        for version in ["SteamClient020", "SteamClient021", "SteamClient023"] {
+            for position in 0..SLOTS {
+                assert_ne!(
+                    slot_of(version, position),
+                    set_warning_message_hook as *const () as usize,
+                    "{version} {position}: the SteamUtils009 function"
+                );
+            }
         }
     }
 

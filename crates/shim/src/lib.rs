@@ -16,6 +16,9 @@
 //! - `SteamClient020`, `021`, `023`: positions 0, 2, 9, 12 and the
 //!   per-interface positions (`meanings.md`, experiment 7), and the calls
 //!   at close: 4, 1 and 23 (020, 021) or 22 (023) (experiments 7, 11).
+//!   `SetWarningMessageHook` at 34 (020), 32 (021) and 30 (023)
+//!   (experiment 40, under A1 and A2, confirmed): the hook or NULL is
+//!   accepted and never called (Reborn's choice).
 //! - `SteamClient018` and `019`: positions 0, 2, 9, 12, the per-interface
 //!   positions 5, 6 and 26, 3 `CreateLocalUser` (writes pipe 2 through
 //!   `rdx`, returns user 1, account type 3 only) and the calls at close

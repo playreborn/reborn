@@ -11645,7 +11645,13 @@ HoloCure - Save the Fans! (08:05), `observe-48400` Fallout Shelter
 (08:08), `observe-41012` Linsips (08:11); all five closed normally after
 the close request). The screens file had `first-screen yes` and
 `power-after Online` for all five games. No game was skipped or
-stopped. Checked by the script (it prints only counts, labels and match
+stopped. `reborn-observe status` said not armed before the first run; `run.sh`
+printed `exited after ~10s` (Baldi's Basics, Chronigma, Fallout
+Shelter) or `exited after ~5s` (HoloCure, Linsips). **Deviation:** the
+`StateFlags` pre-run check was not done before the runs (the agent's
+helper script left it out); checked right after the runs, all five
+manifests had `StateFlags` 4 and no update or download was seen in any
+screenshot, so the deviation does not affect the result. Checked by the script (it prints only counts, labels and match
 or mismatch):
 
 ```text

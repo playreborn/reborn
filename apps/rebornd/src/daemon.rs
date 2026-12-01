@@ -1400,6 +1400,11 @@ impl Daemon {
         let pid = child.id();
         // The run's stats are fetched only on the game's first request.
         let stats = ownership.as_ref().map(|_| Arc::new(RunStats::default()));
+        // In shim mode the account's Steam ID of the Valve session the game
+        // is launched in (ADR 0068), set at logon: no request to Valve.
+        let steam_id = ownership
+            .as_ref()
+            .map(|_| reborn_shim_protocol::SteamId::new(session.steam_id()));
         lock(&self.launched).insert(
             pid,
             ShimRun {
@@ -1407,6 +1412,7 @@ impl Daemon {
                 ownership,
                 stats,
                 cloud,
+                steam_id,
                 shadow: false,
             },
         );
@@ -2028,18 +2034,34 @@ impl ShimHost for Daemon {
     /// The Steam ID of the current Valve session (ADR 0063), which the
     /// connection has since logon; nothing is requested. Never signs in.
     /// Never logged.
+    ///
+    /// Unlike [`StatsBackend::link`], a set signed-out flag always gives
+    /// `NotSignedIn` (ADR 0068), also while the session lock is busy (an
+    /// IPC call signing in, perhaps to another account) or a reconnect
+    /// still runs after the user signed out. `Offline` therefore only
+    /// means the daemon is reconnecting or the lock is busy without a
+    /// sign-out: the case in which `SteamId` still answers the run's ID.
     async fn steam_id(&self) -> Result<u64, reborn_shim_protocol::UnavailableReason> {
         use reborn_shim_protocol::UnavailableReason;
+        let offline = || {
+            // The flag is set only while there is no session (it is
+            // cleared together with storing one), so this never hides one.
+            if self.signed_out.load(Ordering::SeqCst) {
+                UnavailableReason::NotSignedIn
+            } else {
+                UnavailableReason::Offline
+            }
+        };
         match self.link().await {
             Link::Connected => {}
-            Link::Offline => return Err(UnavailableReason::Offline),
+            Link::Offline => return Err(offline()),
             Link::SignedOut => return Err(UnavailableReason::NotSignedIn),
         }
         let session = match self.session.try_lock() {
             Ok(session) => session.clone(),
             Err(_) => None,
         };
-        let session = session.ok_or(UnavailableReason::Offline)?;
+        let session = session.ok_or_else(offline)?;
         Ok(session.steam_id())
     }
 }
@@ -3110,6 +3132,33 @@ mod tests {
         )
         .await;
         assert!(waited.is_ok());
+    }
+
+    #[tokio::test]
+    async fn the_steam_id_is_refused_after_a_sign_out_even_behind_a_busy_lock() {
+        // ADR 0068: signed out of the account a game was launched for while
+        // an IPC call signs in (holding the session lock, perhaps for
+        // another account) gives `NotSignedIn`, never `Offline` (which
+        // would let the shim hand the game the launch account's ID).
+        use reborn_shim_protocol::UnavailableReason;
+        let daemon = Daemon::new();
+        assert!(daemon.signed_out.load(Ordering::SeqCst));
+        assert_eq!(daemon.steam_id().await, Err(UnavailableReason::NotSignedIn));
+        let held = daemon.session.lock().await;
+        assert_eq!(daemon.link().await, Link::Offline);
+        assert_eq!(daemon.steam_id().await, Err(UnavailableReason::NotSignedIn));
+        // Signed out while a reconnect still runs: refused as well.
+        daemon.reconnecting.store(true, Ordering::SeqCst);
+        assert_eq!(daemon.steam_id().await, Err(UnavailableReason::NotSignedIn));
+        // Without a sign-out, a reconnect or a busy lock stays `Offline`
+        // (the shim keeps answering the run's ID).
+        daemon.signed_out.store(false, Ordering::SeqCst);
+        assert_eq!(daemon.steam_id().await, Err(UnavailableReason::Offline));
+        daemon.reconnecting.store(false, Ordering::SeqCst);
+        assert_eq!(daemon.steam_id().await, Err(UnavailableReason::Offline));
+        drop(held);
+        assert_eq!(daemon.steam_id().await, Err(UnavailableReason::Offline));
+        assert!(daemon.session.lock().await.is_none(), "no sign-in");
     }
 
     #[tokio::test]

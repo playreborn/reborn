@@ -59,8 +59,10 @@
 //! protection, no byte; ADR 0058), or, from the stack, the low 32 bits of
 //! the sixth argument and whether the seventh points to a text (yes or
 //! no, never the text or the address; ADR 0058). Addresses found on the
-//! stack are never followed for logging. Calls not on the list are logged
-//! as before.
+//! stack are never followed for logging. For some entries the same 16
+//! bytes are also read as the call starts, so the log shows whether the
+//! call wrote there (ADR 0069). Calls not on the list are logged as
+//! before.
 //!
 //! Step 4d (ADR 0050): at `rdx` the proxy reads 24 bytes instead of 16.
 //! If bytes 8 to 16 hold an address and bytes 16 to 20 a size of at most
@@ -249,6 +251,12 @@ enum Read {
     /// The first [`READ_BYTES`] at the address this argument register
     /// (`rdx`, `r8` or `r9`) held when the call started.
     OutputBytes(&'static str),
+    /// The first [`READ_BYTES`] at the address this argument register held
+    /// when the call started, read twice: as the call starts (before the
+    /// official client runs) and after it returns, so the log shows
+    /// whether the call wrote there (ADR 0069). The same address, the same
+    /// rules and the same number of bytes as [`Read::OutputBytes`].
+    OutputBytesAround(&'static str),
     /// Whether Windows marks the memory at the address this argument
     /// register held as executable, and whether it lies in
     /// `steamclient64`. Only the protection is asked for; no byte there
@@ -307,11 +315,56 @@ const READS: &[(&str, usize, Read)] = &[
         Read::OutputBytes("r8"),
     ),
     // `docs/shim/meanings.md`, experiment 14: candidate `GetAllItems`
-    // writes a result handle at the address in `rdx`.
-    ("STEAMINVENTORY_INTERFACE_V003", 6, Read::OutputBytes("rdx")),
+    // writes a result handle at the address in `rdx`. Experiment 47 (ADR
+    // 0069): also read as the call starts, so a small handle at a stack
+    // address the game reuses is not taken for a write.
+    (
+        "STEAMINVENTORY_INTERFACE_V003",
+        6,
+        Read::OutputBytesAround("rdx"),
+    ),
     // `docs/shim/meanings.md`, experiment 14: candidate `GetResultItems`
-    // writes a number of items at the address in `r9`.
-    ("STEAMINVENTORY_INTERFACE_V003", 1, Read::OutputBytes("r9")),
+    // writes a number of items at the address in `r9`. Experiment 47 (ADR
+    // 0069): also read as the call starts, to see whether the call wrote
+    // there (the other candidate, `SerializeResult`, writes a buffer
+    // size; the functions it is told apart from write nothing there).
+    (
+        "STEAMINVENTORY_INTERFACE_V003",
+        1,
+        Read::OutputBytesAround("r9"),
+    ),
+    // `docs/shim/meanings.md`, experiment 47 (ADR 0053, 0069): which call
+    // wrote the result handle each callback 4700 carries. Positions 11
+    // and 13 (Bongo Cat): the page's functions that fit write a result
+    // handle at `rdx`, or (`GetItemsWithPrices`) public item definition
+    // IDs. Position 20 (Cave Crawlers): `SubmitUpdateProperties` would
+    // write a result handle at `r8`, `GetItemPrice` a price; for the
+    // functions without arguments `r8` is a leftover of the game's and
+    // nothing is written. Position 21 (Cave Crawlers): candidate
+    // `GetItemDefinitionIDs` writes the number of the game's item
+    // definitions at `r8` (public game data). No candidate writes a
+    // ticket, a token, a password or an account identifier; the script
+    // uses only bytes 0..4 and prints only match or mismatch.
+    (
+        "STEAMINVENTORY_INTERFACE_V003",
+        11,
+        Read::OutputBytesAround("rdx"),
+    ),
+    (
+        "STEAMINVENTORY_INTERFACE_V003",
+        13,
+        Read::OutputBytesAround("rdx"),
+    ),
+    (
+        "STEAMINVENTORY_INTERFACE_V003",
+        20,
+        Read::OutputBytesAround("r8"),
+    ),
+    (
+        "STEAMINVENTORY_INTERFACE_V003",
+        21,
+        Read::OutputBytesAround("r8"),
+    ),
     // `docs/shim/meanings.md`, experiment 26 (ADR 0053): UGC query results
     // and preview URLs (public Workshop data; the owner's Steam ID lies far
     // beyond the 16 bytes read).
@@ -1340,6 +1393,14 @@ enum After {
         register: &'static str,
         address: u64,
     },
+    /// The register's name, the address it held when the call started and
+    /// the first [`READ_BYTES`] there at that moment, if readable (ADR
+    /// 0069).
+    BytesAround {
+        register: &'static str,
+        address: u64,
+        before: Option<[u8; READ_BYTES]>,
+    },
     /// The register's name and the address it held when the call started.
     Executable {
         register: &'static str,
@@ -2100,6 +2161,16 @@ fn after_for(interface: &str, slot: usize, saved: &Saved, entry_rsp: usize) -> O
             register,
             address: register_value(register)?,
         }),
+        Read::OutputBytesAround(register) => {
+            let address = register_value(register)?;
+            // ADR 0069: the same bytes, read now, before the official
+            // client runs; `bytes_at` checks them with VirtualQuery.
+            Some(After::BytesAround {
+                register,
+                address,
+                before: bytes_at(address),
+            })
+        }
         Read::Executable(register) => Some(After::Executable {
             register,
             address: register_value(register)?,
@@ -2247,6 +2318,14 @@ fn describe_after(rax: u64, after: After) -> String {
         },
         After::Bytes { register, address } => {
             format!("after {register}->{}", hex_at(address))
+        }
+        After::BytesAround {
+            register,
+            address,
+            before,
+        } => {
+            let before = before.map_or_else(|| "not readable".to_owned(), |bytes| hex(&bytes));
+            format!("after {register}->{} before {before}", hex_at(address))
         }
         After::Executable { register, address } => {
             let executable = usize::try_from(address).is_ok_and(is_executable);
@@ -2884,20 +2963,22 @@ mod tests {
             "another version"
         );
         assert_eq!(after_for("SteamUser020", 2, &registers, 0), None);
-        assert_eq!(
+        assert!(matches!(
             after_for("STEAMINVENTORY_INTERFACE_V003", 6, &registers, 0),
-            Some(After::Bytes {
+            Some(After::BytesAround {
                 register: "rdx",
-                address: 0x1111_0000
+                address: 0x1111_0000,
+                ..
             })
-        );
-        assert_eq!(
+        ));
+        assert!(matches!(
             after_for("STEAMINVENTORY_INTERFACE_V003", 1, &registers, 0),
-            Some(After::Bytes {
+            Some(After::BytesAround {
                 register: "r9",
-                address: 0x3333_0000
+                address: 0x3333_0000,
+                ..
             })
-        );
+        ));
         assert_eq!(
             after_for("STEAMINVENTORY_INTERFACE_V003", 2, &registers, 0),
             None
@@ -3940,6 +4021,58 @@ mod tests {
             ),
             "after r8->not readable"
         );
+    }
+
+    #[test]
+    fn experiment_47_reads_before_and_after() {
+        // A buffer of the test's own: the bytes are taken as the call
+        // starts and again when it returns (ADR 0069).
+        let mut buffer: [u8; 24] = [0xff; 24];
+        let address = buffer.as_mut_ptr() as u64;
+        let registers = saved(address, address, 0x10);
+        for (position, register) in [(6, "rdx"), (11, "rdx"), (13, "rdx"), (20, "r8"), (21, "r8")] {
+            let after = after_for("STEAMINVENTORY_INTERFACE_V003", position, &registers, 0);
+            assert_eq!(
+                after,
+                Some(After::BytesAround {
+                    register,
+                    address,
+                    before: Some([0xff; READ_BYTES]),
+                }),
+                "position {position}"
+            );
+        }
+        let after = after_for("STEAMINVENTORY_INTERFACE_V003", 20, &registers, 0).unwrap();
+        // What the official client would write while the call runs.
+        buffer[..4].copy_from_slice(&[1, 0, 0, 0]);
+        assert_eq!(
+            describe_after(1, after),
+            "after r8->[01000000 ffffffff ffffffff ffffffff] \
+             before [ffffffff ffffffff ffffffff ffffffff]",
+            "only the first 16 bytes, after and before"
+        );
+        // Position 1 reads at r9; an address below 64 KiB is never read.
+        let after = after_for("STEAMINVENTORY_INTERFACE_V003", 1, &registers, 0).unwrap();
+        assert_eq!(
+            after,
+            After::BytesAround {
+                register: "r9",
+                address: 0x10,
+                before: None,
+            }
+        );
+        assert_eq!(
+            describe_after(1, after),
+            "after r9->not readable before not readable"
+        );
+        // Other inventory positions read nothing new.
+        for position in [2, 3, 5, 17, 18, 26] {
+            assert_eq!(
+                after_for("STEAMINVENTORY_INTERFACE_V003", position, &registers, 0),
+                None,
+                "position {position}"
+            );
+        }
     }
 
     #[test]

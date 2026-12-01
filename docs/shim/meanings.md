@@ -8801,6 +8801,420 @@ one that polls callbacks after the position, so that a `UserStatsStored_t`
 None of the recorded `…VERSION012` games does either; a later plan
 needs another game.
 
+## `STEAMINVENTORY_INTERFACE_V003`: where each result handle comes from (loop iteration 29)
+
+`python tools/shim/coverage.py` on `main` (2026-12-01, `c9d0d25`; no
+change to `coverage.md` or `gaps.md`). Open inventory rows of `gaps.md`:
+1 and 6 (candidates, 2 games), 5, 11, 13, 20 and 21 (candidates, 1 game)
+and 2 (not known). No open pull request (`gh pr list`: #75, #78 to #82)
+works on them. Planned here: **6, 1 and 21** (they meet in the result
+handles and the callbacks 4700, 4701 and 4702), with **11 and 13** as a
+by-product of the same reads and **20** recorded. Not planned: **5** (no
+read tells a void function from another, loop iteration 17a) and **2**
+(a read could hand back an account ID, deferred in loop iteration 17a;
+unchanged).
+
+Page read once, 2026-12-01:
+<https://partner.steamgames.com/doc/api/ISteamInventory>. Used below:
+the signatures of every function; "Returns a new result handle via
+`pResultHandle`" for `AddPromoItem`, `AddPromoItems`, `ConsumeItem`,
+`DeserializeResult`, `ExchangeItems`, `GenerateItems`, `GetAllItems`,
+`GetItemsByID`, `GrantPromoItems`, `TransferItemQuantity`,
+`TriggerItemDrop` and `SubmitUpdateProperties( handle, pResultHandle )`
+(the only one with the handle pointer second); `GetResultItems`: "If
+`pOutItemsArray` is NULL then this will return the number of elements
+the array needs to hold", false "if the handle is invalid or not ready,
+if the array is too small, or if the user has no items";
+`SerializeResult`: a NULL buffer returns the required size, results
+have "a built-in timestamp" and "a short signature which can't be
+forged"; `GetItemsWithPrices` only "after a successful call to
+RequestPrices"; `SteamInventoryResultReady_t` (`m_handle`, `m_result`),
+fired when a result leaves `k_EResultPending`, "exactly one callback per
+handle"; `SteamInventoryFullUpdate_t` (`m_handle`) only for
+`GetAllItems`, with the ResultReady "immediately afterwards";
+`SteamInventoryDefinitionUpdate_t` (no fields);
+`k_SteamInventoryResultInvalid` is -1.
+
+### What the recordings add since experiment 34
+
+Logs looked at with `tools/shim/observelog.py` (raw logs stay on the
+recorder's computer): Cave Crawlers `observe-31272`, `-58500`, `-45060`
+and `-48464` (2026-12-01), Bongo Cat `observe-27548`, `-15652` and
+`-51464` (2026-12-01, ran about 120 s).
+
+- **Cave Crawlers' second 4700.** In the three older logs 6 wrote 7 and
+  the extra 4700 carried 6; in `observe-48464` 6 wrote 0 and the extra
+  4700 carried 1. It always comes within a millisecond of the 4702 and
+  the two calls of 21 that follow it, before the 4701; the game never
+  passes its handle to any call (no 1, 3 or 5 for it). The only
+  inventory calls before it are 6, 21 and 20.
+- **Handle values do not follow call order.** Bongo Cat calls 11, 13 and
+  6 in that order; 6 wrote 2 in `observe-15652` (the other 4700s carried
+  1 and 0), but 5 in `observe-27548` (the others 7 and 6), and 1 in
+  `observe-51464` (the others 2 and 0). Values come back after the game
+  frees a result (5): in `observe-51464` the handle of 6 came back for
+  18 at about 60 s and for a second call of 6 at about 120 s. So which
+  call made a result can only be read, not inferred from the order.
+- **Bongo Cat passes handles with non-zero upper 32 bits** to 1, 3 and 5
+  (`rdx` holds the handle in its low 32 bits and other bits above). A1
+  of experiment 34 (32-bit arguments arrive with zero upper bits) does
+  not hold for Bongo Cat; this plan compares low 32 bits there and uses
+  A1 for Cave Crawlers only, where every recorded handle argument (1,
+  20) had zero upper bits.
+- **Order of callbacks.** In `observe-51464` the 4700s for the two
+  handles not written by 6 came before the 4701; the 4701 was still
+  followed directly by the 4700 for 6's handle (H2 of experiment 34).
+- **Position 1** (`after r9`, first four bytes): Cave Crawlers calls it
+  once for 6's handle with `r8` 0 and returns 1 with 0 at `r9`, and calls
+  it no second time. Bongo Cat calls it for each handle twice, first with
+  `r8` 0, then with a heap buffer; the number at `r9` is above 0x7e for
+  6's handle and 1 for the other two, the same after both calls; for the
+  result of 18 at 60 s it was 0, still with result 1. The page's "false
+  ... if the user has no items" does not describe a true result with 0;
+  noted as an observation for any later shim answer (Reborn must answer
+  as the client does), not as a prediction.
+
+### Candidates, every function on the page
+
+**Position 6**: experiment 14 left `GetAllItems`, `GrantPromoItems`,
+`TriggerItemDrop` and `AddPromoItem`, the functions that write "a new
+result handle" through their first argument and fit one pointer argument
+plus leftovers. Listing every function again: `ConsumeItem` and
+`TransferItemQuantity` (only values after the handle pointer) fit the
+shape too, as `r8` (4, 0x27, 0x2f in Bongo Cat, a heap address in Cave
+Crawlers) and `r9` could be taken as an item ID and a quantity. The
+other handle writers need a pointer to read where 6 had a small value in
+Bongo Cat (A3; one position is one function in every game), and the rest of the page returns no handle through `rdx`. Only
+`GetAllItems` is tied to `SteamInventoryFullUpdate_t` (A6), which rules
+out all five others once H2 ties the 4701 to 6's handle.
+
+**Position 1** (shape: a handle that got a 4700 in `rdx`'s low 32 bits,
+`r8` NULL then a buffer, `r9` a stack address, result 1):
+
+| Functions (page) | Ruled out by |
+| --- | --- |
+| `GetResultItems( resultHandle, pOutItemsArray, punOutItemsArraySize )` | fits (P1 to P5) |
+| `SerializeResult( resultHandle, pOutBuffer, punOutBufferSize )` | P3: a size of at most 1 (AS) |
+| `GetResultStatus`, `GetResultTimestamp` (confirmed as 3), `DestroyResult`, `CheckResultSteamID` (write nothing through `r9`) | P2: the call wrote at `r9` (A8) |
+| `GetResultItemProperty( handle, index, pchPropertyName, … )` (`r9` an input text) | P2 (A8) |
+| `GetItemDefinitionProperty( iDefinition, pchPropertyName, pchValueBuffer, … )` (writes a text at `r9`) | P5: the written first byte is no text; A9 (`rdx` is a handle) |
+| `GetEligiblePromoItemDefinitionIDs( CSteamID, pItemDefIDs, punItemDefIDsArraySize )` | A9 (`rdx` is the handle the game just got, in every call: no Steam ID) |
+| `GetItemPrice`, `GetItemDefinitionIDs`, `GetItemsWithPrices` and the rest | `rdx` is a handle (A9), not an item definition, a pointer or a Steam ID; the handle writers return no count at `r9` |
+
+**Position 21** (Cave Crawlers): the table of loop iteration 17a, with
+two rows changed, because the extra 4700 means C1 of experiment 34 ("no
+other call created a result") is no longer used:
+
+- `ExchangeItems` (writes a result handle): C4, a call with a non-zero
+  `r9` below 0x10000, which is no `punArrayGenerateQuantity` pointer
+  (A3).
+- `SubmitUpdateProperties( handle, pResultHandle )` (writes a result
+  handle at `r8`): C5. Two true calls with the same `r8` would leave two
+  different new handles there (the first is still live: Cave Crawlers
+  never calls 5); C5 predicts the same number after both.
+
+Every other row stays as in loop iteration 17a (C3, C4 under A1 for Cave
+Crawlers, A3). C5 adds what `GetItemDefinitionIDs` itself says: with
+`pItemDefIDs` NULL it returns the number of definitions (at least 1 when
+it returns true, as false means "none exist"), and the buffer call
+leaves that number.
+
+**Positions 11 and 13** (Bongo Cat): if B1 and B2 match, each writes a
+result handle at `rdx` that gets exactly one 4700. With A3 extended to
+pointers a function reads through (Bongo Cat's `r8` 8 to 0x38 at 11 is
+no pointer; A1 does not hold there), that leaves for **11**:
+`AddPromoItem`, `TriggerItemDrop`, `GrantPromoItems`, `ConsumeItem`,
+`TransferItemQuantity`; for **13** (`r8` a heap address, `r9` 2):
+`AddPromoItems`, `GetItemsByID`, `GrantPromoItems`, `AddPromoItem`,
+`TriggerItemDrop`, `ConsumeItem`, `TransferItemQuantity`,
+`DeserializeResult`. Ruled out for both: every function that writes no
+handle at `rdx` (among them `LoadItemDefinitions`,
+`GetNumItemsWithPrices`, `StartUpdateProperties`,
+`SendItemDropHeartbeat`), `GetAllItems` (position 6), and for 13
+`GetItemsWithPrices` (13 comes before `RequestPrices`, position 26, and
+writes a handle, not definitions), `GenerateItems` and `ExchangeItems`
+(`r9` 2 is no pointer, A3). 11 and 13 are different positions, so at
+most one of them is `GrantPromoItems`. Recorded as narrowed, not
+confirmed.
+
+**Position 20** (Cave Crawlers, `rdx` 0xf, `r8` the heap address 6 had
+in `r8`, `r9` small, result 1): recorded only (X). If it wrote the extra
+4700's handle at `r8`, the only page function that writes a result
+handle through its second argument is `SubmitUpdateProperties` (`rdx`
+0xf is no pointer, A3), which would explain the extra 4700.
+
+### Experiment 47 (planned 2026-12-01, before the runs)
+
+**New reads** (`crates/shim-observe`, `READS`; ADR 0053 and the new ADR
+0069, which adds `Read::OutputBytesAround`: the same 16 bytes at the
+same address, read as the call starts and after it returns, logged as
+`after <reg>->[…] before […]`):
+
+- position 6 at `rdx` (was `after` only since experiment 14; changed in
+  review): a result handle. H1 to H3 rest on the handle 6 wrote, and a
+  handle 0 or 1 after the call at a stack address the game reuses could
+  be left over from earlier, so 6 is read before the call too;
+- position 1 at `r9` (was `after` only since experiment 14): a number of
+  items (`GetResultItems`) or a buffer size (`SerializeResult`), or game
+  memory for the functions that write nothing there;
+- positions 11 and 13 at `rdx`: a result handle, or for
+  `GetItemsWithPrices` public item definition IDs;
+- position 20 at `r8`: a result handle (`SubmitUpdateProperties`), a
+  price (`GetItemPrice`), or for the other candidates the game's own
+  heap memory at an address it passed to 6 before;
+- position 21 at `r8`: the number of the game's item definitions
+  (`GetItemDefinitionIDs`, public game data) or a result handle
+  (`SubmitUpdateProperties`).
+
+No candidate writes a ticket, a token, a password or an account
+identifier. Where a candidate writes nothing (20, and 1 for the
+functions P2 rules out), the 16 bytes are the game's memory at an
+address it passed, as with every earlier `OutputBytes` read; they stay
+in the local log, the script uses only bytes 0..4 and prints only match
+or mismatch, and `docs/shim/` quotes no value read. 4700 and 4701 are
+listed since experiment 34; no new callback number.
+
+**Assumptions:** A2, A6 and A7 as in experiment 34. A3 as there, extended
+to pointers a function reads through. A1 for Cave Crawlers only (see
+above). A8: memory behind a parameter the page gives as input only (a
+const pointer or a value) is not changed by the call. A9: a value equal
+to a result handle the game just got in a 4700, in every call (three
+different handles in Bongo Cat), is that handle, not a `CSteamID` or an
+item definition. AS: a serialized result set, which has "a built-in
+timestamp" and "a short signature which can't be forged", is longer than
+one byte.
+
+**Terms:** the window is every call and callback header before the first
+call of 17 or 18 (Bongo Cat starts them at about 60 s; not in the
+reference runs). A call "wrote h" (6, 11, 13 and 20 alike): its
+`after … before` note has both readings readable, their first four bytes
+different, and the after reading's first four bytes h. For 6 this is
+stricter than in experiments 14 and 34, which took the `after rdx`
+reading alone (changed in review; no prediction changes otherwise). The
+4700s "for h after a write" are those carrying h from the write up to
+the next write of h by 6, 11, 13 or 20 (values are reused).
+
+**Predictions** (`tools/shim/experiments/047_inventory_handle_sources.py`),
+both games:
+
+- H1: 6 is called; every call returns 1 and wrote a small handle.
+- H2: at least one 4701; each has size 4, bytes 0..4 a handle a call of
+  6 wrote before it, and the next callback header is a 4700 for it.
+- H3: every 4700 has size 8 and payload bytes; every handle 6 wrote gets
+  exactly one 4700 after the write and is read by 1 or 3 after it. (H3 of
+  experiment 34 asked this of every 4700; the extra 4700 of Cave Crawlers
+  is now handled by X, see below.)
+
+Group CC (Cave Crawlers):
+
+- C2, C3, C4: as in experiment 34.
+- C5: in the NULL-then-buffer pair of C3 both calls have an `after r8 …
+  before` note; the NULL call left N >= 1 at `r8`, the buffer call N too.
+- X (recorded, not predicted): each 4700 for a handle 6 did not write is
+  counted once, as "from 20" (only a call of 20 before it wrote that
+  handle at `r8`), "from 21" (only a call of 21 did), "from 20 and 21"
+  (both did) or "from no logged call"; and for position 1 whether every
+  call returned 1 and left at most 1 at `r9`.
+
+Group BC (Bongo Cat):
+
+- B1: 11 and 13 are each called; every call returns 1 and wrote a small
+  handle at `rdx`.
+- B2: the handles of 6, 11 and 13 are pairwise different; every handle
+  11 or 13 wrote gets exactly one 4700 after the write and is read by 1
+  or 3 after it.
+- B3: every 4700 carries a handle a call of 6, 11 or 13 wrote before it.
+- P1: 1 is called; every call returns 1, has an `after r9 … before` note,
+  and has in `rdx`'s low 32 bits a handle that got a 4700 at or before
+  the call.
+- P2: some call of 1 with `r8` 0 wrote at `r9` (first four bytes differ
+  before and after).
+- P3: some call of 1 with `r8` 0 that returned 1 left at most 1 at `r9`.
+- P5: some call of 1 with `r8` 0 that wrote at `r9` left a first byte
+  that is neither 0 nor printable ASCII (0x20 to 0x7e).
+
+**Cave Crawlers' two-4700 pattern, fixed in advance:** no prediction
+counts the extra 4700 for or against 6, 1 or 21. H3 asks for exactly one
+4700 per handle of 6, so a second 4700 for 6's handle still mismatches;
+a 4700 for another handle is classified by X only. If X says "from 20",
+position 20 becomes the candidate `SubmitUpdateProperties` (experiment
+47, X; a later plan has to predict it before it can be confirmed), and
+the extra 4700 is the ResultReady of that result. If X says "from no
+logged call", the source stays open and is written down as such; it
+changes nothing decided here. "From 21" would contradict C5's reading of
+21 and is reported as it is; but the count N that 21's NULL call writes
+at `r8` can equal a small handle (handles are small numbers), which
+gives a false "from 21". That is why X decides nothing, also not
+against 21.
+
+**What a match decides:**
+
+- H1 to H3 in both games, B2 and B3: `STEAMINVENTORY_INTERFACE_V003` 6
+  `GetAllItems` (experiment 47, under A6 and A7), callback 4701
+  `SteamInventoryFullUpdate_t` and 4700 `SteamInventoryResultReady_t`
+  (under A7: every 4700 in Bongo Cat tied to exactly one call that wrote
+  its handle, the page's "exactly one callback per handle").
+- P1, P2, P3 and P5: 1 `GetResultItems` (experiment 47, under A8, A9 and
+  AS).
+- C2 to C5: 21 `GetItemDefinitionIDs` (experiment 47, under A1 for Cave
+  Crawlers and A3); 4702 stays a candidate
+  `SteamInventoryDefinitionUpdate_t` by size.
+- B1 and B2: 11 and 13 narrowed to the lists above.
+
+Each of the four is decided by its own checks; a mismatch leaves that
+row as it is and does not touch the others. A mismatch of a log check
+(a log given twice, another game, a log started before the plan commit,
+a game without a log) fails all four.
+
+**Checked before the plan time** on earlier logs (script functions
+called with the plan time set back; these logs predate the new reads):
+Cave Crawlers `observe-48464` and `observe-45060`: H1, H2, H3, C2, C3 and
+C4 matched with the first plan's "wrote" for 6 (the `after rdx` reading
+alone), C5 mismatched (no `after r8 … before` notes yet), X counted one
+4700 "from no logged call". Bongo Cat `observe-51464`, `observe-27548`
+and `observe-15652`: H1 to H3 matched; B1 to B3 and P1 to P5 mismatched
+(no `after … before` notes). With the stricter "wrote" of the review,
+the same logs give H1 to H3 a mismatch in all five (they have no
+`after rdx … before` note at 6, so 6 wrote nothing by that definition),
+and X counts both 4700s of Cave Crawlers "from no logged call"; C2 to C4
+still match. The predictions were written from these logs, so they are
+not the test; only fresh runs after the plan commit are.
+`--self-check` runs made-up logs through every check and the log checks.
+
+**Plan time** (`PLAN_COMMITTED`, local committer time of the plan after
+review, as `run.sh` writes `starts.log`): 2026-12-01 05:15:13 (commit
+`2082576` on `loop/plan-29-inventory`). A log started earlier is
+rejected.
+
+**Runs** (proxy built from this branch: `cargo build -p
+reborn-shim-observe`; a proxy from another branch has no `after …
+before` notes), one each, started after the plan commit, no input:
+
+- `tools/shim/run.sh 2143030` (Cave Crawlers): its inventory calls and
+  callbacks come by about 1.7 s.
+- `tools/shim/run.sh 3419430` (Bongo Cat): by about 1.5 s.
+
+Keep the default wait (40 s after Steam loaded), so Bongo Cat does not
+reach its own 17 and 18 at about 60 s (if it does, the window leaves
+them out). No inventory call is asked for: Bongo Cat's 11 and 13 at
+start are the game's own calls, recorded in every earlier run; the
+experiment only reads what the game's calls write (red lines 3 to 5).
+Item data of the account go into `docs/shim/` only as counts and yes or
+no.
+
+**Result of experiment 47: mixed (1 and 21 match; 6/4700/4701 and 11/13
+mismatch)** (agent runs by the main session on 2026-12-01 after the plan
+time 05:15:13, proxy built from the plan branch at `56944d7`; logs
+recorded by `run.sh` with the default wait: `observe-66580` Cave
+Crawlers (05:17), `observe-59980` Bongo Cat (05:19); no `rebornd`; both
+games loaded the proxy and closed normally after the close request; no
+input), checked by the script:
+
+```text
+observe-66580.log (Cave Crawlers): window is the whole log
+observe-66580.log (Cave Crawlers) H1: 1 calls of 6, all true with a small handle written: yes -> match
+observe-66580.log (Cave Crawlers) H2: 1 of 1 callbacks 4701 with size 4, a handle of 6 and a 4700 for it next -> match
+observe-66580.log (Cave Crawlers) H3: 2 of 2 callbacks 4700 with size 8; 0 of 1 handles of 6 with exactly one 4700, read by 1 or 3 after it -> MISMATCH
+observe-66580.log (Cave Crawlers) C2: 1 callbacks 4702, all size 1: yes -> match
+observe-66580.log (Cave Crawlers) C3: 1 calls of 21 before the first 4702 (all false: yes), 2 after (all true: yes), NULL-then-buffer pair: yes -> match
+observe-66580.log (Cave Crawlers) C4: buffers wide: yes, a wide r9: yes, a small non-zero r9: yes -> match
+observe-66580.log (Cave Crawlers) C5: a count of at least 1 at r8 after the NULL call, the same after the buffer call: yes -> match
+    X (recorded): 1 callbacks 4700 not for a handle of 6: 0 from 20, 0 from 21, 0 from 20 and 21, 1 from no logged call
+    position 1 (recorded): 1 calls, all true: yes; at most 1 at r9 after 1 of 1 calls with r8 0
+observe-59980.log (Bongo Cat): window ends at the first call of 17 or 18
+observe-59980.log (Bongo Cat) H1: 1 calls of 6, all true with a small handle written: yes -> match
+observe-59980.log (Bongo Cat) H2: 1 of 1 callbacks 4701 with size 4, a handle of 6 and a 4700 for it next -> match
+observe-59980.log (Bongo Cat) H3: 3 of 3 callbacks 4700 with size 8; 1 of 1 handles of 6 with exactly one 4700, read by 1 or 3 after it -> match
+observe-59980.log (Bongo Cat) B1: 1 of 1 calls of 11, 0 of 1 calls of 13 true with a small handle written at rdx -> MISMATCH
+observe-59980.log (Bongo Cat) B2: handles of 6, 11 and 13 all different: no; 1 of 1 handles of 11 and 13 with exactly one 4700, read by 1 or 3 after it -> MISMATCH
+observe-59980.log (Bongo Cat) B3: 2 of 3 callbacks 4700 for a handle 6, 11 or 13 wrote -> MISMATCH
+observe-59980.log (Bongo Cat) P1: 6 of 6 calls of 1 true, with bytes before and after at r9, for a handle with a 4700 -> match
+observe-59980.log (Bongo Cat) P2: 3 of 3 calls of 1 with r8 0 wrote at r9 -> match
+observe-59980.log (Bongo Cat) P3: 2 of 3 calls of 1 with r8 0 left at most 1 at r9 -> match
+observe-59980.log (Bongo Cat) P5: 3 of 3 writing calls of 1 left a first byte that is no text -> match
+position 6 and callbacks 4700, 4701: MISMATCH
+position 1: match
+position 21: match
+positions 11 and 13 (narrowed): MISMATCH
+experiment 47: MISMATCH
+```
+
+The log checks passed (no log given twice, the right games, both logs
+started after the plan time), so each of the four parts is decided by
+its own checks, as the plan fixed ("a mismatch leaves that row as it is
+and does not touch the others"). The overall "MISMATCH" line is the
+script's summary of all four parts. Bongo Cat reached its own 17 or 18
+within the default wait this time; the window left everything from that
+call on out, as the plan fixed.
+
+**Reading** (as fixed before the runs, per part):
+
+- **6, 4700 and 4701:** H3 mismatched in Cave Crawlers, and B2 and B3 in
+  Bongo Cat. `STEAMINVENTORY_INTERFACE_V003` 6 stays a candidate
+  (`GetAllItems`, `GrantPromoItems`, `TriggerItemDrop` or
+  `AddPromoItem`), and the callbacks 4700 and 4701 stay unconfirmed.
+- **1:** P1, P2, P3 and P5 matched (Bongo Cat). The plan decides 1 by
+  these checks alone, not by H1 to H3: **1 is confirmed as
+  `GetResultItems`** (experiment 47, under A8, A9 and AS).
+- **21:** C2, C3, C4 and C5 matched (Cave Crawlers). The plan decides 21
+  by these checks alone: **21 is confirmed as `GetItemDefinitionIDs`**
+  (experiment 47, under A1 for Cave Crawlers and A3). Callback 4702 stays
+  a candidate `SteamInventoryDefinitionUpdate_t` by size, as the plan
+  fixed.
+- **11 and 13:** B1 and B2 mismatched. The rows stay as they are; the
+  narrowed lists of this plan are not applied.
+
+**What the mismatching lines show** (from the script lines and the
+script's definitions only; no value read is quoted):
+
+- Cave Crawlers H3: the log has two 4700s; X counts one of them as not
+  for 6's handle, and H2 found the 4700 for 6's handle right after the
+  4701, so 6's handle got exactly one 4700. The part of H3 that failed is
+  therefore "read by 1 or 3 after it": no call of 1 or 3 had 6's handle
+  in `rdx`'s low 32 bits at or after that 4700. The one call of 1 in the
+  window (true, at most 1 at `r9`) came before that 4700 or carried
+  another value. In `observe-48464` and `observe-45060`, before the plan,
+  H3 matched with the first plan's "wrote", so there 1 or 3 read 6's
+  handle after its 4700.
+- Bongo Cat B1: 11's one call returned true and wrote a small handle; 13's
+  one call did not meet "true with a small handle written at `rdx`".
+- Bongo Cat B2: the line counts one handle of 11 and 13, and B1 found
+  11's, so 13 wrote nothing by the plan's definition (the first four
+  bytes at `rdx` the same before and after, or a side unreadable). With
+  only two of the three positions writing, "all different" cannot hold;
+  the line does not show two equal handles. 11's handle got exactly one
+  4700 and was read by 1 or 3.
+- Bongo Cat B3: of three 4700s, two carry a handle 6 or 11 wrote before
+  them; the third carries a handle no call of 6, 11 or 13 wrote by the
+  plan's definition. P1 still found every call of 1 for a handle with a
+  4700.
+
+**Notes for a later plan** (not conclusions):
+
+- 13 may write its result handle to a stack slot that already held the
+  same value, the case the plan named for 6 ("a handle 0 or 1 after the
+  call at a stack address the game reuses could be left over from
+  earlier"); the third 4700 of Bongo Cat would then be 13's. A plan could
+  tie a 4700 to 13 by the value at `rdx` after the call when no other
+  call wrote that value, fixed before the runs.
+- 13 may also write no handle at `rdx` at all (a new candidate shape);
+  then the candidates for 13 change (functions that return a handle
+  elsewhere or none), and the third 4700 needs another source. A later
+  plan has to list the page again for that shape.
+- Cave Crawlers may call 1 before the ResultReady of 6's result arrives;
+  a later H3 for Cave Crawlers could ask for a read by 1 or 3 after the
+  write instead of after the 4700, decided before any run.
+- The extra 4700 of Cave Crawlers stays "from no logged call" (X), as in
+  the logs before the plan; 20 stays recorded only.
+
+**LOOP step 7:** no shim answer and no shadow entry for 1 or 21.
+`GetResultItems` hands the game the account's items, which is account
+data from Valve's inventory service; `GetItemDefinitionIDs` returns false
+until the definitions arrive (4702) and then the game's item definitions,
+which also come from Valve's inventory service. Reborn cannot compute
+either answer without an inventory request to Valve, which `rebornd`
+does not make; that is a separate decision.
+
 ## `SteamUser021` and `022` position 2: experiment 38 on the remaining versions (experiment 48)
 
 Experiment 38 (repeat, match) confirmed `SteamUser020` and `023` position

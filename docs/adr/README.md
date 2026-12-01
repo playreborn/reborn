@@ -70,3 +70,4 @@ it is accepted; a new ADR supersedes it instead.
 | [0062](0062-schema-positions-in-the-achievement-survey.md) | Schema stat ID and bit in the achievement survey | Accepted |
 | [0063](0063-steam-id-shadow-comparison.md) | Comparing the account's Steam ID in the shadow (`SteamUser` position 2 and callback 0x44d) | Accepted |
 | [0068](0068-steam-id-in-the-shim.md) | The account's Steam ID in the shim | Accepted |
+| [0069](0069-output-bytes-before-and-after.md) | Output bytes read before and after a listed call | Accepted |

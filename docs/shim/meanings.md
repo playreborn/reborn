@@ -6125,3 +6125,129 @@ not tested: the names or display names, or the account's unlock state.
 Option 1 above (whether the order depends on the account) comes next;
 nothing in the shim, the proxy or `rebornd` changes because of this
 result.
+
+## `STEAMAPPS_INTERFACE_VERSION008` positions 4 and 6 (experiment 41, planned)
+
+- **Page:** <https://partner.steamgames.com/doc/api/ISteamApps>, read
+  again 2026-12-01 (one fetch); its constant is still
+  `STEAMAPPS_INTERFACE_VERSION008`.
+- **Recorded, position 4** (`observelog.py` over the logs of
+  `games.json` and every other local log that has the call, 14 runs from
+  2026-11-22 on): Linsips and Fallout Shelter call it exactly once per
+  run, about 330 to 420 ms after start, on thread 1. `rdx` is `0x0` in
+  the runs `starts.log` ties to Linsips and `0x18` in those it ties to
+  Fallout Shelter (the other runs show one of the two patterns), `r8` a heap
+  address, `r9` `0x12` or `0x1`: leftovers, not arguments a function
+  could read through (A3 of experiment 34). The result was
+  `0x7ffcead1e120` in all 14 runs of both games: an address inside
+  `steamclient64.dll`'s image (the objects it hands out lie at
+  `0x7ffceac3....`), the same in every process, so a constant or a
+  static buffer of the DLL, not a per-call object. No `shape:` line
+  follows, and no READS note so far.
+- **Every function on the page, by the recorded shape** (no argument the
+  function reads; a 64-bit result pointing into `steamclient64`):
+  - return `bool`, `int` or `uint32` (upper 32 bits zero, A1 of
+    experiment 34; ruled out by the result): `BGetDLCDataByIndex`,
+    `BIsAppInstalled`, `BIsCybercafe`, `BIsDlcInstalled`, `BIsLowViolence`,
+    `BIsSubscribed`, `BIsSubscribedApp`, `BIsSubscribedFromFamilySharing`,
+    `BIsSubscribedFromFreeWeekend`, `BIsTimedTrial`, `BIsVACBanned`,
+    `GetAppBuildId`, `GetAppInstallDir`, `GetCurrentBetaName`,
+    `GetNumBetas`, `GetBetaInfo`, `SetActiveBeta`, `GetDLCCount`,
+    `GetDlcDownloadProgress`, `GetEarliestPurchaseUnixTime`,
+    `GetInstalledDepots`, `GetLaunchCommandLine`, `MarkContentCorrupt`;
+  - return nothing (`InstallDLC`, `RequestAllProofOfPurchaseKeys`,
+    `RequestAppProofOfPurchaseKey`, `SetGamePerformanceSetting`,
+    `SetGameRenderResolution`, `UninstallDLC`): `rax` would be a
+    leftover; ruled out by L2 below (a leftover that is the game's
+    language text);
+  - `GetAppOwner` (`CSteamID`) and `GetFileDetails(const char *)`
+    (`SteamAPICall_t`): a Steam ID or call handle is no address that is
+    the same in every run of two games, and `GetFileDetails` would read a
+    file name at `0x18`; ruled out by the result and L2;
+  - `GetLaunchQueryParam(const char *pchKey)` (`const char *`): the key
+    would be read at `0x18` in Fallout Shelter; `run.sh` starts games
+    without a `steam://run` query, so a value equal to the game's language
+    setting is not expected; ruled out by L2;
+  - `GetCurrentGameLanguage()` (`const char *`): "Gets the current
+    language that the user has set", "Always returns one of the languages
+    returned by GetAvailableGameLanguages";
+  - `GetAvailableGameLanguages()` (`const char *`): "Gets a comma
+    separated list of the languages the current app supports".
+- **Telling the two apart:** the text. The official client keeps the
+  language chosen per game in `steamapps/appmanifest_<app id>.acf`,
+  `UserConfig` -> `language` (a local file). On 2026-12-01 the manifests
+  of Fallout Shelter and Linsips name two different languages. The current
+  language is one name equal to that setting in each game; the list
+  holds a comma for a game with more than one language. The values are a
+  client setting, not account data; the script and this file still print
+  only yes/no.
+- **New READS entry** (ADR 0053): `("STEAMAPPS_INTERFACE_VERSION008", 4,
+  Read::ResultText)` in `crates/shim-observe`. Neither candidate (nor any
+  function the shape leaves) can hand back a ticket, a token, a password
+  or an account identifier; the read logs only 2 to 64 printable ASCII
+  characters, so a list longer than 64 characters gives `result: no
+  text`. Positions 0, 6 and 7 (ownership) are not read.
+
+### Position 6: no experiment
+
+- **Recorded:** only Plant Therapy, more often than noted above: 9 calls
+  in the reference log, 50 and more in later runs, every one with `rdx`
+  2505120 (the game's own app ID), `r8` `0x2`, `r9` a stack address, and
+  result 1.
+- **By shape:** `r8` `0x2` is no pointer, which rules out
+  `GetAppInstallDir`, `GetInstalledDepots` and `GetDlcDownloadProgress`
+  (A3). Left: `BIsSubscribedApp`, `BIsAppInstalled` and `BIsDlcInstalled`
+  (one app ID, `bool`; the page says `BIsAppInstalled` "only works for
+  base applications" and `BIsDlcInstalled` is for DLC),
+  `GetEarliestPurchaseUnixTime` (a purchase time of 1 is not expected),
+  and the `void` calls taking an app ID (`InstallDLC`, `UninstallDLC`,
+  `RequestAppProofOfPurchaseKey`) with a leftover of 1.
+- **Why no plan:** for the game's own app ID, owned and installed,
+  "subscribed" and "installed" are both true. Separating them needs a
+  call about an app owned but not installed, or installed but not owned;
+  no game in `games.json` makes one. The answer is ownership data (red
+  line 3, ADR 0055): nothing about it goes into the shim or the proxy's
+  answers from this note. It stays a candidate until a recording asks
+  about another app.
+
+### Experiment 41 (planned 2026-12-01, before the runs)
+
+One agent run (ADR 0044) of each game with `tools/shim/run.sh`, the
+proxy built from this plan's branch (with the READS entry), each to its
+first screen and closed normally: Fallout Shelter (588430), then, at
+least one minute later (ADR 0045), Linsips (4301370). No input beyond
+what reaching the first screen needs (ADR 0049); no language setting is
+changed. Then `python tools/shim/experiments/041_apps_language.py
+<log> <log>` with both logs.
+
+**Assumptions:** A1 as in experiment 34 (a `bool`, 8-, 16- or 32-bit
+result has the upper 32 bits of `rax` zero). A2: Fallout Shelter offers
+more than one language; checked once at evaluation from its store page's
+language table (one page, as experiment 8 read DLC pages), not by the
+script. A3: `UserConfig` -> `language` of the app manifest is the
+language the official client starts the game in.
+
+**Predictions** (per game; `A` = `STEAMAPPS_INTERFACE_VERSION008`):
+
+- **L1.** Position 4 is called at least once; every call returns a result
+  with non-zero upper 32 bits and has exactly one READS note.
+- **L2.** Every note is a text of lower-case letters `a`-`z` only (one
+  language name, no comma), the same in every call of the log, and equal
+  to `UserConfig` -> `language` in the game's app manifest.
+- **L3** (both games). The two manifests name different languages, so no
+  constant text can pass L2 in both.
+
+**Reading, fixed beforehand:** L1 to L3 match and A2 holds:
+`GetCurrentGameLanguage` is confirmed for position 4 (the list would hold
+a comma in Fallout Shelter; every other function on the page is ruled out
+above). A text with a comma whose items include the manifest language:
+`GetAvailableGameLanguages` (L2 mismatches; confirmed if it does so in
+both games). `result: no text` in a game: not decided (a list longer than
+64 characters); a narrower read would need its own plan. Anything else is
+a mismatch for both candidates and is recorded as such.
+
+The script rejects a log given twice, a log `starts.log` does not tie to
+one of the two games (one log per game), and a log whose start is earlier
+than `PLAN_COMMITTED` (left `None` until the final plan commit); it prints
+only counts, yes/no and match or mismatch, never the text, the language
+or addresses. `--self-check` runs it on made-up logs.

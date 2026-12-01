@@ -296,6 +296,17 @@ const READS: &[(&str, usize, Read)] = &[
     // was listed for experiment 32 too; since ADR 0059 (decision 2) it is
     // shadowed and its text is never logged ([`Shadow::AchievementName`]).
     ("STEAMUSERSTATS_INTERFACE_VERSION013", 23, Read::ResultText),
+    // `docs/shim/meanings.md`, experiment 41 (ADR 0053): candidates
+    // `GetCurrentGameLanguage` and `GetAvailableGameLanguages`, both
+    // documented on the `ISteamApps` page as returning a language text (a
+    // language name or the game's comma-separated list). The other
+    // functions on the page that return a text or a pointer-sized value
+    // (`GetLaunchQueryParam`, `GetAppOwner`, `GetFileDetails`) are ruled
+    // out by the recorded shape (a non-pointer `rdx`; a result inside
+    // steamclient64, the same in every run of two games), and `ascii_at`
+    // reads printable ASCII only. No ticket, token, password or account
+    // identifier.
+    ("STEAMAPPS_INTERFACE_VERSION008", 4, Read::ResultText),
 ];
 
 /// Reborn's own answer to a confirmed meaning (shadow mode, ADR 0046).
@@ -2547,6 +2558,39 @@ mod tests {
                 "every entry names a known register"
             );
         }
+    }
+
+    #[test]
+    fn experiment_41_reads() {
+        let registers = saved(0x18, 0x2222_0000, 0x1);
+        assert_eq!(
+            after_for("STEAMAPPS_INTERFACE_VERSION008", 4, &registers, 0),
+            Some(After::ResultText)
+        );
+        // The ownership positions are never read: 0 is shadowed as account
+        // data, 6 and 7 take an app ID and return true or false.
+        for position in [0, 6, 7] {
+            assert_eq!(
+                after_for("STEAMAPPS_INTERFACE_VERSION008", position, &registers, 0),
+                None,
+                "position {position}"
+            );
+        }
+        assert!(!hides_texts("STEAMAPPS_INTERFACE_VERSION008", 4));
+        assert_eq!(shadow_for("STEAMAPPS_INTERFACE_VERSION008", 4), None);
+        assert_eq!(answer_for("STEAMAPPS_INTERFACE_VERSION008", 4), None);
+        // A language text is logged as is; a list longer than `MAX_TEXT`
+        // gives no text.
+        let language = c"english";
+        assert_eq!(
+            describe_after(language.as_ptr() as u64, After::ResultText),
+            "result->\"english\""
+        );
+        let long = std::ffi::CString::new(vec![b'a'; MAX_TEXT + 1]).unwrap_or_default();
+        assert_eq!(
+            describe_after(long.as_ptr() as u64, After::ResultText),
+            "result: no text"
+        );
     }
 
     #[test]

@@ -147,9 +147,12 @@
 //! the map and the schema pairs stay in the local log (ADR 0061, 0062).
 //!
 //! Answer mode (ADR 0046): for calls in `ANSWERS` (shadow mode matched in
-//! three games, maintainer's OK) and an app ID given by `reborn-observe arm
-//! --app`, the stub jumps to Reborn's own function instead of the official
-//! client's; the result still goes through the return stub and is logged.
+//! three games, maintainer's OK), unless the session is `--read-only`
+//! (`READ_ONLY_MARKER`), the stub jumps to Reborn's own function instead
+//! of the official client's; the result still goes through the return stub
+//! and is logged. No arm flag turns it on: `answer_for` decides per entry,
+//! and only an entry whose answer needs the app ID (`GetAppID`) also needs
+//! `reborn-observe arm --app`.
 #![allow(unsafe_code)]
 
 use std::cell::RefCell;

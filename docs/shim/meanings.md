@@ -11361,3 +11361,370 @@ client. The on-battery branch of the battery answer was never compared
 with the official client (shadow mode ran on AC power only); this is
 accepted because the answer computes the live value from
 `GetSystemPowerStatus` at each call, not a constant.
+
+## First answer-mode run of `GetCurrentBatteryPower` (experiment 53)
+
+ADR 0046, "Answer mode": once a listed call is answered by Reborn, "the
+run is then an experiment in the sense of ADR 0042: the prediction is
+that the game behaves as in a normal run (it reaches the same screen,
+closes normally, and the other recorded calls look the same)". PR #93
+put `SteamUtils010` 14 (`GetCurrentBatteryPower`, experiment 10) into
+the proxy's `ANSWERS` after experiment 52 matched it in shadow mode in
+five games. This plan is that first answer-mode run. No new meaning is
+claimed, and no `status.json` change follows from it.
+
+**How answer mode is armed:** it needs no flag. In `observe_method`
+(`crates/shim-observe/src/proxy.rs`) the proxy calls `answer_for` for
+every call through a stand-in unless the session is `--read-only`
+(`READ_ONLY_MARKER`), and `answer_for` gives `answer_battery_power` for
+`SteamUtils010` 14 whether or not `--app` was given (unlike `GetAppID`,
+which needs the app ID). `run.sh` never passes `--read-only`, so every
+run with a proxy that contains PR #93 answers position 14. `run.sh` is
+used as in experiment 52 (with `--app`, so `GetAppID` is answered and the
+other shadow entries write their lines as in the reference logs). A
+consequence for every other experiment run with such a proxy: its logs
+show position 14 as "answered by Reborn", with no shadow line.
+
+**What the proxy logs** for a logged call `<n>` of position 14 in answer
+mode: the usual call line, then `SteamUtils010#14 call <n> answered by
+Reborn, not forwarded` on the same thread, then `return <n> rax=...`;
+no shadow line (shadow mode is skipped for an answered call). The
+answer is a `uint8`, so only the lowest byte of `rax` is the answer;
+the rest is left over.
+
+**References:** each game's experiment 52 log, the most recent log of
+the game before answer mode, recorded with the proxy at `c4483ae`. Its
+only difference to this plan's proxy (`git diff c4483ae` of `crates`,
+`apps` and `tools` before this plan: `proxy.rs` and one line of the
+experiment 52 script) is PR #93's `ANSWERS` entry and its answer
+function, so the proxy reads are the same. The script pins each
+reference by name and by its start in `starts.log`: Baldi's Basics
+Classic Remastered `observe-64112` (07:09:33), Chronigma `observe-47744`
+(07:12:24), HoloCure - Save the Fans! `observe-58236` (07:15:15),
+Fallout Shelter `observe-62324` (07:18:01), Linsips `observe-66708`
+(07:20:52), all 2026-12-01. A reference overwritten by a later run with
+the same process ID no longer has that start and is not used.
+
+**Tolerance, calibrated before this plan:** run-to-run differences are
+known (experiments 4 and 5: stats calls that come from the server at
+different times). The rules below were tried on the 14 earlier normal
+logs of the same five games (`observe-34292`, `39144`, `63024`, `3276`,
+`7888`, `63496`, `69620`, `54624`, `24804`, `61784`, `12100`, `20260`,
+`55108`, `45668`) against their game's reference; all 14 match B1, B2,
+B3 and C. Calls numbered above 50 are left out of the counts, because
+the proxy logs the first 50 calls of a position one by one and then
+every 10000th, which depends on the frame rate. The largest difference
+seen in the 14 pairs, next to each rule:
+
+| Rule | Tolerance | Largest difference seen |
+|---|---|---|
+| B1 | none: the same set in the first 10 s | 0 positions (also with a 5 s and a 30 s window) |
+| B2 | max(2, 10 % of the larger count) per position | 0 calls per position with the cap at 50 (3 without the cap); also 0 at 5 s and 30 s |
+| B3 | none: the same order, but only before the first delivered callback | none over 8 to 34 compared positions; a strict order over the whole 10 s first differed at entry 36 of 42 in two Fallout Shelter pairs (`54624`, `61784`: stats and friends calls after the first callback swap places), hence the cut at the first callback |
+| C | none: the same last three calls | none |
+
+B2 keeps its tolerance although the calibration saw no difference:
+experiments 4 and 5 recorded stats calls that arrive at different times
+from the server. This is a tool check, not evidence.
+
+### Experiment 53 (planned 2026-12-01, before the runs)
+
+One agent run (ADR 0044) of each game with `tools/shim/run.sh <app id>`
+(default wait; `NOAPP` not set) and the proxy built
+(`cargo build -p reborn-shim-observe -p reborn-shim`) from this plan's
+branch at the plan commit, which contains PR #93's proxy change (merged
+into `main` before the plan commit); at least one minute apart (ADR 0045),
+in the order Baldi's Basics Classic Remastered (1712830), Chronigma
+(4051150), HoloCure - Save the Fans! (2420510), Fallout Shelter
+(588430), Linsips (4301370): five runs, one per game. Each game to its
+first screen and closed by `run.sh`'s normal close request; no input
+(ADR 0049 is not used); no client setting changed; the official client
+signed in to the test account (`run.sh` checks it); no `rebornd` (as in
+the references). No arm flag is added for answer mode (see above).
+Then
+`python tools/shim/experiments/053_battery_answer_mode.py --screens <scratch>/053-screens.txt <logs>`
+with the screens file below and the logs `run.sh` named
+(`log observe-<pid>.log`), full paths: one per game that ran, none of a
+game skipped or stopped.
+
+**Per game, in this order** (`<scratch>` is the main session's scratch
+folder, outside the repository; the screens file is never committed):
+
+1. The power check below prints `Online`.
+2. `tools/shim/run.sh <app id>` started in the background.
+3. Wait until `<Reborn data>/shim-observe/run-live.txt` (which `run.sh`
+   fills while the capture runs) has a line containing `[S_API]`, then
+   about 30 seconds more. The game is still running then: the capture
+   lasts 60 seconds from the launch and `run.sh` waits 40 more before
+   its close request.
+4. `powershell -NoProfile -ExecutionPolicy Bypass -File tools/shim/shot.ps1 -Out <scratch>/053-shot-<app id>.png`;
+   look at it, compare it with the expected first screen below, append
+   one line `<app id> first-screen yes` or `<app id> first-screen no` to
+   `<scratch>/053-screens.txt`, and delete the screenshot (it may show
+   the account; ADR 0044). No `[S_API]` line: no screenshot and no line
+   (the game is then not decided).
+5. When `run.sh` has ended: the after-run screenshot below, then
+   `echo "<app id> power-after $(powershell -NoProfile -Command "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SystemInformation]::PowerStatus.PowerLineStatus" | tr -d '\r')" >> <scratch>/053-screens.txt`.
+
+**Screens file** (`--screens`): only lines of these two forms, at most
+one of each per game, app IDs of the five games only (anything else
+rejects the file and nothing is decided):
+
+```
+<app id> first-screen yes|no
+<app id> power-after <what the power check printed>
+```
+
+**Expected first screen** (ADR 0046: "it reaches the same screen"). No
+earlier run wrote down what a game's first screen looks like: the
+screenshots of experiments 42 and 52 were taken after the close and
+deleted, and none showed a dialog. So the expected screen is fixed by
+what the earlier no-input runs of all five games share, the same for
+each game: the game's own window in front, drawn (not black, white or
+frozen with a "not responding" title), showing the game's own start
+content as it comes up without input (a logo, a loading picture, a
+title, a menu or the game's first scene), with no error or crash message
+of the game, no dialog of the official client or of Windows, and the
+desktop not showing in its place. `yes` when all of that holds; `no`
+otherwise. Per game, without account data, the same for each of Baldi's
+Basics Classic Remastered (1712830), Chronigma (4051150), HoloCure - Save
+the Fans! (2420510), Fallout Shelter (588430) and Linsips (4301370): the
+game's window with its own start content and no dialog. A more specific
+description per game is not recorded and is not made up here; the main
+session may add one line per game to the result from the first
+screenshot it sees, for later runs, never as a reason to change this
+run's lines.
+
+**Pre-run checks:**
+
+- `reborn-observe status` says not armed.
+- `StateFlags` from
+  `C:\Program Files (x86)\Steam\steamapps\appmanifest_<app id>.acf` for
+  the five app IDs (`grep '"StateFlags"'`; only that line is looked at).
+  Only a game at `4` is run; otherwise that game is skipped this round,
+  the agent starts no update, download, installation or verification,
+  and adds a plain request to let the official client update it under
+  "Waiting for the maintainer" in `digest.md`. At experiment 52 all five
+  read `4`.
+- Power, before each run:
+  `powershell -NoProfile -Command "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.SystemInformation]::PowerStatus.PowerLineStatus"`
+  must print `Online` (AC power, as in experiment 52, so
+  `GetSystemPowerStatus` gives 255). Any other value: that run is not
+  started, and the plan is not continued on battery (the on-battery
+  branch was never compared with the official client; it needs its own
+  plan). The same check after each run goes into the screens file
+  (step 5 above, P below).
+
+**After each `run.sh`, before the next start:** a screenshot with
+`tools/shim/shot.ps1`, looked at for dialogs of the official client, the
+game or Windows, and deleted once looked at (ADR 0044). `run.sh`'s
+output should show `exited after ~<n>s` and none of `game already gone
+before close request`, `STILL RUNNING` or `PROXY NOT LOADED`; the main
+session records which it showed in the result.
+
+**Stop rule** (experiment 52's, unchanged): an update, a download or
+any dialog at a game's launch stops that game (the run does not count,
+nothing is accepted or clicked, the game is not started again this
+round); any dialog of the official client (a cloud conflict, an
+agreement, a purchase) stops the experiment, nothing accepted. No log
+of a stopped or skipped game is passed to the script. A game that does
+not close within two minutes of the close request may be ended under
+ADR 0060; its log is passed and C then decides.
+
+**Predictions** (per game, the answer-mode log against the reference;
+the script's labels):
+
+- **A (answered):** `SteamUtils010` 14 is called at least once; every
+  logged call line of it has exactly one `answered by Reborn, not
+  forwarded` line on its thread, after the call line and before its
+  result line, and a result line whose lowest byte is 255 (the live
+  value on AC power); no answered line without an open call, no shadow
+  line and no other note of the position.
+- **B1 (same positions):** the set of other positions (every
+  `Interface#position` except `SteamUtils010` 14) with a logged call
+  line in the first 10 000 ms is the same in both logs.
+- **B2 (same counts):** for each of those positions, the number of
+  logged call lines numbered at most 50 in the first 10 000 ms differs
+  by at most max(2, 10 % of the larger).
+- **B3 (same order):** the order in which the other positions are first
+  called before the first delivered callback (the first
+  `Steam_BGetCallback return <n> rax=0x1` line) is the same: with k the
+  shorter of the two lists, the first k entries are equal, and k is at
+  least 1.
+- **C (normal close):** the last three logged method calls are the same
+  positions in the same order as in the reference (the close calls of
+  experiment 11: `ReleaseUser`, `BReleaseSteamPipe`,
+  `BShutdownIfAllPipesClosed` on the game's `SteamClient` version), each
+  with a result line, and the log ends with the last one's result line.
+- **D (same screen):** the screens file has `<app id> first-screen yes`
+  for the game (step 4 above). `no` is a mismatch; no line leaves the
+  game not decided.
+- **P** (condition, not a prediction): the screens file has
+  `<app id> power-after Online` for the game. Any other value (also an
+  empty one) or no line leaves the game not decided, whatever A to D
+  show: the answer may then have come from the on-battery branch.
+- **S** (survey, no verdict): positions called after the window in only
+  one of the two logs (experiment 4 saw such late stats calls).
+
+A game **matched** when A, B1, B2, B3, C and D match and P holds.
+
+**Reading, fixed beforehand:**
+
+- **Match** (at least three games matched and none with a mismatch:
+  `experiment 53: match`, or `experiment 53 (not decided or not run:
+  <games>): match`): battery answer mode stays; `SteamUtils010` 14 is
+  answered by Reborn in the proxy, tested for the AC-power case. The
+  on-battery branch stays uncompared (as recorded after experiment 52).
+- **Mismatch** in any accepted log (A, B1, B2, B3, C or D fails while
+  position 14 was answered and P holds): answer mode for `SteamUtils010` 14 is
+  switched off again in a follow-up pull request (the entry leaves
+  `ANSWERS`; shadow mode stays), and the difference is recorded here:
+  which prediction failed and which positions the script names (labels
+  only, no values). A different behaviour does not change the confirmed
+  meaning (experiment 10).
+- **Not decided:** a rejected log or screens file (the script then
+  decides nothing); a log in which position 14 has shadow lines and no
+  answered line (the proxy was built without PR #93 or the session was
+  `--read-only`: a setup error, rerun); a missing or overwritten
+  reference; a game for which P does not hold, or with no D line and no
+  other mismatch; or fewer than three games matched without a mismatch
+  (games skipped or stopped).
+  Then the missing games are run under a new plan with the same
+  predictions before any other shim plan; if three games cannot be run
+  (fewer than three at `StateFlags` 4), answer mode for 14 is switched
+  off as for a mismatch until they can.
+
+The script rejects a log given twice, a reference log given as a new
+log, a log `starts.log` does not tie to one of the five games, a second
+log of a game, and a log whose start is earlier than `PLAN_COMMITTED`
+(left `None` until the final plan commit, so every log is rejected until
+then). It prints only counts, position labels and match or mismatch,
+never a register value, an address, a text or a battery value.
+It also rejects the screens file when it is not given, missing, has a
+line of another form, names a game not in the plan or repeats a line.
+`--self-check` runs `main` on made-up logs, made-up reference logs,
+made-up screens files and a made-up `starts.log` in a temporary folder
+(`LOCALAPPDATA` pointed there): 52 cases with exact lines and one of the
+command line, among them a first screen not reached (mismatch), no
+first-screen line (not decided), no first-screen line with another
+mismatch (mismatch), power not on AC after the run, no power-after line
+and an empty power value (not decided each), power not on AC with a
+first screen not reached (not decided), each rejection of the screens
+file, plan time not set, a log
+given twice, a reference log given, a wrong game, a second log of a
+game, a log started too early, a log missing from `starts.log`, games
+not run (three run: match; two run: not decided), one call forwarded,
+an answered line on another thread or after the result, a result byte
+other than 255, left-over upper bits of `rax` (match), a shadow line or
+another note as well, an answered line without a call, a call without
+a result, no call of 14, no answer mode, a position added or missing in
+the window, a position added after the window only (match), counts
+inside and outside the tolerance, per-frame counts above 50 (ignored),
+the first-call order swapped before and after the first callback, no
+close calls, a close call without a result, close calls in another
+order, a call after the close, a reference missing or overwritten, and
+a mismatch with games not run; every case also checks that no made-up
+value is printed.
+
+**Plan time** (`PLAN_COMMITTED`, local committer time of the plan after
+review, as `run.sh` writes `starts.log`): 2026-12-01 07:58:12 (commit
+`f156ed6` on `loop/plan-38-battery-answer`). A log started earlier is
+rejected.
+
+**Result of experiment 53: match** (agent runs by the main session on
+2026-12-01 after the plan time 07:58:12, proxy built from the plan
+branch at `2dccd22`; no `rebornd`; no arm flag; logs recorded by
+`run.sh` with the default wait, no input, in the plan's order and with
+the plan's per-game steps: the power check printed `Online` before each
+run, `run.sh` ran in the background, the screenshot about 30 s after the
+`[S_API]` line was looked at and deleted, the after-run screenshot
+showed no dialog and was deleted, and the power check after the run went
+into the screens file: `observe-44876` Baldi's Basics Classic
+Remastered (08:00), `observe-73640` Chronigma (08:02), `observe-61684`
+HoloCure - Save the Fans! (08:05), `observe-48400` Fallout Shelter
+(08:08), `observe-41012` Linsips (08:11); all five closed normally after
+the close request). The screens file had `first-screen yes` and
+`power-after Online` for all five games. No game was skipped or
+stopped. `reborn-observe status` said not armed before the first run; `run.sh`
+printed `exited after ~10s` (Baldi's Basics, Chronigma, Fallout
+Shelter) or `exited after ~5s` (HoloCure, Linsips). **Deviation:** the
+`StateFlags` pre-run check was not done before the runs (the agent's
+helper script left it out); checked right after the runs, all five
+manifests had `StateFlags` 4 and no update or download was seen in any
+screenshot, so the deviation does not affect the result. Checked by the script (it prints only counts, labels and match
+or mismatch):
+
+```text
+observe-44876.log (Baldi's Basics Classic Remastered) A: 81 logged calls of SteamUtils010 14, 81 with one answered line on the call's thread, 81 with a result line, 81 answered between call and result, 81 with the AC power result byte, 0 answered lines without a call, 0 shadow lines, 0 other lines -> match
+observe-44876.log (Baldi's Basics Classic Remastered) B1: 36 other positions called in the first 10000 ms, 36 in the reference -> match
+observe-44876.log (Baldi's Basics Classic Remastered) B2: 36 positions in both, 0 with a count outside the tolerance -> match
+observe-44876.log (Baldi's Basics Classic Remastered) B3: first-call order before the first callback compared over 34 positions -> match
+observe-44876.log (Baldi's Basics Classic Remastered) C: last three calls the same as the reference's, 3 of 3 with a result line, log ends with the last result -> match
+observe-44876.log (Baldi's Basics Classic Remastered) D: first screen reached: yes -> match
+observe-44876.log (Baldi's Basics Classic Remastered) P: power after the run on AC
+observe-44876.log (Baldi's Basics Classic Remastered) S: positions after the window the same
+observe-44876.log (Baldi's Basics Classic Remastered): matched
+observe-73640.log (Chronigma) A: 66 logged calls of SteamUtils010 14, 66 with one answered line on the call's thread, 66 with a result line, 66 answered between call and result, 66 with the AC power result byte, 0 answered lines without a call, 0 shadow lines, 0 other lines -> match
+observe-73640.log (Chronigma) B1: 33 other positions called in the first 10000 ms, 33 in the reference -> match
+observe-73640.log (Chronigma) B2: 33 positions in both, 0 with a count outside the tolerance -> match
+observe-73640.log (Chronigma) B3: first-call order before the first callback compared over 30 positions -> match
+observe-73640.log (Chronigma) C: last three calls the same as the reference's, 3 of 3 with a result line, log ends with the last result -> match
+observe-73640.log (Chronigma) D: first screen reached: yes -> match
+observe-73640.log (Chronigma) P: power after the run on AC
+observe-73640.log (Chronigma) S: positions after the window the same
+observe-73640.log (Chronigma): matched
+observe-61684.log (HoloCure - Save the Fans!) A: 50 logged calls of SteamUtils010 14, 50 with one answered line on the call's thread, 50 with a result line, 50 answered between call and result, 50 with the AC power result byte, 0 answered lines without a call, 0 shadow lines, 0 other lines -> match
+observe-61684.log (HoloCure - Save the Fans!) B1: 16 other positions called in the first 10000 ms, 16 in the reference -> match
+observe-61684.log (HoloCure - Save the Fans!) B2: 16 positions in both, 0 with a count outside the tolerance -> match
+observe-61684.log (HoloCure - Save the Fans!) B3: first-call order before the first callback compared over 13 positions -> match
+observe-61684.log (HoloCure - Save the Fans!) C: last three calls the same as the reference's, 3 of 3 with a result line, log ends with the last result -> match
+observe-61684.log (HoloCure - Save the Fans!) D: first screen reached: yes -> match
+observe-61684.log (HoloCure - Save the Fans!) P: power after the run on AC
+observe-61684.log (HoloCure - Save the Fans!) S: positions after the window the same
+observe-61684.log (HoloCure - Save the Fans!): matched
+observe-48400.log (Fallout Shelter) A: 50 logged calls of SteamUtils010 14, 50 with one answered line on the call's thread, 50 with a result line, 50 answered between call and result, 50 with the AC power result byte, 0 answered lines without a call, 0 shadow lines, 0 other lines -> match
+observe-48400.log (Fallout Shelter) B1: 42 other positions called in the first 10000 ms, 42 in the reference -> match
+observe-48400.log (Fallout Shelter) B2: 42 positions in both, 0 with a count outside the tolerance -> match
+observe-48400.log (Fallout Shelter) B3: first-call order before the first callback compared over 32 positions -> match
+observe-48400.log (Fallout Shelter) C: last three calls the same as the reference's, 3 of 3 with a result line, log ends with the last result -> match
+observe-48400.log (Fallout Shelter) D: first screen reached: yes -> match
+observe-48400.log (Fallout Shelter) P: power after the run on AC
+observe-48400.log (Fallout Shelter) S: positions after the window the same
+observe-48400.log (Fallout Shelter): matched
+observe-41012.log (Linsips) A: 113 logged calls of SteamUtils010 14, 113 with one answered line on the call's thread, 113 with a result line, 113 answered between call and result, 113 with the AC power result byte, 0 answered lines without a call, 0 shadow lines, 0 other lines -> match
+observe-41012.log (Linsips) B1: 12 other positions called in the first 10000 ms, 12 in the reference -> match
+observe-41012.log (Linsips) B2: 12 positions in both, 0 with a count outside the tolerance -> match
+observe-41012.log (Linsips) B3: first-call order before the first callback compared over 8 positions -> match
+observe-41012.log (Linsips) C: last three calls the same as the reference's, 3 of 3 with a result line, log ends with the last result -> match
+observe-41012.log (Linsips) D: first screen reached: yes -> match
+observe-41012.log (Linsips) P: power after the run on AC
+observe-41012.log (Linsips) S: positions after the window the same
+observe-41012.log (Linsips): matched
+SteamUtils010 14 in answer mode: matched in 5 games, mismatch in 0, not decided in 0, not run in 0
+battery answer mode stays (SteamUtils010 14)
+experiment 53: match
+```
+
+**Reading** (as fixed before the runs): at least three games matched
+(all five) and none with a mismatch, so **battery answer mode stays**:
+`SteamUtils010` 14 is answered by Reborn in the proxy, tested for the
+AC-power case. With position 14 answered, every game reached its first
+screen, called the same other positions in its first 10 s with counts
+inside the tolerance and in the same first-call order before the first
+callback, and closed with the same three calls as its experiment 52
+reference. The on-battery branch stays uncompared (as recorded after
+experiment 52). No `status.json` change: the meaning was confirmed by
+experiment 10, and this plan claims no new meaning.
+
+**First screens seen** (from the screenshot about 30 s after `[S_API]`,
+no account data; recorded for later runs as the plan allows, not a
+reason to change this run's lines):
+
+- Baldi's Basics Classic Remastered (1712830): the game's title window
+  with Play, Website and Exit.
+- Chronigma (4051150): the main menu (Play Story, Settings, Credits,
+  Exit).
+- HoloCure - Save the Fans! (2420510): windowed intro story text.
+- Fallout Shelter (588430): the title screen with the enter-vault button
+  (German UI on the test computer: "Vault betreten").
+- Linsips (4301370): a windowed menu (Play, Options, Credits, Exit).

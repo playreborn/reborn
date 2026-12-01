@@ -13,6 +13,16 @@ first, so the maintainer can read a day's work quickly and stop anything.
 
 ## Log
 
+- 2026-12-01: loop iteration 31 (branch `loop/plan-31-voice-rate`):
+  `SteamUser020` 12 and `SteamUser023` 12: no separating experiment. All
+  26 recorded calls (Cave Crawlers 17, Outcore 7, VPet-Simulator 2) return
+  one and the same value in the decoder's range, whatever the arguments;
+  no voice function is ever called. `GetPlayerSteamLevel` (one account,
+  also a constant), the enum functions (values not on the page) and the
+  `void` functions stay excluded by judgement only, and no observation
+  of the game's own calls changes that. Experiment 49 not used. Both rows
+  stay "narrowed: `GetVoiceOptimalSampleRate`" and are skipped until a
+  new recording (a game that uses voice).
 - 2026-12-01: experiment 45 matched (PR #80, loop iteration 26):
   `SteamClient018`/`019` 34 confirmed as `SetWarningMessageHook` (Gravitas,
   Dark Deception; under A1 and A2); 7 recorded as `SetLocalIPBinding`

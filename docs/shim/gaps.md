@@ -47,7 +47,7 @@ Of these, called by the M4 games: 205; confirmed: 151; open: 54.
 | candidate | 2 | `STEAMUSERSTATS_INTERFACE_VERSION012` | 6 | narrowed: GetAchievement or a function that writes nothing at r8 (experiment 43) |
 | candidate | 2 | `STEAMUSERSTATS_INTERFACE_VERSION013` | 1 | narrowed: GetStat (experiment 39) |
 | candidate | 2 | `STEAMUSERSTATS_INTERFACE_VERSION013` | 37 | narrowed: RequestGlobalStats, RequestGlobalAchievementPercentages or AttachLeaderboardUGC (recorded call results; no experiment yet) |
-| candidate | 2 | `SteamUser020` | 12 | narrowed: GetVoiceOptimalSampleRate (experiment 18) |
+| candidate | 2 | `SteamUser020` | 12 | narrowed: GetVoiceOptimalSampleRate (experiment 18; no separating experiment, loop iteration 31) |
 | candidate | 1 | `STEAMAPPS_INTERFACE_VERSION008` | 6 | BIsSubscribedApp or BIsAppInstalled |
 | candidate | 1 | `STEAMINVENTORY_INTERFACE_V003` | 5 | DestroyResult, SendItemDropHeartbeat or StartUpdateProperties |
 | candidate | 1 | `STEAMINVENTORY_INTERFACE_V003` | 11 | AddPromoItem, TriggerItemDrop, GrantPromoItems or a no-argument call |
@@ -67,6 +67,6 @@ Of these, called by the M4 games: 205; confirmed: 151; open: 54.
 | candidate | 1 | `SteamFriends018` | 36 | RequestUserInformation, HasFriend or another (Steam ID, 0) call |
 | candidate | 1 | `SteamUser021` | 1 | BLoggedOn, another no-argument bool, GetHSteamUser or others (one call) |
 | candidate | 1 | `SteamUser022` | 2 | GetSteamID |
-| candidate | 1 | `SteamUser023` | 12 | narrowed: GetVoiceOptimalSampleRate (experiment 26) |
+| candidate | 1 | `SteamUser023` | 12 | narrowed: GetVoiceOptimalSampleRate (experiment 26; no separating experiment, loop iteration 31) |
 | candidate | 1 | `SteamUtils010` | 11 | narrowed: IsAPICallCompleted (experiment 26) |
 | objects | 1 | `SteamClient019` | 38 | SteamInput001 objects; no page function |

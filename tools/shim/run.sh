@@ -35,6 +35,12 @@ ARGS=(arm --proxy "$(pwd -W 2>/dev/null || pwd)/target/debug/reborn_shim_observe
 ./target/debug/reborn-observe.exe "${ARGS[@]}" | head -3
 OUT=$(powershell -NoProfile -ExecutionPolicy Bypass -File "$HERE/dbwin.ps1" -Seconds "$CAPTURE" -Launch -AppId "$APP")
 echo "$OUT"
+# A game that loaded the official DLL instead of the proxy recorded nothing
+# (for example: armed from inside the Claude desktop app, whose registry is
+# virtualized). Such a run does not count.
+if echo "$OUT" | grep -q "SteamAPI_Init(): Loaded" && ! echo "$OUT" | grep -q "shim-observe"; then
+  echo "PROXY NOT LOADED: the game loaded the official steamclient64.dll; this run does not count"
+fi
 PID_=$(echo "$OUT" | grep -oE 'pid [0-9]+' | head -1 | cut -d' ' -f2)
 if [ -z "$PID_" ]; then
   echo "no S_API line seen"

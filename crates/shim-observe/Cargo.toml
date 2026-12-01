@@ -23,6 +23,7 @@ path = "src/main.rs"
 anyhow.workspace = true
 clap.workspace = true
 interprocess.workspace = true
+reborn-formats.workspace = true
 reborn-platform.workspace = true
 reborn-shim-protocol.workspace = true
 sha1.workspace = true

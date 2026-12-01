@@ -2,8 +2,11 @@
 //! the official client's objects are shaped (`docs/shim/objects.md`, step
 //! 3a). Positions not listed here end the process with a log line.
 
-use std::ffi::{c_char, c_void};
+use std::ffi::{CString, c_char, c_void};
+use std::path::Path;
 use std::sync::{Mutex, OnceLock};
+
+use reborn_formats::app_manifest;
 
 use crate::{log, not_implemented, session, text_arg};
 
@@ -118,6 +121,32 @@ extern "C" fn shutdown_if_all_pipes_closed(_this: *const Object) -> bool {
     true
 }
 
+/// `SetWarningMessageHook`, confirmed "(experiment 40, under A1 and A2)"
+/// at `SteamClient020` 34, `SteamClient021` 32 and `SteamClient023` 30
+/// (`meanings.md`, "`ISteamClient` warning hook" and experiment 40): the
+/// first call passes one of the game's own functions in `rdx` (an
+/// executable address outside `steamclient64`, W1 and W2), a later call
+/// passes NULL. The meaning is from Valve's public `ISteamClient` page
+/// (<https://partner.steamgames.com/doc/api/ISteamClient>), as read for
+/// that experiment: a function pointer, void, "Passing NULL unhooks".
+///
+/// Reborn's choice, not a recording: the hook (or NULL) is accepted,
+/// nothing is returned, nothing is stored and the hook is **never
+/// called**. The page says warnings go to the hook when running under a
+/// debugger and info messages only with `-debug_steamapi`; Reborn does
+/// not emulate that, the shim has no warning messages of its own, and no
+/// recording shows what a hook call would carry. The address is never
+/// read or logged. No shadow-mode entry: there is no result to compare
+/// (LOOP.md step 7). `SteamClient018` and `019` 34 are not confirmed
+/// (not in experiment 40) and stay stops. A separate function from
+/// `SteamUtils009`'s, so each position keeps its own provenance.
+extern "C" fn client_set_warning_message_hook(_this: *const Object, _hook: *const c_void) {}
+
+/// Position of `client_set_warning_message_hook` per version (experiment 40).
+const WARNING_HOOK_020: usize = 34;
+const WARNING_HOOK_021: usize = 32;
+const WARNING_HOOK_023: usize = 30;
+
 fn interface_or_stop(version: Option<&str>) -> *mut c_void {
     match version.and_then(interface_for) {
         Some(object) => {
@@ -165,6 +194,7 @@ fn client_020() -> &'static Built {
     OBJECT.get_or_init(|| {
         let mut table = client_table(stubs!("SteamClient020"), USER_INTERFACE_POSITIONS_020);
         add_close_calls(&mut table, 23);
+        table[WARNING_HOOK_020] = client_set_warning_message_hook as *const () as usize;
         Built::new(table)
     })
 }
@@ -174,6 +204,7 @@ fn client_021() -> &'static Built {
     OBJECT.get_or_init(|| {
         let mut table = client_table(stubs!("SteamClient021"), USER_INTERFACE_POSITIONS_021);
         add_close_calls(&mut table, 23);
+        table[WARNING_HOOK_021] = client_set_warning_message_hook as *const () as usize;
         Built::new(table)
     })
 }
@@ -183,6 +214,7 @@ fn client_023() -> &'static Built {
     OBJECT.get_or_init(|| {
         let mut table = client_table(stubs!("SteamClient023"), USER_INTERFACE_POSITIONS_023);
         add_close_calls(&mut table, 22);
+        table[WARNING_HOOK_023] = client_set_warning_message_hook as *const () as usize;
         Built::new(table)
     })
 }
@@ -530,14 +562,70 @@ extern "C" fn is_subscribed(_this: *const Object) -> u8 {
     }
 }
 
-/// Only position 0 is answered. Positions 7 (`BIsDlcInstalled` or
-/// `BIsSubscribedApp`), 6 and 4 are not confirmed as one meaning or not
-/// shadowed yet (ADR 0055 stage 2), and stay stubs that stop the game.
+/// Reborn's answer to `GetCurrentGameLanguage` for the game whose
+/// executable is `game_file` and whose app is `app_id`: the app manifest's
+/// `UserConfig` -> `language`, the language the official client starts the
+/// game in (`meanings.md`, experiment 41, assumption A3).
+///
+/// The manifest is the one of the library the executable lies in
+/// (`<library>/steamapps/appmanifest_<app_id>.acf`); its `appid` and its
+/// `installdir` must be the game's (`reborn_formats::app_manifest::
+/// game_language`). The result must be what experiment 41 recorded (L2):
+/// one name of lower-case letters `a`-`z` only. Anything else (no such
+/// library, no or another manifest, no language, a different shape) is an
+/// error with the reason: no recorded behaviour says what the official
+/// client answers then, so no language is made up. Manifests Reborn writes
+/// have an empty `UserConfig`, so a game Reborn installed has no answer
+/// until Reborn keeps a language setting itself.
+///
+/// The observation proxy's shadow entry (`crates/shim-observe`,
+/// `Shadow::GameLanguage`) takes the same steps; change both together.
+pub(crate) fn game_language(game_file: &Path, app_id: u32) -> Result<String, String> {
+    let language = app_manifest::game_language(game_file, app_id).map_err(|e| e.to_string())?;
+    if language.is_empty() || !language.bytes().all(|byte| byte.is_ascii_lowercase()) {
+        return Err("the manifest language is not one lower-case word".to_owned());
+    }
+    Ok(language)
+}
+
+/// `GetCurrentGameLanguage`, position 4, confirmed (experiment 41, under
+/// A1 and A3): a pointer to a NUL-terminated language name. The recorded
+/// result pointed into the official client's image and was the same in
+/// every call (a static text, `meanings.md`); Reborn's text is computed
+/// once per process ([`game_language`]) and kept for the process lifetime,
+/// so the pointer stays valid and the same. The function takes no
+/// arguments; the leftovers in `rdx`, `r8` and `r9` are not read. Without
+/// an answer the process stops with the reason.
+extern "C" fn current_game_language(_this: *const Object) -> *const c_char {
+    static LANGUAGE: OnceLock<Result<CString, String>> = OnceLock::new();
+    let Some(app_id) = session::get().map(|session| session.app_id) else {
+        not_implemented("STEAMAPPS_INTERFACE_VERSION008 position 4 without a session");
+    };
+    let language = LANGUAGE.get_or_init(|| {
+        let game_file = std::env::current_exe()
+            .map_err(|error| format!("the game's path is not known ({})", error.kind()))?;
+        let language = game_language(&game_file, app_id)?;
+        // `game_language` lets only `a`-`z` through, so there is no NUL.
+        CString::new(language).map_err(|_| "the language holds a NUL".to_owned())
+    });
+    match language {
+        Ok(language) => language.as_ptr(),
+        Err(why) => not_implemented(&format!(
+            "STEAMAPPS_INTERFACE_VERSION008 position 4 (GetCurrentGameLanguage): {why}"
+        )),
+    }
+}
+
+/// Positions 0 (`BIsSubscribed`) and 4 (`GetCurrentGameLanguage`) are
+/// answered. Positions 7 (`BIsDlcInstalled` or `BIsSubscribedApp`) and 6
+/// are not confirmed as one meaning (ADR 0055 stage 2), and stay stubs
+/// that stop the game.
 fn apps_008() -> &'static Built {
     static OBJECT: OnceLock<Built> = OnceLock::new();
     OBJECT.get_or_init(|| {
         let mut table = stubs!("STEAMAPPS_INTERFACE_VERSION008");
         table[0] = is_subscribed as *const () as usize;
+        table[4] = current_game_language as *const () as usize;
         Built::new(table)
     })
 }
@@ -692,6 +780,63 @@ mod tests {
                 release_steam_pipe as *const () as usize,
                 "{version}"
             );
+        }
+    }
+
+    #[test]
+    fn steam_clients_accept_the_warning_hook_and_never_call_it() {
+        static CALLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        // Any executable function of the "game"; the hook's arguments
+        // were never recorded, so this claims no shape.
+        extern "C" fn hook() {
+            CALLED.store(true, std::sync::atomic::Ordering::SeqCst);
+        }
+        for (version, position) in [
+            ("SteamClient020", 34),
+            ("SteamClient021", 32),
+            ("SteamClient023", 30),
+        ] {
+            assert_eq!(
+                slot_of(version, position),
+                client_set_warning_message_hook as *const () as usize,
+                "{version} {position}"
+            );
+            // SAFETY: the position holds `client_set_warning_message_hook`,
+            // with this signature.
+            let set: extern "C" fn(*const Object, *const c_void) =
+                unsafe { std::mem::transmute(slot_of(version, position)) };
+            let client = object(version).cast::<Object>().cast_const();
+            // A function first, then NULL, as recorded (experiment 40).
+            set(client, hook as *const () as *const c_void);
+            set(client, std::ptr::null());
+        }
+        assert!(!CALLED.load(std::sync::atomic::Ordering::SeqCst));
+    }
+
+    #[test]
+    fn client_warning_hook_is_only_at_the_confirmed_positions() {
+        let hook = client_set_warning_message_hook as *const () as usize;
+        for (version, confirmed) in [
+            ("SteamClient020", Some(34)),
+            ("SteamClient021", Some(32)),
+            ("SteamClient023", Some(30)),
+            ("SteamClient018", None),
+            ("SteamClient019", None),
+            ("SteamUtils009", None),
+            ("SteamUtils010", None),
+        ] {
+            for position in (0..SLOTS).filter(|&p| Some(p) != confirmed) {
+                assert_ne!(slot_of(version, position), hook, "{version} {position}");
+            }
+        }
+        for version in ["SteamClient020", "SteamClient021", "SteamClient023"] {
+            for position in 0..SLOTS {
+                assert_ne!(
+                    slot_of(version, position),
+                    set_warning_message_hook as *const () as usize,
+                    "{version} {position}: the SteamUtils009 function"
+                );
+            }
         }
     }
 
@@ -977,14 +1122,95 @@ mod tests {
     }
 
     #[test]
-    fn apps_008_answers_only_position_0() {
+    fn apps_008_answers_only_positions_0_and_4() {
         let subscribed = is_subscribed as *const () as usize;
+        let language = current_game_language as *const () as usize;
         assert_eq!(slot_of("STEAMAPPS_INTERFACE_VERSION008", 0), subscribed);
-        for position in 1..SLOTS {
+        assert_eq!(slot_of("STEAMAPPS_INTERFACE_VERSION008", 4), language);
+        for position in (1..SLOTS).filter(|&position| position != 4) {
             let slot = slot_of("STEAMAPPS_INTERFACE_VERSION008", position);
             assert_ne!(slot, subscribed, "position {position}");
+            assert_ne!(slot, language, "position {position}");
             assert_ne!(slot, 0, "position {position}");
         }
+    }
+
+    /// A library in the temp folder with one game, `Game` of app 588430,
+    /// whose manifest is `manifest`; returns the library and the path of
+    /// the game's executable (not created).
+    fn library_with(
+        name: &str,
+        manifest: Option<&str>,
+    ) -> (std::path::PathBuf, std::path::PathBuf) {
+        let library = std::env::temp_dir().join(format!(
+            "reborn-shim-language-{name}-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&library);
+        let game = library.join("steamapps").join("common").join("Game");
+        std::fs::create_dir_all(&game).unwrap();
+        if let Some(manifest) = manifest {
+            std::fs::write(
+                library.join("steamapps").join("appmanifest_588430.acf"),
+                manifest,
+            )
+            .unwrap();
+        }
+        (library, game.join("bin").join("game.exe"))
+    }
+
+    fn manifest(app_id: u32, install_dir: &str, user_config: &str) -> String {
+        format!(
+            "\"AppState\"\n{{\n\t\"appid\"\t\t\"{app_id}\"\n\t\"installdir\"\t\t\"{install_dir}\"\n\t\"UserConfig\"\n\t{{\n{user_config}\t}}\n}}\n"
+        )
+    }
+
+    #[test]
+    fn game_language_is_the_manifest_language() {
+        let text = manifest(588_430, "game", "\t\t\"language\"\t\t\"german\"\n");
+        let (library, exe) = library_with("ok", Some(&text));
+        assert_eq!(game_language(&exe, 588_430), Ok("german".to_owned()));
+        let _ = std::fs::remove_dir_all(library);
+    }
+
+    #[test]
+    fn game_language_is_never_made_up() {
+        let language = "\t\t\"language\"\t\t\"german\"\n";
+        let cases = [
+            ("none", Some(manifest(588_430, "Game", ""))),
+            ("other-app", Some(manifest(4_301_370, "Game", language))),
+            ("other-dir", Some(manifest(588_430, "Other", language))),
+            (
+                "list",
+                Some(manifest(
+                    588_430,
+                    "Game",
+                    "\t\t\"language\"\t\t\"english,german\"\n",
+                )),
+            ),
+            (
+                "upper",
+                Some(manifest(
+                    588_430,
+                    "Game",
+                    "\t\t\"language\"\t\t\"German\"\n",
+                )),
+            ),
+            ("broken", Some("\"AppState\"\n{\n".to_owned())),
+            ("missing", None),
+        ];
+        for (name, text) in cases {
+            let (library, exe) = library_with(name, text.as_deref());
+            assert!(game_language(&exe, 588_430).is_err(), "{name}");
+            let _ = std::fs::remove_dir_all(library);
+        }
+        let outside = std::env::temp_dir()
+            .join("reborn-shim-no-library")
+            .join("game.exe");
+        assert_eq!(
+            game_language(&outside, 588_430),
+            Err("the game does not lie below steamapps/common".to_owned())
+        );
     }
 
     #[test]

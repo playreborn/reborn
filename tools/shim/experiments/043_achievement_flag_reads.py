@@ -70,7 +70,7 @@ import re
 import sys
 import tempfile
 from collections import Counter
-from datetime import datetime  # noqa: F401  (for PLAN_COMMITTED)
+from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -92,7 +92,7 @@ ALLOWED_BEFORE = {
     CA: {(V13, 15)},
     OE: {(V12, 0), (V12, 14), (V12, 15)},
 }
-PLAN_COMMITTED = None  # set in a follow-up commit to the plan commit's local committer time
+PLAN_COMMITTED = datetime(2026, 12, 1, 3, 45, 13)  # commit b6a34c1 on loop/plan-24-userstats-reads (plan after review, local committer time)
 
 AFTER = re.compile(r"after r8->\[([0-9a-f]{8}) ([0-9a-f]{8}) ([0-9a-f]{8}) ([0-9a-f]{8})\]")
 MATCH, UNDECIDED, MISMATCH = "match", "not decided", "MISMATCH"

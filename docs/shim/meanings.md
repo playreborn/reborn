@@ -6826,7 +6826,10 @@ another start between runs A and B), each with its exact message line;
 each case that changes one check asserts the exact lines of the checks
 that fail or are not decided, and that no other check line does.
 
-**Plan time:** not set yet (`PLAN_COMMITTED = None`).
+**Plan time** (`PLAN_COMMITTED`, local committer time of the plan
+after review, as `run.sh` writes `starts.log`): 2026-12-01 03:45:13
+(commit `b6a34c1` on `loop/plan-24-userstats-reads`). A log started
+earlier is rejected.
 
 **Reading, fixed now:**
 

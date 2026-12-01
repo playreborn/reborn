@@ -12927,3 +12927,33 @@ log (ADR 0056 decision 3); `coverage.py` regenerated `coverage.md` and
 `gaps.md` (228 positions recorded with the games outside the M4 list,
 168 confirmed, 60 open; the M4 games alone unchanged at 205 and 158).
 No `status.json` change: no meaning is claimed.
+
+## Second round for The Thief (experiments 48 and 51, fixed before the runs)
+
+On 2026-12-01 (morning) The Thief, the Witch, the Toad, and the Mushroom.
+(2233770) has `StateFlags` 4; the update that kept it out of both
+experiments is done (the maintainer checked; no update was started by the
+agent). Both plans said only that the game is "not run this round". This
+addendum, committed before any run, fixes a second round with the plans'
+own predictions, scripts and readings, unchanged:
+
+- **Experiment 48, 022 part:** one run of 2233770 exactly as the plan's
+  steps (pre-run `StateFlags` check, `rebornd` started and signed in with
+  the stored login, status count 1 before and after, `run.sh 2233770 60`,
+  screenshot for dialogs, shutdown). The script is given the two 021 logs
+  of the first round (`observe-39144`, `observe-7888`, both after the plan
+  time) and the new 022 log. The reading for 021 stays as recorded; the
+  reading for 022 is the plan's for that version.
+- **Experiment 51, positions 10, 18, 26:** two runs of 2233770 as the
+  plan's steps (pre-run check, `run.sh` in the background, after-run
+  screenshot), at least one minute apart. The script is given the four
+  logs of the first round (Fallout Shelter `observe-24804`,
+  `observe-61784`; One's Own Exile `observe-51096`, `observe-57520`) and
+  the two new logs. The readings for 4, 17 and 23 stay as recorded.
+- Harmless dialogs of the official client (an information or controller
+  hint with only OK, Cancel or close) may now be closed by the agent
+  (maintainer, 2026-12-01; ADR 0070 being written); such a run does not
+  count. Agreements, payments, account or administrator prompts stay a
+  stop.
+- Order: experiment 48's run first (it needs `rebornd`), then `rebornd`
+  shut down, then experiment 51's two runs.

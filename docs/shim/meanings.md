@@ -11348,3 +11348,16 @@ experiment 52: match
   started (those entries need it); they are not evidence either way.
 - No `status.json` change: the three meanings were confirmed before this
   plan, and the plan claims no new meaning.
+
+**Decision (main session, ADR 0060):** answer mode in the proxy for
+`BatteryPower` (`SteamUtils010` 14) only (PR #93). `InputInit`
+(`SteamInput006` 0) stays shadow-only: `Init` has side effects, because
+once the proxy answers it the official client's input system is never
+initialised while the game keeps calling positions 3 (`RunFrame`) and 6.
+ADR 0046 makes the first answer-mode run itself an experiment, so
+`InputInit` waits for a planned answer-mode experiment that predicts the
+later calls of positions 3 and 6 look the same as with the official
+client. The on-battery branch of the battery answer was never compared
+with the official client (shadow mode ran on AC power only); this is
+accepted because the answer computes the live value from
+`GetSystemPowerStatus` at each call, not a constant.

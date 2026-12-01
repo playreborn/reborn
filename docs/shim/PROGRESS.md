@@ -40,9 +40,11 @@ first two rows are counts from [`coverage.md`](coverage.md).
   answer next to the real one and logs whether they match (ADR 0046).
 - **Answer mode in the proxy:** after shadow mode matched in three games
   (ADR 0046), the proxy gives the game Reborn's answer instead of
-  forwarding the call: `GetAppID` (`SteamUtils010` 9, experiment 4),
-  `GetCurrentBatteryPower` (`SteamUtils010` 14) and `SteamInput006`
-  `Init` (both since experiment 52). `GetCurrentGameLanguage` stays in
+  forwarding the call: `GetAppID` (`SteamUtils010` 9, experiment 4) and
+  `GetCurrentBatteryPower` (`SteamUtils010` 14, since experiment 52).
+  `SteamInput006` `Init` stays in shadow mode until a planned
+  answer-mode experiment, because answering it leaves the official
+  client's input system uninitialised; `GetCurrentGameLanguage` stays in
   shadow mode (two games so far).
 - **The autonomous loop:** an AI agent picks the next gap, plans an
   experiment before running anything, runs the games, checks the result

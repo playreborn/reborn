@@ -18,12 +18,15 @@ first, so the maintainer can read a day's work quickly and stop anything.
 
 ## Log
 
-- 2026-12-01: answer mode (branch `shim/answer-mode-input-battery`): the
-  proxy's `ANSWERS` now lists `SteamUtils010` 14 (`GetCurrentBatteryPower`)
-  and `SteamInput006` 0 (`Init`), after experiment 52 (PR #92) matched
-  them in shadow mode in 5 of 5 and 3 of 3 games; the OK decided by the
-  agent under ADR 0060. `GameLanguage` (two games), `SteamUtils009` 14
-  and the Steam ID stay shadow-only. No run.
+- 2026-12-01: answer mode (PR #93, branch
+  `shim/answer-mode-input-battery`): the proxy's `ANSWERS` now lists
+  `SteamUtils010` 14 (`GetCurrentBatteryPower`, live value), after
+  experiment 52 (PR #92) matched it in shadow mode in 5 of 5 games (on
+  AC power only); the OK decided by the main session under ADR 0060.
+  `SteamInput006` 0 (`Init`) stays shadow-only after the independent
+  review: it has side effects, so it waits for a planned answer-mode
+  experiment (decision recorded in `meanings.md`). `GameLanguage` (two
+  games), `SteamUtils009` 14 and the Steam ID stay shadow-only. No run.
 - 2026-12-01: experiment 52 (PR #92, shadow validation): match.
   `InputInit` (`SteamInput006` 0) matched in 3 of 3 games (Baldi's
   Basics, Chronigma, HoloCure) and `BatteryPower` (`SteamUtils010` 14,

@@ -76,7 +76,7 @@ Positions are listed in the order of their numbers.
 | `STEAMUGC_INTERFACE_VERSION016` | 1 | 67 | not known |
 | `STEAMUGC_INTERFACE_VERSION020` | 2 | 2 4 5 9 12 77 (VP); 74 (PP) | confirmed: 2 CreateQueryAllUGCRequest, 4 SendQueryUGCRequest, 5 GetQueryUGCResult, 9 GetQueryUGCPreviewURL, 12 GetQueryUGCStatistic; candidate: 77 narrowed: GetItemInstallInfo, GetItemDownloadInfo, GetItemState or another item-ID function returning false or 0 (experiment 26) |
 | `SteamUser020` | 5 | 2 12 (CC, OC); 2 (GR, DD, UB) | confirmed: 2 GetSteamID (experiment 38, under A1); candidate: 12 narrowed: GetVoiceOptimalSampleRate (experiment 18; no separating experiment, loop iteration 31) |
-| `SteamUser021` | 3 | 2 (BB, PL); 1 2 (HC) | candidate: 1 BLoggedOn, another no-argument bool, GetHSteamUser or others (one call), 2 GetSteamID |
+| `SteamUser021` | 3 | 2 (BB, PL); 1 2 (HC) | candidate: 1 BLoggedOn, another no-argument bool, GetHSteamUser or others (one call); confirmed: 2 GetSteamID (experiment 48, under A1) |
 | `SteamUser022` | 1 | 2 | candidate: 2 GetSteamID |
 | `SteamUser023` | 13 | 1 2 (BC, AC, OE, FS, PK, PP); 2 (CM, LS, PT, PY, CH, CA); 2 12 (VP) | candidate: 1 BLoggedOn, another no-argument bool or GetHSteamUser, 12 narrowed: GetVoiceOptimalSampleRate (experiment 26; no separating experiment, loop iteration 31); confirmed: 2 GetSteamID (experiment 38, under A1) |
 | `STEAMUSERSTATS_INTERFACE_VERSION011` | 3 | 0 4 6 10 12 (CC); 0 14 15 (OC); 0 (DD) | confirmed: 0 RequestCurrentStats, 10 StoreStats, 12 GetAchievementDisplayAttribute, 14 GetNumAchievements (experiment 32, under A1 and A3), 15 GetAchievementName (experiment 32); candidate: 4 SetStat, 6 GetAchievement, GetStat or GetGlobalStat |

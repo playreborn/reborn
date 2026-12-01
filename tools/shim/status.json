@@ -374,8 +374,8 @@
   },
   "SteamUser021": {
     "2": [
-      "candidate",
-      "GetSteamID"
+      "confirmed",
+      "GetSteamID (experiment 48, under A1)"
     ],
     "1": [
       "candidate",

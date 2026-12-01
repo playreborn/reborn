@@ -9585,6 +9585,99 @@ address, and stops the game at every other position. No proxy change: the
 shadow entries already exist, and answer mode in the proxy stays never
 (ADR 0046, 0063).
 
+**Result of experiment 48: match (021); 022 not run** (agent runs by the
+main session on 2026-12-01, after the plan time 2026-12-01 05:25:14 that
+the script holds, with binaries built from this plan's branch at
+`d6c1431`, the plan after review with the plan time set).
+
+- **Pre-run check for the 022 part:** `StateFlags` of The Thief, the
+  Witch, the Toad, and the Mushroom. (2233770) read `6`, so the 022 part
+  was skipped as the plan fixed: no update, download or verification was
+  started, and the reading for `SteamUser022` this round is "not run".
+- **`rebornd`:** its own instance, signed in with the stored login, no
+  prompt; the status check of step 4 printed `1` before and after each
+  run; none of the three lines of the per-run check (`connection to Steam
+  lost`, `signed out`, `reconnecting failed`) in its log; shut down after
+  the runs (step 6); `reborn-observe` not armed.
+- **Baldi's Basics Classic Remastered (1712830):** `observe-39144`
+  (05:27); `run.sh` showed "shadow session registered", the game loaded
+  the proxy and closed normally after the close request.
+- **HoloCure - Save the Fans! (2420510):** `observe-7888` (05:30); the
+  same.
+- No dialog on the screenshot after either run; each was deleted once
+  looked at. No input.
+
+Script output (`048_steam_id_021_022.py`, the two logs), as printed:
+
+```text
+The Thief, the Witch, the Toad, and the Mushroom.: no log given, SteamUser022 not run this round
+observe-39144.log (Baldi's Basics Classic Remastered) S: calls of position 2 {'SteamUser021': 1}
+observe-39144.log (Baldi's Basics Classic Remastered) A1: 1 calls of SteamUser021 #2 with a result line -> match
+observe-39144.log (Baldi's Basics Classic Remastered) R: 1 of 1 calls returned the address rdx held -> match
+observe-39144.log (Baldi's Basics Classic Remastered) B1: 1 of 1 calls with exactly one shadow line after the result on the same thread, 0 shadow lines without a call, 0 calls without a result line -> match
+observe-39144.log (Baldi's Basics Classic Remastered) C1: shadow notes {'match': 1} -> match
+observe-39144.log (Baldi's Basics Classic Remastered) A2: 1 callbacks 0x44d, 1 with payload size 24 -> match
+observe-39144.log (Baldi's Basics Classic Remastered) B2: 1 of 1 callbacks with exactly one bytes 12..20 line, 0 lines without a callback -> match
+observe-39144.log (Baldi's Basics Classic Remastered) C2: bytes 12..20 notes {'match': 1} -> match
+observe-39144.log (Baldi's Basics Classic Remastered) G: bytes 4..8 zero in 1 of 1 callbacks (0 without 24 logged bytes) -> match
+observe-39144.log (Baldi's Basics Classic Remastered) Z: bytes 20..24 per callback ['zero']; all equal: n/a (fewer than two)
+observe-39144.log (Baldi's Basics Classic Remastered): SteamUser part match, 0x44d part match
+observe-7888.log (HoloCure - Save the Fans!) S: calls of position 2 {'SteamUser021': 1}
+observe-7888.log (HoloCure - Save the Fans!) A1: 1 calls of SteamUser021 #2 with a result line -> match
+observe-7888.log (HoloCure - Save the Fans!) R: 1 of 1 calls returned the address rdx held -> match
+observe-7888.log (HoloCure - Save the Fans!) B1: 1 of 1 calls with exactly one shadow line after the result on the same thread, 0 shadow lines without a call, 0 calls without a result line -> match
+observe-7888.log (HoloCure - Save the Fans!) C1: shadow notes {'match': 1} -> match
+observe-7888.log (HoloCure - Save the Fans!) A2: 1 callbacks 0x44d, 1 with payload size 24 -> match
+observe-7888.log (HoloCure - Save the Fans!) B2: 1 of 1 callbacks with exactly one bytes 12..20 line, 0 lines without a callback -> match
+observe-7888.log (HoloCure - Save the Fans!) C2: bytes 12..20 notes {'match': 1} -> match
+observe-7888.log (HoloCure - Save the Fans!) G: bytes 4..8 zero in 1 of 1 callbacks (0 without 24 logged bytes) -> match
+observe-7888.log (HoloCure - Save the Fans!) Z: bytes 20..24 per callback ['zero']; all equal: n/a (fewer than two)
+observe-7888.log (HoloCure - Save the Fans!): SteamUser part match, 0x44d part match
+SteamUser part: match
+0x44d part: match
+experiment 48 (SteamUser022 not run): match
+SteamUser021 position 2: GetSteamID (experiment 48, under A1)
+SteamUser022 position 2: not run (experiment 48), stays candidate GetSteamID
+```
+
+**Reading, as fixed beforehand.**
+
+- **`SteamUser021`: match in both games.** No log was rejected, and
+  Baldi's Basics and HoloCure each have an accepted log whose SteamUser
+  part matched: the one call of position 2 per run returned the address
+  `rdx` held, and right after the return the 8 bytes there were the
+  account's Steam ID as `rebornd` has it from its own Valve session
+  (compared by SHA-256 only, ADR 0063, read as a little-endian 64-bit
+  number, assumption A2). **`SteamUser021` position 2 is confirmed as
+  "`GetSteamID` (experiment 48, under A1)"**: the 24 functions of the page
+  with a result in `rax` are ruled out by R with C1, the 7 without a
+  result only under A1 (*the 8 bytes at the address are what the call
+  wrote, not a Steam ID the game had already stored in that stack slot,
+  and `rax` is not left equal to `rdx` by a function without a result at
+  every call*), supported in these games by the call coming right after
+  the game got the `SteamUser` object and before any 0x44d.
+- **`SteamUser022`: not run.** The pre-run check read `StateFlags` `6`;
+  the version stays "candidate `GetSteamID`". A later round may run the
+  022 part alone with this plan once the official client has updated the
+  game and the check reads `4` (request in `digest.md`, "Waiting for the
+  maintainer").
+- **The 0x44d part: match in both games** (own verdict). Bytes 12..20 were
+  the account's own Steam ID and bytes 4..8 zero in Baldi's Basics and
+  HoloCure, two more games for experiment 38's 0x44d reading. It does not
+  change the reading of position 2. **Z:** bytes 20..24 zero in both.
+
+**LOOP step 7:** as ADR 0068 decided for this case ("`SteamUser021` and
+`022` position 2: a later run of experiment 38's plan on those versions,
+then the same answer"), the shim now hands out a `SteamUser021` object by
+text (Baldi's Basics asks for it at `SteamClient020` position 5,
+`objects.md` stage 3; every `SteamClient` getter position hands out by
+text) and answers only position 2 with `rebornd`'s `SteamId` (protocol
+0.6, no change), written as a little-endian 64-bit number to the address
+in `rdx`, returning that address; every other position stops the game
+(`crates/shim/src/objects.rs`, `user_021`). `SteamUser022` still has no
+object. No proxy change: the shadow entry for 021 already exists, and
+answer mode in the proxy stays never (ADR 0046, 0063).
+
 ## `SteamUser020` and `SteamUser023` position 12: no separating experiment (loop iteration 31)
 
 Gap rows `SteamUser020` 12 (2 games) and `SteamUser023` 12 (1 game), both

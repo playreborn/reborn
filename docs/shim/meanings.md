@@ -11270,3 +11270,81 @@ evidence.
 review, as `run.sh` writes `starts.log`): 2026-12-01 07:08:07 (commit
 `c4483ae` on `loop/plan-37-shadow-validation`). A log started earlier is
 rejected.
+
+**Result of experiment 52: match** (agent runs by the main session on
+2026-12-01 after the plan time 07:08:07, proxy built from the plan
+branch at `c4483ae`; no `rebornd`; logs recorded by `run.sh` with the
+default wait, no input, in the plan's order: `observe-64112` Baldi's
+Basics Classic Remastered (07:09), `observe-47744` Chronigma (07:12),
+`observe-58236` HoloCure - Save the Fans! (07:15), `observe-62324`
+Fallout Shelter (07:18), `observe-66708` Linsips (07:21); all five games
+loaded the proxy and closed normally after the close request; the
+screenshot after each run showed no dialog and was deleted). No game
+was skipped or stopped. Checked by the script (it prints only counts,
+kinds and match or mismatch):
+
+```text
+observe-64112.log (Baldi's Basics Classic Remastered) InputInit A: 1 logged calls of SteamInput006 0, 1 with a result line, 1 with exactly one shadow line after the result on the call's thread, 0 shadow lines without a call -> match
+observe-64112.log (Baldi's Basics Classic Remastered) InputInit B: shadow notes {'match': 1} -> match
+observe-64112.log (Baldi's Basics Classic Remastered) BatteryPower A: 81 logged calls of SteamUtils010 14, 81 with a result line, 81 with exactly one shadow line after the result on the call's thread, 0 shadow lines without a call -> match
+observe-64112.log (Baldi's Basics Classic Remastered) BatteryPower B: shadow notes {'match': 81} -> match
+observe-64112.log (Baldi's Basics Classic Remastered) S: other shadow notes: SteamUser021#2 {'no comparison': 1}
+observe-47744.log (Chronigma) InputInit A: 1 logged calls of SteamInput006 0, 1 with a result line, 1 with exactly one shadow line after the result on the call's thread, 0 shadow lines without a call -> match
+observe-47744.log (Chronigma) InputInit B: shadow notes {'match': 1} -> match
+observe-47744.log (Chronigma) BatteryPower A: 66 logged calls of SteamUtils010 14, 66 with a result line, 66 with exactly one shadow line after the result on the call's thread, 0 shadow lines without a call -> match
+observe-47744.log (Chronigma) BatteryPower B: shadow notes {'match': 66} -> match
+observe-47744.log (Chronigma) S: other shadow notes: SteamUser023#2 {'no comparison': 1}
+observe-58236.log (HoloCure - Save the Fans!) InputInit A: 1 logged calls of SteamInput006 0, 1 with a result line, 1 with exactly one shadow line after the result on the call's thread, 0 shadow lines without a call -> match
+observe-58236.log (HoloCure - Save the Fans!) InputInit B: shadow notes {'match': 1} -> match
+observe-58236.log (HoloCure - Save the Fans!) BatteryPower A: 50 logged calls of SteamUtils010 14, 50 with a result line, 50 with exactly one shadow line after the result on the call's thread, 0 shadow lines without a call -> match
+observe-58236.log (HoloCure - Save the Fans!) BatteryPower B: shadow notes {'match': 50} -> match
+observe-58236.log (HoloCure - Save the Fans!) S: other shadow notes: SteamUser021#2 {'no comparison': 1}
+observe-62324.log (Fallout Shelter) GameLanguage A: 1 logged calls of STEAMAPPS_INTERFACE_VERSION008 4, 1 with a result line, 1 with exactly one shadow line after the result on the call's thread, 0 shadow lines without a call -> match
+observe-62324.log (Fallout Shelter) GameLanguage B: shadow notes {'match': 1} -> match
+observe-62324.log (Fallout Shelter) BatteryPower A: 50 logged calls of SteamUtils010 14, 50 with a result line, 50 with exactly one shadow line after the result on the call's thread, 0 shadow lines without a call -> match
+observe-62324.log (Fallout Shelter) BatteryPower B: shadow notes {'match': 50} -> match
+observe-62324.log (Fallout Shelter) S: other shadow notes: SteamUser023#2 {'no comparison': 15}
+observe-66708.log (Linsips) GameLanguage A: 1 logged calls of STEAMAPPS_INTERFACE_VERSION008 4, 1 with a result line, 1 with exactly one shadow line after the result on the call's thread, 0 shadow lines without a call -> match
+observe-66708.log (Linsips) GameLanguage B: shadow notes {'match': 1} -> match
+observe-66708.log (Linsips) BatteryPower A: 114 logged calls of SteamUtils010 14, 114 with a result line, 114 with exactly one shadow line after the result on the call's thread, 0 shadow lines without a call -> match
+observe-66708.log (Linsips) BatteryPower B: shadow notes {'match': 114} -> match
+observe-66708.log (Linsips) S: other shadow notes: SteamUser023#2 {'no comparison': 2}
+InputInit (SteamInput006 0): matched in 3 of 3 games -> match
+InputInit: three-game condition met (LOOP.md step 7)
+GameLanguage (STEAMAPPS_INTERFACE_VERSION008 4): matched in 2 of 2 games -> match
+GameLanguage: three-game condition not met (2 games; only two callers recorded)
+BatteryPower (SteamUtils010 14): matched in 5 of 5 games -> match
+BatteryPower: three-game condition met (LOOP.md step 7)
+experiment 52: match
+```
+
+**Reading** (as fixed before the runs, per entry):
+
+- **`InputInit` (`SteamInput006` 0):** A and B match in Baldi's Basics,
+  Chronigma and HoloCure: matched in 3 of 3 games, so the three-game
+  condition of LOOP.md step 7 is met. Answer mode for it in the proxy
+  (`ANSWERS`, an answer function giving `INPUT_INIT_ANSWER`, with a
+  test) may follow as a **separate follow-up pull request** with its own
+  review pass (ADR 0051); the maintainer's OK that `ANSWERS` requires is
+  given there by the agent under ADR 0060 and recorded as such. Not part
+  of this pull request.
+- **`GameLanguage` (`STEAMAPPS_INTERFACE_VERSION008` 4):** A and B match
+  in Fallout Shelter and Linsips: matched in 2 of 2 games, two of three.
+  The condition is not met and the entry stays shadow-only, answer mode
+  off. A third caller has to be recorded first (ADR 0056 decision 3
+  allows extra recordings) and run with the same predictions under a
+  later plan; only then may the same kind of follow-up pull request
+  follow.
+- **`BatteryPower` (`SteamUtils010` 14):** A and B match in all five
+  games: the condition is met for `SteamUtils010` 14, for the case the
+  computer was in (on AC power both answers are 255; the script prints
+  no values). Answer mode for it is likewise only a separate follow-up,
+  which has to say whether a run on battery is needed first.
+  `SteamUtils009` 14 was not part of this plan and stays at one game.
+- **No mismatch, no "no comparison" note and no broken line shape** for
+  any of the three entries, so no shim answer is questioned. Survey S:
+  the only other shadow notes are "no comparison" notes of the
+  `SteamUser021`/`023` 2 entries, expected because `rebornd` was not
+  started (those entries need it); they are not evidence either way.
+- No `status.json` change: the three meanings were confirmed before this
+  plan, and the plan claims no new meaning.

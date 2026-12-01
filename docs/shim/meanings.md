@@ -12187,7 +12187,8 @@ recorded only as an observation): a second screenshot of HoloCure, taken
 about 10 s later (08:56:17), after the `first-screen no` line had
 already been written, showed the game's intro story picture and text as
 normal. The black frame was therefore most likely a fade between intro
-pictures. This does not change the line or the reading above.
+pictures. The second screenshot was deleted after looking at it
+(ADR 0044). This does not change the line or the reading above.
 
 **Notes for a later plan:** D's single-screenshot criterion is too
 strict for games with fading intros (HoloCure). A repeat should fix in

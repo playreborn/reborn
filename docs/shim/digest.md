@@ -15,9 +15,26 @@ first, so the maintainer can read a day's work quickly and stop anything.
   Then experiment 48's 022 part (`SteamUser022` position 2) and
   experiment 51 (`SteamUtils010` 10, 18, 26) can run. The
   agent starts no update, download or verification itself.
+- Please close the official client's dialog "Grab your controller!"
+  for Aperture Desk Job (1902490); the agent left it open (experiment 56
+  stopped there, nothing clicked).
+- Battle for Wesnoth (599390) was added and installed for experiment 56
+  but has no Steam API library in its folder; it can be uninstalled.
+- Note: Aperture Desk Job needs a controller to start, so it is
+  unsuitable for runs without input; later plans skip it.
 
 ## Log
 
+- 2026-12-01: experiment 56 (PR #99, branch
+  `loop/plan-41-language-third-caller`): no third caller, stopped.
+  Classic Marathon (added and installed, run once without input, ended
+  under ADR 0060 after not closing) calls `STEAMAPPS_INTERFACE_VERSION008`
+  18 only, not 4; recorded as extra entry `MA` in `games.json`. Battle
+  for Wesnoth dropped (no Steam API library); Aperture Desk Job stopped
+  the experiment with the official client's "Grab your controller!"
+  dialog at launch (left open); Jigsaw Puzzle Dreams and vivid/stasis not
+  run. `GetCurrentGameLanguage` stays shadow-only at two games. No
+  `rebornd`. Plan time 2026-12-01 09:56:49.
 - 2026-12-01: answer mode (PR #97, branch
   `loop/run-55-input-init-answer`): the proxy's `ANSWERS` now lists
   `SteamInput006` 0 (`Init`, true), with experiment 42's `READS` entry

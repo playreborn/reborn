@@ -18,6 +18,14 @@ first, so the maintainer can read a day's work quickly and stop anything.
 
 ## Log
 
+- 2026-12-01: second round for The Thief (PR #101, branch
+  `loop/round2-thief`; addendum committed 11:05:37, before the runs).
+  Experiment 51: match, `SteamUtils010` 18 confirmed as
+  `BOverlayNeedsPresent` (under A1 to A4), 10 and 26 narrowed, 17 loses
+  `BOverlayNeedsPresent`. Experiment 48's 022 part: not decided, the
+  updated game now calls `SteamUser023` position 2 (shadow match there,
+  already confirmed), so `SteamUser022` stays candidate; its only
+  recorded caller is The Thief's older reference run. No shim change.
 - 2026-12-01 (morning): the maintainer closed the "Grab your
   controller!" dialog, uninstalled Battle for Wesnoth, and The Thief
   now has `StateFlags` 4 (no update pending), so those three waiting

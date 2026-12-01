@@ -11078,3 +11078,273 @@ known; no candidate recorded in `status.json`.
   `SteamMatchMakingServers002` 10, a socket or P2P call after
   `SteamNetworking005` 7), or a game server that sets its rules before
   `SteamGameServer012` 7.
+
+## Shadow validation of entries below three games (experiment 52)
+
+LOOP.md step 7: "Answer mode only after shadow mode matched in three
+games." This plan checks, under a plan written before the runs, the
+shadow entries of the proxy (`crates/shim-observe/src/proxy.rs`,
+`SHADOWS`) that Reborn computes without `rebornd` and that have not
+matched in three games under a plan. No new meaning is claimed; the
+three meanings are confirmed already.
+
+### Where each shadow entry stands (2026-12-01, from this file)
+
+| Entry | Position | Matched under a plan | Needs `rebornd` |
+| --- | --- | --- | --- |
+| `AppId` | `SteamUtils010` 9 | 3 games (Linsips, Paper Lily, Chronigma); answer mode since 2026-11-21 | no |
+| `AppId` | `SteamUtils009` 9 | 1 game (Dark Deception, `observe-53604`, after experiment 15) | no |
+| `BatteryPower` | `SteamUtils010` 14 | no shadow result written up (experiment 10 confirmed the meaning) | no |
+| `BatteryPower` | `SteamUtils009` 14 | 1 game (Dark Deception, `observe-53604`) | no |
+| `InputInit` | `SteamInput006` 0 | none (PR #71) | no |
+| `GameLanguage` | `STEAMAPPS_INTERFACE_VERSION008` 4 | none (PR #73) | no: the proxy reads the app manifest itself |
+| `Subscribed` | `STEAMAPPS_INTERFACE_VERSION008` 0 | 3 games; the shim answers it | yes |
+| `PersonaName` | `SteamFriends017` 0 | 2 games (experiment 33) | yes |
+| `SteamId` | `SteamUser020`, `023` 2 | 3 games (experiment 38); the shim answers it | yes |
+| `SteamId` | `SteamUser021` 2 | 2 games (experiment 48); `022` none | yes |
+| `FileSize`, `FileRead` | `STEAMREMOTESTORAGE_INTERFACE_VERSION014` 15, 1 | 1 game (experiment 33) | yes |
+| `AchievementCount` | `STEAMUSERSTATS_INTERFACE_VERSION011`/`012` 14 | 2 games (experiment 35) | yes |
+| `AchievementName` | `STEAMUSERSTATS_INTERFACE_VERSION011`/`012` 15 | mismatch (experiment 35, the index finding) | yes |
+
+**Unplanned observations, not counted:** runs of earlier experiments
+were armed with `--app`, so the proxy also wrote shadow lines for these
+entries. `SteamInput006` 0 logged `shadow match` in Baldi's Basics
+(`observe-39144`) and HoloCure (`observe-7888`), both experiment 48
+runs; `STEAMAPPS_INTERFACE_VERSION008` 4 logged `shadow match` in two
+Fallout Shelter runs of experiment 51 (`observe-24804`, `observe-61784`);
+`SteamUtils010` and `009` 14 logged only `shadow match` in every local
+log that has such lines. None of these was predicted before the run, so
+none counts toward the three games; the script below rejects all of
+them by the plan time. They show only that the lines appear.
+
+**Third caller of `GetCurrentGameLanguage`:** Linsips (4301370) and
+Fallout Shelter (588430) are the only recorded callers of
+`STEAMAPPS_INTERFACE_VERSION008` 4 that are linked to a game
+(`coverage.md`, row `STEAMAPPS_INTERFACE_VERSION008`: "4 (LS, FS)");
+nine further local logs call it but are not linked to a game in
+`starts.log`, so they name no third game. This plan
+therefore runs two games for it, and `GameLanguage` cannot reach three
+games here.
+
+**`rebornd` is not needed:** `Shadow::InputInit` compares with the
+constant `INPUT_INIT_ANSWER` (1), `Shadow::GameLanguage` with
+`reborn_language`, which reads the app manifest of the game's library
+in the proxy (`reborn_formats::app_manifest::game_language`, the same
+steps as `crates/shim`'s `game_language`), and `Shadow::BatteryPower`
+with `GetSystemPowerStatus`. All three are compared on the game's
+thread in `describe_shadow` (`proxy.rs`); only the account-data entries
+go to `rebornd` (`ask`). `rebornd` is not started for this experiment;
+`reborn-observe arm --app` then says "No shadow session", and the
+account-data entries log `shadow: ...` notes, which the script counts
+in its survey line only.
+
+**`BatteryPower` (`SteamUtils010` 14) is checked as well:** all five
+games call it in every recorded run, so the same runs cover it at no
+extra start. On AC power both answers are 255, so a match there tests
+the AC case only (as noted for experiment 10).
+
+### Experiment 52 (planned 2026-12-01, before the runs)
+
+One agent run (ADR 0044) of each game with `tools/shim/run.sh <app id>`
+(default wait; `NOAPP` not set, so `run.sh` arms with `--app`, which
+shadow mode needs) and the proxy built from this plan's branch, at least
+one minute apart (ADR 0045), in the order Baldi's Basics Classic
+Remastered (1712830), Chronigma (4051150), HoloCure - Save the Fans!
+(2420510), Fallout Shelter (588430), Linsips (4301370): five runs, one
+per game (the sixth allowed run is left unused: there is no third
+`GetCurrentGameLanguage` caller). Each game to its first screen and
+closed by its normal close request; no input (ADR 0049 is not used); no
+client setting changed; the official client signed in to the test
+account (`run.sh` checks it); no `rebornd`. Then
+`python tools/shim/experiments/052_shadow_validation.py <logs>` with the
+logs `run.sh` named (`log observe-<pid>.log`), full paths: one per game
+that ran, none of a game skipped or stopped.
+
+**Pre-run check:** before any run, read `StateFlags` from
+`C:\Program Files (x86)\Steam\steamapps\appmanifest_<app id>.acf` for the
+five app IDs (`grep '"StateFlags"'`; only that line is looked at). Only
+a game at `4` is run; for any other value or no manifest, that game is
+skipped this round, the agent starts no update, download, installation
+or verification, and adds a plain request to let the official client
+update it under "Waiting for the maintainer" in `digest.md`. At plan
+time all five read `4`.
+
+**After each `run.sh`, before the next start:** a screenshot with
+`tools/shim/shot.ps1`, looked at for dialogs of the official client, the
+game or Windows, and deleted once looked at (ADR 0044).
+
+**Stop rule** (experiment 51's, unchanged): an update, a download or
+any dialog at a game's launch stops that game (the run does not count,
+nothing is accepted or clicked, the game is not started again this
+round); any dialog of the official client (a cloud conflict, an
+agreement, a purchase) stops the experiment, nothing accepted. No log
+of a stopped or skipped game is passed to the script; it then prints
+`<game>: no log given, not run this round`, and the overall line
+`experiment 52 (not run: <games>)`. A game that does not close within
+two minutes of the close request may be ended under ADR 0060; its log
+counts if the predictions can be read from it.
+
+**What the proxy logs** for a logged call `<n>` of a shadowed position,
+after `return <n> rax=...` on the game's thread: `shadow match: client
+<c>, Reborn <r>` or `shadow mismatch: ...` (InputInit, BatteryPower);
+`shadow match`, `shadow mismatch`, `shadow mismatch: the client's result
+is no text`, `shadow: no app ID given` or `shadow: no Reborn answer,
+<why>` (GameLanguage). The script keeps only the kind: match, mismatch,
+no comparison (`shadow:`), other.
+
+**Predictions** (per log; the script's labels), for the game's entry
+(`InputInit` in Baldi's Basics, Chronigma and HoloCure; `GameLanguage` in
+Fallout Shelter and Linsips) and for `BatteryPower` in all five:
+
+- **A:** the position is called at least once; every logged call has a
+  result line; every logged call has exactly one shadow line, on the
+  thread of its call line and after its result line; no shadow line of
+  the position without a call line.
+- **B:** every shadow note of the position is of kind match (at least
+  one note); zero mismatch, zero no comparison.
+- **S** (survey, no verdict): the kinds of the shadow notes of every
+  other position.
+
+An entry has **matched in a game** when A and B match in that game's
+log.
+
+**Reading, fixed beforehand:**
+
+- **`InputInit` matched in all three games:** the three-game condition
+  of LOOP.md step 7 is met for `SteamInput006` 0. Answer mode for it
+  may then be enabled in the proxy (`ANSWERS`, an answer function giving
+  `INPUT_INIT_ANSWER`, with a test), as a **separate follow-up pull
+  request** with its own review pass (ADR 0051); the maintainer's OK
+  that `ANSWERS` requires is given there by the agent under ADR 0060 and
+  recorded as such. Not part of this plan.
+- **`GameLanguage` matched in both games:** two of three; the condition
+  is not met and answer mode stays off. A third caller has to be
+  recorded first (ADR 0056 decision 3 allows extra recordings) and run
+  with the same predictions under a later plan; only then may the same
+  kind of follow-up pull request follow.
+- **`BatteryPower` matched in at least three games:** the condition is
+  met for `SteamUtils010` 14, for the case the computer was in (on AC
+  power: 255). Answer mode for it is likewise only a separate follow-up,
+  which has to say whether a run on battery is needed first.
+- **A shadow mismatch** (B fails with a mismatch note) in any game:
+  Reborn's answer differs from the official client's there. The
+  confirmed meaning stays (a different result does not change which
+  function it is), but the entry gets no answer mode, and the shim's
+  answer is questioned: for `InputInit` the unconditional `true` of
+  `crates/shim` (`input_init`), for `GameLanguage` assumption A3 of
+  experiment 41 (the manifest's `UserConfig` language is what the
+  client answers), for `BatteryPower` the power-status mapping. A
+  follow-up looks at that game's calls before anything else changes.
+  The values are not written here.
+- **No comparison or a broken line shape** (A fails, or B fails with
+  only no comparison or other notes): not evidence either way; the game
+  does not count as matched. `shadow: no app ID given` means the run was
+  not armed with `--app` (a setup error); `no Reborn answer, <why>` that
+  the proxy could not compute Reborn's answer (the reason is recorded,
+  never a path); a missing, doubled, misplaced or other-thread shadow
+  line is a proxy fault to fix in a follow-up, then rerun under a new
+  plan.
+- `experiment 52: match` needs A and B for every entry in all five logs.
+  A game not run gives `experiment 52 (not run: <games>)`; an entry then
+  reads "matched in k of n games", and the condition is judged on k.
+
+The script rejects a log given twice, a log `starts.log` does not tie to
+one of the five games, a second log of a game, and a log whose start is
+earlier than `PLAN_COMMITTED` (left `None` until the final plan commit,
+so every log is rejected until then). It prints only counts, kinds and
+match or mismatch, never a note's values, a text, an address or a
+register value. `--self-check` runs `main` on made-up logs and a made-up
+`starts.log` in a temporary folder (`LOCALAPPDATA` pointed there): 27
+cases with exact lines, among them plan time not set, a log given twice,
+a wrong game, a second log of a game, a log started too early, a log
+missing from `starts.log`, a missing shadow line, a mismatch note, two
+shadow lines, a shadow line on another thread or before the result, a
+call without a result, no call, a shadow line without a call, a no
+comparison note, the language's "no text" mismatch, a battery mismatch,
+games not run, and a check that no made-up value or text is printed.
+The parser was also tried, with a temporary plan time, on three of the
+unplanned logs named above (counts only); that is a tool check, not
+evidence.
+
+**Plan time** (`PLAN_COMMITTED`, local committer time of the plan after
+review, as `run.sh` writes `starts.log`): 2026-12-01 07:08:07 (commit
+`c4483ae` on `loop/plan-37-shadow-validation`). A log started earlier is
+rejected.
+
+**Result of experiment 52: match** (agent runs by the main session on
+2026-12-01 after the plan time 07:08:07, proxy built from the plan
+branch at `c4483ae`; no `rebornd`; logs recorded by `run.sh` with the
+default wait, no input, in the plan's order: `observe-64112` Baldi's
+Basics Classic Remastered (07:09), `observe-47744` Chronigma (07:12),
+`observe-58236` HoloCure - Save the Fans! (07:15), `observe-62324`
+Fallout Shelter (07:18), `observe-66708` Linsips (07:21); all five games
+loaded the proxy and closed normally after the close request; the
+screenshot after each run showed no dialog and was deleted). No game
+was skipped or stopped. Checked by the script (it prints only counts,
+kinds and match or mismatch):
+
+```text
+observe-64112.log (Baldi's Basics Classic Remastered) InputInit A: 1 logged calls of SteamInput006 0, 1 with a result line, 1 with exactly one shadow line after the result on the call's thread, 0 shadow lines without a call -> match
+observe-64112.log (Baldi's Basics Classic Remastered) InputInit B: shadow notes {'match': 1} -> match
+observe-64112.log (Baldi's Basics Classic Remastered) BatteryPower A: 81 logged calls of SteamUtils010 14, 81 with a result line, 81 with exactly one shadow line after the result on the call's thread, 0 shadow lines without a call -> match
+observe-64112.log (Baldi's Basics Classic Remastered) BatteryPower B: shadow notes {'match': 81} -> match
+observe-64112.log (Baldi's Basics Classic Remastered) S: other shadow notes: SteamUser021#2 {'no comparison': 1}
+observe-47744.log (Chronigma) InputInit A: 1 logged calls of SteamInput006 0, 1 with a result line, 1 with exactly one shadow line after the result on the call's thread, 0 shadow lines without a call -> match
+observe-47744.log (Chronigma) InputInit B: shadow notes {'match': 1} -> match
+observe-47744.log (Chronigma) BatteryPower A: 66 logged calls of SteamUtils010 14, 66 with a result line, 66 with exactly one shadow line after the result on the call's thread, 0 shadow lines without a call -> match
+observe-47744.log (Chronigma) BatteryPower B: shadow notes {'match': 66} -> match
+observe-47744.log (Chronigma) S: other shadow notes: SteamUser023#2 {'no comparison': 1}
+observe-58236.log (HoloCure - Save the Fans!) InputInit A: 1 logged calls of SteamInput006 0, 1 with a result line, 1 with exactly one shadow line after the result on the call's thread, 0 shadow lines without a call -> match
+observe-58236.log (HoloCure - Save the Fans!) InputInit B: shadow notes {'match': 1} -> match
+observe-58236.log (HoloCure - Save the Fans!) BatteryPower A: 50 logged calls of SteamUtils010 14, 50 with a result line, 50 with exactly one shadow line after the result on the call's thread, 0 shadow lines without a call -> match
+observe-58236.log (HoloCure - Save the Fans!) BatteryPower B: shadow notes {'match': 50} -> match
+observe-58236.log (HoloCure - Save the Fans!) S: other shadow notes: SteamUser021#2 {'no comparison': 1}
+observe-62324.log (Fallout Shelter) GameLanguage A: 1 logged calls of STEAMAPPS_INTERFACE_VERSION008 4, 1 with a result line, 1 with exactly one shadow line after the result on the call's thread, 0 shadow lines without a call -> match
+observe-62324.log (Fallout Shelter) GameLanguage B: shadow notes {'match': 1} -> match
+observe-62324.log (Fallout Shelter) BatteryPower A: 50 logged calls of SteamUtils010 14, 50 with a result line, 50 with exactly one shadow line after the result on the call's thread, 0 shadow lines without a call -> match
+observe-62324.log (Fallout Shelter) BatteryPower B: shadow notes {'match': 50} -> match
+observe-62324.log (Fallout Shelter) S: other shadow notes: SteamUser023#2 {'no comparison': 15}
+observe-66708.log (Linsips) GameLanguage A: 1 logged calls of STEAMAPPS_INTERFACE_VERSION008 4, 1 with a result line, 1 with exactly one shadow line after the result on the call's thread, 0 shadow lines without a call -> match
+observe-66708.log (Linsips) GameLanguage B: shadow notes {'match': 1} -> match
+observe-66708.log (Linsips) BatteryPower A: 114 logged calls of SteamUtils010 14, 114 with a result line, 114 with exactly one shadow line after the result on the call's thread, 0 shadow lines without a call -> match
+observe-66708.log (Linsips) BatteryPower B: shadow notes {'match': 114} -> match
+observe-66708.log (Linsips) S: other shadow notes: SteamUser023#2 {'no comparison': 2}
+InputInit (SteamInput006 0): matched in 3 of 3 games -> match
+InputInit: three-game condition met (LOOP.md step 7)
+GameLanguage (STEAMAPPS_INTERFACE_VERSION008 4): matched in 2 of 2 games -> match
+GameLanguage: three-game condition not met (2 games; only two callers recorded)
+BatteryPower (SteamUtils010 14): matched in 5 of 5 games -> match
+BatteryPower: three-game condition met (LOOP.md step 7)
+experiment 52: match
+```
+
+**Reading** (as fixed before the runs, per entry):
+
+- **`InputInit` (`SteamInput006` 0):** A and B match in Baldi's Basics,
+  Chronigma and HoloCure: matched in 3 of 3 games, so the three-game
+  condition of LOOP.md step 7 is met. Answer mode for it in the proxy
+  (`ANSWERS`, an answer function giving `INPUT_INIT_ANSWER`, with a
+  test) may follow as a **separate follow-up pull request** with its own
+  review pass (ADR 0051); the maintainer's OK that `ANSWERS` requires is
+  given there by the agent under ADR 0060 and recorded as such. Not part
+  of this pull request.
+- **`GameLanguage` (`STEAMAPPS_INTERFACE_VERSION008` 4):** A and B match
+  in Fallout Shelter and Linsips: matched in 2 of 2 games, two of three.
+  The condition is not met and the entry stays shadow-only, answer mode
+  off. A third caller has to be recorded first (ADR 0056 decision 3
+  allows extra recordings) and run with the same predictions under a
+  later plan; only then may the same kind of follow-up pull request
+  follow.
+- **`BatteryPower` (`SteamUtils010` 14):** A and B match in all five
+  games: the condition is met for `SteamUtils010` 14, for the case the
+  computer was in (on AC power both answers are 255; the script prints
+  no values). Answer mode for it is likewise only a separate follow-up,
+  which has to say whether a run on battery is needed first.
+  `SteamUtils009` 14 was not part of this plan and stays at one game.
+- **No mismatch, no "no comparison" note and no broken line shape** for
+  any of the three entries, so no shim answer is questioned. Survey S:
+  the only other shadow notes are "no comparison" notes of the
+  `SteamUser021`/`023` 2 entries, expected because `rebornd` was not
+  started (those entries need it); they are not evidence either way.
+- No `status.json` change: the three meanings were confirmed before this
+  plan, and the plan claims no new meaning.

@@ -66,4 +66,5 @@ it is accepted; a new ADR supersedes it instead.
 | [0058](0058-executable-check-and-narrow-stack-read.md) | An executable check and a narrow stack read for the proxy | Accepted |
 | [0059](0059-achievement-names-and-leaderboards-in-the-shim.md) | Achievement names and leaderboards in the shim | Accepted, amended by 0061 |
 | [0060](0060-maintainer-delegation-and-hung-games.md) | The maintainer's standing delegation, and games that do not close | Accepted |
-| [0061](0061-achievement-list-survey-in-the-shadow.md) | A set and index survey of the achievement-name shadow | Accepted |
+| [0061](0061-achievement-list-survey-in-the-shadow.md) | A set and index survey of the achievement-name shadow | Accepted, amended by 0062 |
+| [0062](0062-schema-positions-in-the-achievement-survey.md) | Schema stat ID and bit in the achievement survey | Accepted |

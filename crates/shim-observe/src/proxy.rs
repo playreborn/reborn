@@ -117,8 +117,11 @@
 //! completed the list: set counts, the same for the normalised forms, and
 //! the index mapping (`crate::daemon::AchievementSurvey`), or one
 //! `shadow survey: not surveyed, <why>` line (a skipped official answer, no
-//! Reborn list, a list longer than 50). Counts and indices only; the map
-//! stays in the local log (ADR 0061).
+//! Reborn list, a list longer than 50). ADR 0062 adds two more lines after
+//! the map: Reborn's schema stat ID and bit per index, and a summary (the
+//! number of stats, whether Reborn's order ascends by stat then bit), or
+//! one `shadow schema: not logged, <why>` line. Counts and indices only;
+//! the map and the schema pairs stay in the local log (ADR 0061, 0062).
 //!
 //! Answer mode (ADR 0046): for calls in `ANSWERS` (shadow mode matched in
 //! three games, maintainer's OK) and an app ID given by `reborn-observe arm

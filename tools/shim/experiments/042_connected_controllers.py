@@ -129,7 +129,7 @@ GAMES = {
 }
 ALL_ONES = (1 << 64) - 1
 AFTER = re.compile(r"after rdx->(?:\[([0-9a-f ]+)\]|not readable)")
-PLAN_COMMITTED = None  # set in a follow-up commit on loop/plan-23-input-controllers
+PLAN_COMMITTED = datetime(2026, 12, 1, 3, 10, 19)  # commit d52e0db on loop/plan-23-input-controllers (plan after review, local committer time)
 NO_PLAN = "plan time not set yet (PLAN_COMMITTED) -> MISMATCH"
 DUPLICATE = "the same log file was named more than once -> MISMATCH"
 USAGE = ("usage: python tools/shim/experiments/042_connected_controllers.py <log> <log> <log>\n"

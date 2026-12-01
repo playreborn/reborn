@@ -6769,6 +6769,11 @@ commit; `None` until then rejects every log); it needs one log per game.
 `--self-check` runs made-up logs (4 that must match, 17 that must not,
 the privacy and command-line checks).
 
+**Plan time:** 2026-12-01 03:10:19, the local committer time (as
+`run.sh` writes `starts.log`) of commit `d52e0db` on
+`loop/plan-23-input-controllers`, the plan after review;
+`PLAN_COMMITTED` holds it, and a log started earlier is rejected.
+
 **Reading, fixed beforehand:** all three logs match → position 6 is
 **narrowed to `GetConnectedControllers`, `BNewDataAvailable` or
 `GetSessionInputConfigurationSettings` (experiment 42)**, not confirmed;

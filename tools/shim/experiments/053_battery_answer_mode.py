@@ -141,7 +141,7 @@ REFERENCES = {
     FS: ("observe-62324.log", datetime(2026, 12, 1, 7, 18, 1)),
     LS: ("observe-66708.log", datetime(2026, 12, 1, 7, 20, 52)),
 }
-PLAN_COMMITTED = None  # set after review: local committer time of the final plan commit
+PLAN_COMMITTED = datetime(2026, 12, 1, 7, 58, 12)  # commit f156ed6 on loop/plan-38-battery-answer (plan after review, local committer time)
 WINDOW_MS = 10_000
 LOG_FIRST = 50
 AC_BYTE = 0xFF

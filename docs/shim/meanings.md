@@ -11626,5 +11626,7 @@ order, a call after the close, a reference missing or overwritten, and
 a mismatch with games not run; every case also checks that no made-up
 value is printed.
 
-**Plan time** (`PLAN_COMMITTED`): not set yet; set after review to the
-local committer time of the final plan commit.
+**Plan time** (`PLAN_COMMITTED`, local committer time of the plan after
+review, as `run.sh` writes `starts.log`): 2026-12-01 07:58:12 (commit
+`f156ed6` on `loop/plan-38-battery-answer`). A log started earlier is
+rejected.

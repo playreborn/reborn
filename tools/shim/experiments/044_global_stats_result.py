@@ -114,7 +114,8 @@ GAMES = {
     CM: ("Coin Maker Simulator Demo", 2),
     BC: ("Bongo Cat", 1),
 }
-PLAN_COMMITTED = None  # set in a follow-up commit to the final plan's local committer time
+# commit ab00d3b on loop/plan-27-userstats-37 (plan after review, local committer time)
+PLAN_COMMITTED = datetime(2026, 12, 1, 4, 40, 24)
 
 AFTER = re.compile(r"after r8->\[([0-9a-f]{8}) ([0-9a-f]{8}) ([0-9a-f]{8}) ([0-9a-f]{8})\]")
 MATCH, UNDECIDED, MISMATCH = "match", "not decided", "MISMATCH"

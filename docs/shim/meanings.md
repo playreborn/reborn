@@ -7361,6 +7361,10 @@ it, but B2 alone rules none of these five out.
 
 ### Experiment 44 (planned 2026-12-01, before the runs; loop iteration 27)
 
+Plan time: 2026-12-01 04:40:24 +0100 (local committer time of commit
+`ab00d3b` on `loop/plan-27-userstats-37`, the plan after review;
+`PLAN_COMMITTED` in the script). Logs started earlier are rejected.
+
 Three agent runs (ADR 0044) with `tools/shim/run.sh`, the proxy built
 from this plan's branch (with R1 and R2), in this order, each at least one
 minute after the previous start (ADR 0045): Coin Maker Simulator Demo

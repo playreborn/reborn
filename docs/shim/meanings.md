@@ -11630,3 +11630,95 @@ value is printed.
 review, as `run.sh` writes `starts.log`): 2026-12-01 07:58:12 (commit
 `f156ed6` on `loop/plan-38-battery-answer`). A log started earlier is
 rejected.
+
+**Result of experiment 53: match** (agent runs by the main session on
+2026-12-01 after the plan time 07:58:12, proxy built from the plan
+branch at `2dccd22`; no `rebornd`; no arm flag; logs recorded by
+`run.sh` with the default wait, no input, in the plan's order and with
+the plan's per-game steps: the power check printed `Online` before each
+run, `run.sh` ran in the background, the screenshot about 30 s after the
+`[S_API]` line was looked at and deleted, the after-run screenshot
+showed no dialog and was deleted, and the power check after the run went
+into the screens file: `observe-44876` Baldi's Basics Classic
+Remastered (08:00), `observe-73640` Chronigma (08:02), `observe-61684`
+HoloCure - Save the Fans! (08:05), `observe-48400` Fallout Shelter
+(08:08), `observe-41012` Linsips (08:11); all five closed normally after
+the close request). The screens file had `first-screen yes` and
+`power-after Online` for all five games. No game was skipped or
+stopped. Checked by the script (it prints only counts, labels and match
+or mismatch):
+
+```text
+observe-44876.log (Baldi's Basics Classic Remastered) A: 81 logged calls of SteamUtils010 14, 81 with one answered line on the call's thread, 81 with a result line, 81 answered between call and result, 81 with the AC power result byte, 0 answered lines without a call, 0 shadow lines, 0 other lines -> match
+observe-44876.log (Baldi's Basics Classic Remastered) B1: 36 other positions called in the first 10000 ms, 36 in the reference -> match
+observe-44876.log (Baldi's Basics Classic Remastered) B2: 36 positions in both, 0 with a count outside the tolerance -> match
+observe-44876.log (Baldi's Basics Classic Remastered) B3: first-call order before the first callback compared over 34 positions -> match
+observe-44876.log (Baldi's Basics Classic Remastered) C: last three calls the same as the reference's, 3 of 3 with a result line, log ends with the last result -> match
+observe-44876.log (Baldi's Basics Classic Remastered) D: first screen reached: yes -> match
+observe-44876.log (Baldi's Basics Classic Remastered) P: power after the run on AC
+observe-44876.log (Baldi's Basics Classic Remastered) S: positions after the window the same
+observe-44876.log (Baldi's Basics Classic Remastered): matched
+observe-73640.log (Chronigma) A: 66 logged calls of SteamUtils010 14, 66 with one answered line on the call's thread, 66 with a result line, 66 answered between call and result, 66 with the AC power result byte, 0 answered lines without a call, 0 shadow lines, 0 other lines -> match
+observe-73640.log (Chronigma) B1: 33 other positions called in the first 10000 ms, 33 in the reference -> match
+observe-73640.log (Chronigma) B2: 33 positions in both, 0 with a count outside the tolerance -> match
+observe-73640.log (Chronigma) B3: first-call order before the first callback compared over 30 positions -> match
+observe-73640.log (Chronigma) C: last three calls the same as the reference's, 3 of 3 with a result line, log ends with the last result -> match
+observe-73640.log (Chronigma) D: first screen reached: yes -> match
+observe-73640.log (Chronigma) P: power after the run on AC
+observe-73640.log (Chronigma) S: positions after the window the same
+observe-73640.log (Chronigma): matched
+observe-61684.log (HoloCure - Save the Fans!) A: 50 logged calls of SteamUtils010 14, 50 with one answered line on the call's thread, 50 with a result line, 50 answered between call and result, 50 with the AC power result byte, 0 answered lines without a call, 0 shadow lines, 0 other lines -> match
+observe-61684.log (HoloCure - Save the Fans!) B1: 16 other positions called in the first 10000 ms, 16 in the reference -> match
+observe-61684.log (HoloCure - Save the Fans!) B2: 16 positions in both, 0 with a count outside the tolerance -> match
+observe-61684.log (HoloCure - Save the Fans!) B3: first-call order before the first callback compared over 13 positions -> match
+observe-61684.log (HoloCure - Save the Fans!) C: last three calls the same as the reference's, 3 of 3 with a result line, log ends with the last result -> match
+observe-61684.log (HoloCure - Save the Fans!) D: first screen reached: yes -> match
+observe-61684.log (HoloCure - Save the Fans!) P: power after the run on AC
+observe-61684.log (HoloCure - Save the Fans!) S: positions after the window the same
+observe-61684.log (HoloCure - Save the Fans!): matched
+observe-48400.log (Fallout Shelter) A: 50 logged calls of SteamUtils010 14, 50 with one answered line on the call's thread, 50 with a result line, 50 answered between call and result, 50 with the AC power result byte, 0 answered lines without a call, 0 shadow lines, 0 other lines -> match
+observe-48400.log (Fallout Shelter) B1: 42 other positions called in the first 10000 ms, 42 in the reference -> match
+observe-48400.log (Fallout Shelter) B2: 42 positions in both, 0 with a count outside the tolerance -> match
+observe-48400.log (Fallout Shelter) B3: first-call order before the first callback compared over 32 positions -> match
+observe-48400.log (Fallout Shelter) C: last three calls the same as the reference's, 3 of 3 with a result line, log ends with the last result -> match
+observe-48400.log (Fallout Shelter) D: first screen reached: yes -> match
+observe-48400.log (Fallout Shelter) P: power after the run on AC
+observe-48400.log (Fallout Shelter) S: positions after the window the same
+observe-48400.log (Fallout Shelter): matched
+observe-41012.log (Linsips) A: 113 logged calls of SteamUtils010 14, 113 with one answered line on the call's thread, 113 with a result line, 113 answered between call and result, 113 with the AC power result byte, 0 answered lines without a call, 0 shadow lines, 0 other lines -> match
+observe-41012.log (Linsips) B1: 12 other positions called in the first 10000 ms, 12 in the reference -> match
+observe-41012.log (Linsips) B2: 12 positions in both, 0 with a count outside the tolerance -> match
+observe-41012.log (Linsips) B3: first-call order before the first callback compared over 8 positions -> match
+observe-41012.log (Linsips) C: last three calls the same as the reference's, 3 of 3 with a result line, log ends with the last result -> match
+observe-41012.log (Linsips) D: first screen reached: yes -> match
+observe-41012.log (Linsips) P: power after the run on AC
+observe-41012.log (Linsips) S: positions after the window the same
+observe-41012.log (Linsips): matched
+SteamUtils010 14 in answer mode: matched in 5 games, mismatch in 0, not decided in 0, not run in 0
+battery answer mode stays (SteamUtils010 14)
+experiment 53: match
+```
+
+**Reading** (as fixed before the runs): at least three games matched
+(all five) and none with a mismatch, so **battery answer mode stays**:
+`SteamUtils010` 14 is answered by Reborn in the proxy, tested for the
+AC-power case. With position 14 answered, every game reached its first
+screen, called the same other positions in its first 10 s with counts
+inside the tolerance and in the same first-call order before the first
+callback, and closed with the same three calls as its experiment 52
+reference. The on-battery branch stays uncompared (as recorded after
+experiment 52). No `status.json` change: the meaning was confirmed by
+experiment 10, and this plan claims no new meaning.
+
+**First screens seen** (from the screenshot about 30 s after `[S_API]`,
+no account data; recorded for later runs as the plan allows, not a
+reason to change this run's lines):
+
+- Baldi's Basics Classic Remastered (1712830): the game's title window
+  with Play, Website and Exit.
+- Chronigma (4051150): the main menu (Play Story, Settings, Credits,
+  Exit).
+- HoloCure - Save the Fans! (2420510): windowed intro story text.
+- Fallout Shelter (588430): the title screen with the enter-vault button
+  (German UI on the test computer: "Vault betreten").
+- Linsips (4301370): a windowed menu (Play, Options, Credits, Exit).

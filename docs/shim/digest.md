@@ -18,6 +18,15 @@ first, so the maintainer can read a day's work quickly and stop anything.
 
 ## Log
 
+- 2026-12-01: experiment 53 (PR #94, branch
+  `loop/plan-38-battery-answer`, first answer-mode run, ADR 0046):
+  match. `SteamUtils010` 14 (`GetCurrentBatteryPower`) answered by the
+  proxy in 5 of 5 games (Baldi's Basics, Chronigma, HoloCure, Fallout
+  Shelter, Linsips), all on AC power: every game reached its first
+  screen, made the same other calls as its experiment 52 reference and
+  closed normally. Battery answer mode stays; the on-battery branch
+  stays uncompared. Five runs, no input, no `rebornd`, no dialog. Plan
+  time 2026-12-01 07:58:12.
 - 2026-12-01: answer mode (PR #93, branch
   `shim/answer-mode-input-battery`): the proxy's `ANSWERS` now lists
   `SteamUtils010` 14 (`GetCurrentBatteryPower`, live value), after

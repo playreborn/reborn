@@ -98,7 +98,7 @@ GAMES = {
     AC: ("An Arcade Full of Cats", 1, {0, TARGET}),
     PK: ("A Park Full of Cats", 1, {0, TARGET}),
 }
-PLAN_COMMITTED = None  # set in a follow-up commit to the local committer time of the plan commit
+PLAN_COMMITTED = datetime(2026, 12, 1, 4, 39, 11)  # commit 9919f38 on loop/plan-28-userstats012-10 (the plan, local committer time)
 
 AFTER = re.compile(r"after r8->\[([0-9a-f]{8}) ([0-9a-f]{8}) ([0-9a-f]{8}) ([0-9a-f]{8})\]")
 MATCH, UNDECIDED, MISMATCH = "match", "not decided", "MISMATCH"

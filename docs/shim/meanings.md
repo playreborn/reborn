@@ -7404,14 +7404,18 @@ the calls of `…VERSION012` position 10, P6 those of 6):
 
 The script rejects a log given twice, a log `starts.log` does not tie to
 one of the three games (two logs for One's Own Exile, one for each cat
-game), and a log whose start is earlier than `PLAN_COMMITTED` (`None`,
-so every log is rejected, until the commit after the final plan text);
+game), and a log whose start is earlier than `PLAN_COMMITTED`;
 it prints only counts, yes/no and match / not decided / MISMATCH, never a
 name, a byte, an address or a register value. `--self-check` runs made-up
 logs and a made-up `starts.log` in a temporary `LOCALAPPDATA` through
 every check (23 cases, among them the duplicate, the wrong game, the
 too-early log, the unset plan time, today's "nothing unlocked" case, a
 reset seen and `--ready`), with exact expected lines.
+
+**Plan time:** 2026-12-01 04:39:11, the local committer time of commit
+9919f38 on `loop/plan-28-userstats012-10` (the plan); `PLAN_COMMITTED`
+holds it. If a review pass changes the plan text, the plan time moves to
+that commit.
 
 **Reading, fixed now:**
 

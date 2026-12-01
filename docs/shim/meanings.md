@@ -11835,10 +11835,11 @@ normal close request; no input (ADR 0049 is not used); no controller
 connected (as in experiments 42 and 52); no client setting changed; the
 official client signed in to the test account (`run.sh` checks it); no
 `rebornd` (as in the references). Then
-`python tools/shim/experiments/054_input_init_answer_mode.py --screens <scratch>/054-screens.txt <logs>`
+`python tools/shim/experiments/054_input_init_answer_mode.py --screens <scratch>/054-screens.txt --runlog <scratch>/054-run-<app id>.txt ... <logs>`
 from this plan's branch, with the logs `run.sh` named
-(`log observe-<pid>.log`), full paths: one per game that ran, none of a
-game skipped or stopped.
+(`log observe-<pid>.log`), full paths, and one `--runlog` per log (the
+saved `run.sh` output of that game's run, step 2 below): one per game
+that ran, none of a game skipped or stopped.
 
 **Before the first game** (`<scratch>` is the main session's scratch
 folder, outside the repository; the screens file is never committed):
@@ -11850,26 +11851,43 @@ folder, outside the repository; the screens file is never committed):
    below is started from that worktree (its `run.sh` is `main`'s).
 2. `./target/debug/reborn-observe.exe status` (in that worktree) says not
    armed.
-3. `<scratch>/054-screens.txt` does not exist yet (a file of an earlier
-   attempt is moved away, never reused).
+3. In this plan's checkout: `cargo build -p reborn-shim-observe`, so that
+   `target/debug/reborn-observe.exe` exists there; `--pre-run` runs its
+   `status` (it only reads the armed state, whichever build runs it).
+4. `<scratch>/054-screens.txt` and `<scratch>/054-run-<app id>.txt` do
+   not exist yet (files of an earlier attempt are moved away, never
+   reused).
 
 **Per game, in this order:**
 
 1. **Pre-run check (a script step; never skipped):**
    `python tools/shim/experiments/054_input_init_answer_mode.py --pre-run <app id> --screens <scratch>/054-screens.txt`
-   from this plan's branch. It reads only the `"StateFlags"` line of
+   from this plan's branch, run right before step 2. It first runs
+   `target/debug/reborn-observe.exe status` of this plan's checkout (the
+   repository root the script lives in) and refuses, writing nothing,
+   unless that exits 0 and prints `Not armed.` with no `Armed` line and
+   no `The value points to the proxy.` line (also when it cannot be
+   run): then no game is started until the cause is found (a session
+   left armed, or the build of step 3 above missing), and the check is
+   run again. Then it reads only the `"StateFlags"` line of
    `C:\Program Files (x86)\Steam\steamapps\appmanifest_<app id>.acf`,
-   appends `<app id> stateflags-before <value>` to the screens file and
-   prints `-> run` (exit 0) only for `4`. Anything else (another value,
-   no manifest, already checked this round, a game not in the plan): the
-   game is not started this round, the agent starts no update, download,
-   installation or verification, and adds a plain request to let the
-   official client update it under "Waiting for the maintainer" in
-   `digest.md`. At plan time all three read `4`. Experiment 53 missed
-   this check; here the script requires its line (R below), so a skipped
-   check leaves the game not decided.
-2. Only after `-> run`: `tools/shim/run.sh <app id>` from the run
-   worktree, started in the background.
+   appends `<app id> stateflags-before <value> <YYYY-MM-DD HH:MM:SS>`
+   (local time, the format and zone `run.sh` writes to `starts.log`) to
+   the screens file and prints `-> run` (exit 0) only for `4`. Anything
+   else (another value, no manifest, already checked this round, a game
+   not in the plan): the game is not started this round, the agent
+   starts no update, download, installation or verification, and adds a
+   plain request to let the official client update it under "Waiting for
+   the maintainer" in `digest.md`. At plan time all three read `4`.
+   Experiment 53 missed this check; here the script requires its line
+   and its time (R below), so a skipped or late check leaves the game
+   not decided.
+2. Only after `-> run`, from the run worktree, started in the
+   background with its output saved:
+   `tools/shim/run.sh <app id> > <scratch>/054-run-<app id>.txt 2>&1`.
+   The saved output is passed to the script with `--runlog` (G below)
+   and deleted after the evaluation (outside the repository, never
+   committed).
 3. Wait until `<Reborn data>/shim-observe/run-live.txt` has a line
    containing `[S_API]`, then about 30 seconds more (the game still runs
    then; see experiment 53).
@@ -11880,22 +11898,29 @@ folder, outside the repository; the screens file is never committed):
    the account; ADR 0044). No `[S_API]` line: no screenshot and no line
    (the game is then not decided).
 5. When `run.sh` has ended: the after-run screenshot (below), and the
-   `run.sh` output noted for the result (`exited after ~<n>s`, or one of
-   `game already gone before close request`, `STILL RUNNING`, `PROXY NOT
-   LOADED`).
+   `run.sh` output (in `<scratch>/054-run-<app id>.txt`) noted for the
+   result (`exited after ~<n>s`, or one of `game already gone before
+   close request`, `STILL RUNNING`, `PROXY NOT LOADED`).
 
 No power check: the battery answer was validated by experiment 53 and is
 not what this plan tests.
 
 **Screens file** (`--screens`): only lines of these two forms, at most
 one of each per game, app IDs of the three games only (anything else,
-also experiment 53's `power-after` lines, rejects the file and nothing is
-decided):
+also experiment 53's `power-after` lines and a `stateflags-before` line
+without its time or with an impossible time, rejects the file and nothing
+is decided):
 
 ```
-<app id> stateflags-before <value>   (written by --pre-run only)
+<app id> stateflags-before <value> <YYYY-MM-DD HH:MM:SS>   (written by --pre-run only)
 <app id> first-screen yes|no
 ```
+
+**`run.sh` outputs** (`--runlog`, one per log): each file must exist, be
+given once and have exactly one line `log observe-<pid>.log`, naming a log
+given on the command line that no other `--runlog` file names; anything
+else rejects the run and nothing is decided. Only that line and the line
+`game already gone before close request` are read.
 
 **Expected first screen** (ADR 0046: "it reaches the same screen"), as
 experiment 53's result recorded it from the screenshot about 30 s after
@@ -11963,14 +11988,24 @@ the script's labels):
 - **D (same screen):** the screens file has `<app id> first-screen yes`
   for the game (step 4 above). `no` is a mismatch; no line leaves the
   game not decided.
+- **G (normal close, from `run.sh`):** the game's `run.sh` output
+  (`--runlog`) has no line `game already gone before close request`.
+  Such a line is a mismatch for that game (it ended before `run.sh`
+  asked it to close, which C alone may not show); no `run.sh` output for
+  an accepted log leaves the game not decided unless another prediction
+  fails.
 - **R** (condition, not a prediction): the screens file has
-  `<app id> stateflags-before 4`, written by the pre-run step. Any other
-  value or no line leaves the game not decided, whatever A to E show.
+  `<app id> stateflags-before 4 <time>`, written by the pre-run step, and
+  that time lies between `PLAN_COMMITTED` and the game's start in
+  `starts.log` (`observelog.start_of` of its log; both bounds inclusive,
+  to the second, as `run.sh` writes it). Any other value, no line, a
+  check before the plan time or a check after the game's start (a late
+  `--pre-run`) leaves the game not decided, whatever A to G show.
 - **S** (survey, no verdict): positions called after the window in only
   one of the two logs.
 
-A game **matched** when A, B1, B2, B3, E1 to E4, C and D match and R
-holds.
+A game **matched** when A, B1, B2, B3, E1 to E4, C, G and D match and
+R holds.
 
 **Reading, fixed beforehand:**
 
@@ -11982,9 +12017,13 @@ holds.
   positions 3 and 6 as with the official client's `Init` (same counts,
   arguments, results and bytes at `rdx`), called the same other
   positions in its first 10 s in the same first-call order and closed
-  with the same three calls. If PR #75 is merged first, its identical
-  `READS` entry is kept once.
-- **Mismatch** in any accepted log (A, B1, B2, B3, E1 to E4, C or D
+  with the same three calls. The match covers runs without a controller
+  connected only (all runs of this plan): with a controller the game may
+  use the input system that the official client's `Init` would have set
+  up, which these runs do not test; answering `Init` with a controller
+  connected needs its own experiment before anything relies on it. If
+  PR #75 is merged first, its identical `READS` entry is kept once.
+- **Mismatch** in any accepted log (A, B1, B2, B3, E1 to E4, C, G or D
   fails while position 0 was answered and R holds): `InputInit` stays
   shadow-only; the run branch's `ANSWERS` entry is dropped (the draft
   pull request is closed). The difference is recorded here: which
@@ -12000,7 +12039,9 @@ holds.
   session was `--read-only`: a setup error, rerun); a log with calls of
   6 and no `after rdx` line (the proxy had no `READS` entry: a setup
   error, rerun); a missing or overwritten reference; a game for which R
-  does not hold, or with no D line and no other mismatch; or fewer than
+  does not hold (also a pre-run check before the plan time or after the
+  game's start), or with no D line or no `run.sh` output and no other
+  mismatch; or fewer than
   three games matched without a mismatch (games skipped or stopped). The
   missing games are then run under a new plan with the same predictions;
   until all three have matched, `InputInit` stays shadow-only.
@@ -12013,11 +12054,16 @@ then). It prints only counts, kinds, position labels and match or
 mismatch, never a register value, an address, a byte, a text or a
 result value; `--pre-run` prints only the `StateFlags` number. It also
 rejects the screens file when it is not given, missing, has a line of
-another form, names a game not in the plan or repeats a line.
+another form (also a `stateflags-before` line without its time or with an
+impossible time), names a game not in the plan or repeats a line, and the
+`run.sh` outputs when one is missing, given twice, names no log or more
+than one, names a log another one names, or names a log not given.
 `--self-check` runs `main` on made-up logs, made-up reference logs,
-made-up screens files and a made-up `starts.log`, and `--pre-run` on
-made-up manifests, in a temporary folder (`LOCALAPPDATA` and the manifest
-folder pointed there): 79 cases with exact lines, among them `Init`
+made-up screens files, made-up `run.sh` outputs and a made-up
+`starts.log`, and `--pre-run` on made-up manifests with a made-up
+`reborn-observe status` output and clock (reborn-observe is not run), in
+a temporary folder (`LOCALAPPDATA` and the manifest folder pointed
+there): 102 cases with exact lines, among them `Init`
 forwarded, an answered line on another thread or after the result, the
 result false, left-over upper bits of `rax` (match), a shadow line or
 another note as well, an answered line without a call, a call without a
@@ -12031,15 +12077,26 @@ note of 3, no `READS` entry (not decided); the B and C cases of
 experiment 53; a first screen not reached, no first-screen line (with
 and without another mismatch), the pre-run check not done, `StateFlags`
 not 4 or no manifest (with a first screen not reached: not decided),
+the pre-run check before the plan time, after the game's start (also
+one second after), exactly at the plan time and in the second of the
+game's start (match); a game gone before the close request (mismatch;
+with `StateFlags` not 4: not decided), no `run.sh` output (with and
+without another mismatch), each rejection of the `run.sh` outputs;
 each rejection of the screens file (also an experiment 53 power line),
 plan time not set, the log checks, a game not run, a reference missing
-or overwritten, a mismatch with a game not run; the pre-run step at 4,
-at 6, with no manifest, checked twice, for a game not in the plan, with
-no app ID and with no screens file, and its lines read back; and the
-command line. Every case of `main` also checks that no made-up value is
+or overwritten, a mismatch with a game not run; the pre-run step armed,
+with a status that could not be run, that points to the proxy or has no
+`Not armed.` line (each refused, nothing written), at 4, at 6, with no
+manifest, checked twice, for a game not in the plan, with no app ID and
+with no screens file, and its lines (with their times) read back; and
+the command line (also `--runlog`). Every case of `main` also checks that no made-up value is
 printed. A check that the self-check catches faults: with the true byte,
 the ready value, the tolerance, the byte kinds, the `rdx` kinds or the
-three-game rule changed, the self-check fails.
+three-game rule changed, the self-check fails; so it does with either
+bound of the pre-run time dropped or the start bound made strict, the
+`game already gone` rule or the missing-output rule dropped, the status
+check dropped or made to ignore the proxy line, or a `run.sh` output
+rejection dropped (nine changes, each caught).
 
 **Plan time** (`PLAN_COMMITTED`, local committer time of the plan after
 review, as `run.sh` writes `starts.log`): not set yet. A log started

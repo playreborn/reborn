@@ -67,38 +67,57 @@ experiment 52 log (reference):
      file (a screenshot about 30 s after the [S_API] line, compared with
      the game's first screen recorded in experiment 53's result, looked at
      and deleted). "no" is a mismatch; no line leaves the game not decided.
+  G  (normal close, from run.sh) the run.sh output of the game's run
+     (--runlog <file>: run.sh's output saved to a file; its line
+     "log observe-<pid>.log" ties it to the log) has no line "game already
+     gone before close request". Such a line is a mismatch (the game ended
+     before run.sh asked it to close); no run.sh output for an accepted log
+     leaves the game not decided unless another prediction fails.
   R  (condition, no prediction) the pre-run check of this script
-     (--pre-run) wrote "<app id> stateflags-before 4" into the screens file
-     before the run. Any other value or no line leaves the game not decided
-     whatever else it shows (experiment 53 missed this check; here it is a
-     step of the script, and its line is required).
+     (--pre-run) wrote "<app id> stateflags-before 4 <local time>" into the
+     screens file, and that time lies between PLAN_COMMITTED and the game's
+     start in starts.log (observelog.start_of of its log; both inclusive,
+     to the second, as run.sh writes it). Any other value, no line, or a
+     check before the plan commit or after the game's start (a late
+     --pre-run) leaves the game not decided whatever else it shows
+     (experiment 53 missed this check; here it is a step of the script,
+     and its line is required).
   S  (survey, no verdict) positions called only in one of the two logs
      after the window.
 
 The screens file (--screens <file>, outside the repository) has only these
 lines, at most one of each kind per game, app IDs of the three games only:
 
-  <app id> stateflags-before <value>   (written by --pre-run only)
-  <app id> first-screen yes|no         (written by the main session)
+  <app id> stateflags-before <value> <YYYY-MM-DD HH:MM:SS>   (--pre-run only)
+  <app id> first-screen yes|no                               (the main session)
 
-A missing file, a line of another form, an app ID not among the three or a
-second line of the same kind for a game rejects the file (nothing decided).
+A missing file, a line of another form (also a stateflags-before line
+without its time), an app ID not among the three or a second line of the
+same kind for a game rejects the file (nothing decided).
+
+Each --runlog file is the saved output of one run.sh run. It must exist,
+be given once and have exactly one line "log observe-<pid>.log", naming a
+log given on the command line that no other --runlog file names;
+anything else rejects the run (nothing decided).
 
 Tolerance as calibrated for experiment 53 (meanings.md); E1 and E3 were
 tried on the earlier normal logs of the three games against their
 experiment 52 reference before this plan (meanings.md, "Experiment 54").
 
 Reading (fixed in meanings.md before the runs): a game matched when A, B1,
-B2, B3, E1 to E4, C and D match and R holds. "experiment 54: match" needs
-all three games matched: InputInit answer mode may then be merged (a
-follow-up pull request with a review pass). A mismatch in any accepted log:
+B2, B3, E1 to E4, C, G and D match and R holds. "experiment 54: match"
+needs all three games matched: InputInit answer mode may then be merged (a
+follow-up pull request with a review pass). The match covers runs without
+a controller connected only (as all runs of this plan are); with a
+controller the game may use the input system Init would have set up,
+which these runs do not test. A mismatch in any accepted log:
 InputInit stays shadow-only (the run branch's ANSWERS entry is dropped) and
 the difference is recorded. A log in which position 0 shows a shadow line
 and no answered line ran without answer mode, and a log with calls of 6
 and no "after rdx" line ran without the READS entry (setup errors): that
 game is not decided, as is a missing or overwritten reference, R not
-holding or no D line. Fewer than three games matched without a mismatch:
-not decided.
+holding, no D line or no run.sh output (without another mismatch). Fewer
+than three games matched without a mismatch: not decided.
 
 Log checks (LOOP.md step 4): each log a different file, not a reference
 log, recorded by run.sh in starts.log (observelog.app_of) for one of the
@@ -112,21 +131,26 @@ value; only counts, kinds, position labels (Interface#position) and
 match/MISMATCH. --pre-run prints only the StateFlags number.
 
 Usage: python tools/shim/experiments/054_input_init_answer_mode.py --pre-run <app id> --screens <file>
-       python tools/shim/experiments/054_input_init_answer_mode.py --screens <file> <log> ... (up to three logs)
+       python tools/shim/experiments/054_input_init_answer_mode.py --screens <file> --runlog <file> ... <log> ... (up to three logs)
        python tools/shim/experiments/054_input_init_answer_mode.py --self-check
-(--pre-run reads only the "StateFlags" line of the game's app manifest,
-appends "<app id> stateflags-before <value>" to the screens file and exits
-0 only for 4; --self-check runs made-up logs, made-up reference logs,
-made-up screens files, made-up manifests and a made-up starts.log in a
-temporary folder, with LOCALAPPDATA pointed there, through every prediction
-and the log checks of main; no real log, screens file, manifest or
-starts.log is read)
+(--pre-run first runs target/debug/reborn-observe.exe status of the
+checkout this script lives in and refuses, writing nothing, unless it
+exits 0 and says "Not armed." without "Armed" or "points to the proxy";
+then it reads only the "StateFlags" line of the game's app manifest,
+appends "<app id> stateflags-before <value> <local time>" to the screens
+file and exits 0 only for 4; --self-check runs made-up logs, made-up
+reference logs, made-up screens files, made-up run.sh outputs, made-up
+manifests, a made-up status output and a made-up starts.log in a
+temporary folder, with LOCALAPPDATA pointed there, through every
+prediction and the log checks of main; no real log, screens file, run.sh
+output, manifest or starts.log is read and reborn-observe is not run)
 """
 import contextlib
 import io
 import math
 import os
 import re
+import subprocess
 import sys
 import tempfile
 from collections import Counter
@@ -171,7 +195,13 @@ AFTER = re.compile(r"^after rdx->(.*)$")
 BYTES = re.compile(r"^\[([0-9a-f]{8}) ([0-9a-f]{8}) ([0-9a-f]{8}) ([0-9a-f]{8})\]$")
 ANSWER_NOTE = "answered by Reborn, not forwarded"
 SCREEN_LINE = re.compile(r"^(\d+) first-screen (yes|no)$")
-STATE_LINE = re.compile(r"^(\d+) stateflags-before (\S+)$")
+STATE_LINE = re.compile(
+    r"^(\d+) stateflags-before (\S+) (\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})$")
+TIME_FORMAT = "%Y-%m-%d %H:%M:%S"  # run.sh's `date '+%F %T'` in starts.log (local time)
+RUNLOG_LOG = re.compile(r"^log (observe-\d+\.log)$")
+GONE = "game already gone before close request"
+# reborn-observe of the checkout this script lives in (its repository root).
+OBSERVE = Path(__file__).resolve().parents[3] / "target" / "debug" / "reborn-observe.exe"
 MANIFEST_STATE = re.compile(r'^\s*"StateFlags"\s+"(\d+)"\s*$')
 READY = "4"
 
@@ -431,8 +461,8 @@ def check_close(new, ref):
 # --- D and R: the screens file ------------------------------------------------
 
 def read_screens(path):
-    """({app: "yes"|"no"}, {app: StateFlags value}) from the screens file,
-    or None and why it is rejected."""
+    """({app: "yes"|"no"}, {app: (StateFlags value, time of the check)})
+    from the screens file, or None and why it is rejected."""
     if path is None:
         return None, "no screens file given (--screens)"
     if not Path(path).is_file():
@@ -452,8 +482,45 @@ def read_screens(path):
                 return None, f"screens file line {number} names a game not in the plan"
             if app in target:
                 return None, f"screens file line {number} repeats a line of that game"
-            target[app] = m.group(2)
+            if s:
+                target[app] = m.group(2)
+                continue
+            try:
+                at = datetime.strptime(m.group(3), TIME_FORMAT)
+            except ValueError:
+                return None, f"screens file line {number} is not of the planned form"
+            target[app] = (m.group(2), at)
     return (screens, states), None
+
+
+def read_runlogs(paths):
+    """({log name: True when run.sh said the game was already gone before
+    the close request}, None) from the saved run.sh outputs, or None and
+    why they are rejected. Only the "log observe-<pid>.log" lines and the
+    "game already gone" line are read."""
+    gone, seen = {}, set()
+    for number, path in enumerate(paths, 1):
+        if not path or not Path(path).is_file():
+            return None, f"run.sh output {number} missing"
+        resolved = Path(path).resolve()
+        if resolved in seen:
+            return None, f"run.sh output {number} was given twice"
+        seen.add(resolved)
+        names, said_gone = [], False
+        with open(path, encoding="utf-8", errors="replace") as f:
+            for raw in f:
+                text = raw.strip()
+                m = RUNLOG_LOG.match(text)
+                if m:
+                    names.append(m.group(1))
+                elif text == GONE:
+                    said_gone = True
+        if len(names) != 1:
+            return None, f"run.sh output {number} names no log or more than one"
+        if names[0] in gone:
+            return None, f"run.sh output {number} names a log another run.sh output names"
+        gone[names[0]] = said_gone
+    return gone, None
 
 
 def manifest_state(app):
@@ -471,10 +538,31 @@ def manifest_state(app):
     return "none"
 
 
-def pre_run(app_text, screens_file):
-    """The pre-run step: reads the game's StateFlags and appends
-    "<app id> stateflags-before <value>" to the screens file. True only
-    when it is 4 and the line was written: then the game may be run."""
+def observe_status():
+    """The output of `reborn-observe.exe status` of this checkout, or None
+    when it cannot be run or does not exit 0."""
+    try:
+        done = subprocess.run([str(OBSERVE), "status"], capture_output=True, text=True,
+                              timeout=60, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return done.stdout if done.returncode == 0 else None
+
+
+def says_not_armed(text):
+    """True when the status output says "Not armed." and nothing about a
+    session or the proxy (crates/shim-observe/src/main.rs, Command::Status)."""
+    lines = [raw.strip() for raw in (text or "").splitlines()]
+    return ("Not armed." in lines and not any(line.startswith("Armed") for line in lines)
+            and "The value points to the proxy." not in lines)
+
+
+def pre_run(app_text, screens_file, status=observe_status, now=datetime.now):
+    """The pre-run step: checks that reborn-observe says not armed, reads
+    the game's StateFlags and appends "<app id> stateflags-before <value>
+    <local time>" to the screens file. True only when it is 4 and the line
+    was written: then the game may be run. `status` and `now` are replaced
+    in the self-check only."""
     if not app_text or not app_text.isdigit() or int(app_text) not in GAMES:
         print(f"pre-run: {app_text} is not a game of this plan -> do not run")
         return False
@@ -486,14 +574,18 @@ def pre_run(app_text, screens_file):
     if path.exists():
         with open(path, encoding="utf-8", errors="replace") as f:
             for raw in f:
-                m = STATE_LINE.match(raw.strip())
-                if m and int(m.group(1)) == app:
+                if raw.split()[:2] == [str(app), "stateflags-before"]:
                     print(f"pre-run {app} ({GAMES[app]}): already checked this round, nothing "
                           "written -> do not run (a game is not started twice in a round)")
                     return False
+    if not says_not_armed(status()):
+        print(f"pre-run {app} ({GAMES[app]}): reborn-observe status does not say not armed (or "
+              "could not be run), nothing written -> do not run (build reborn-observe in this "
+              "checkout, or find out why a session is armed, then check again)")
+        return False
     state = manifest_state(app)
     with open(path, "a", encoding="utf-8") as f:
-        f.write(f"{app} stateflags-before {state}\n")
+        f.write(f"{app} stateflags-before {state} {now().strftime(TIME_FORMAT)}\n")
     if state == READY:
         print(f"pre-run {app} ({GAMES[app]}): StateFlags {state} -> run")
         return True
@@ -516,10 +608,12 @@ def reference_of(app):
     return path, None
 
 
-def check_game(path, app, screen, state):
-    """Prints A, B1, B2, B3, E1 to E4, C, D, R and S for one game (`screen`
-    and `state` from the screens file, None when it has no line); returns
-    "match", "mismatch" or "not decided"."""
+def check_game(path, app, screen, state, started, gone):
+    """Prints A, B1, B2, B3, E1 to E4, C, G, D, R and S for one game
+    (`screen` and `state` from the screens file, None when it has no line;
+    `started` the log's start in starts.log; `gone` from its run.sh output,
+    None when none was given); returns "match", "mismatch" or "not
+    decided"."""
     label = f"{Path(path).name} ({GAMES[app]})"
     ref_path, why = reference_of(app)
     if ref_path is None:
@@ -579,18 +673,30 @@ def check_game(path, app, screen, state):
     print(f"{label} C: last three calls {'the same as' if c['same'] else 'not the same as'} the "
           f"reference's, {c['results']} of 3 with a result line, log "
           f"{'ends' if c['ends'] else 'does not end'} with the last result -> {verdict(c['ok'])}")
+    if gone is None:
+        print(f"{label} G: no run.sh output given for this log (--runlog) -> not decided")
+    else:
+        print(f"{label} G: run.sh output {'says' if gone else 'does not say'} the game was "
+              f"already gone before the close request -> {verdict(not gone)}")
     if screen is None:
         print(f"{label} D: no first-screen line in the screens file -> not decided")
     else:
         print(f"{label} D: first screen reached: {screen} -> {verdict(screen == 'yes')}")
-    ready = state == READY
+    ready = False
     if state is None:
         print(f"{label} R: no stateflags-before line in the screens file (pre-run check not "
               "done) -> not decided")
-    elif ready:
-        print(f"{label} R: StateFlags 4 before the run")
-    else:
+    elif state[0] != READY:
         print(f"{label} R: StateFlags not 4 before the run -> not decided")
+    elif state[1] < PLAN_COMMITTED:
+        print(f"{label} R: StateFlags 4, but checked before the plan commit -> not decided")
+    elif state[1] > started:
+        print(f"{label} R: StateFlags 4, but checked after the game's start in starts.log "
+              "(a late pre-run check) -> not decided")
+    else:
+        ready = True
+        print(f"{label} R: StateFlags 4, checked after the plan commit and not after the game's "
+              "start")
     late = []
     if b["late_only_new"]:
         late.append(f"only in the answer-mode run: {', '.join(b['late_only_new'])}")
@@ -601,17 +707,21 @@ def check_game(path, app, screen, state):
         print(f"{label}: not decided (pre-run check)")
         return "not decided"
     differs = not (a["ok"] and b["b1"] and b["b2"] and b["b3"] and e1 and e2 and e3
-                   and e4["ok"] and c["ok"]) or screen == "no"
+                   and e4["ok"] and c["ok"]) or screen == "no" or gone is True
     if not differs and screen is None:
         print(f"{label}: not decided (first screen)")
+        return "not decided"
+    if not differs and gone is None:
+        print(f"{label}: not decided (run.sh output)")
         return "not decided"
     print(f"{label}: {'did not match' if differs else 'matched'}")
     return "mismatch" if differs else "match"
 
 
-def main(paths, screens_file=None):
-    """Checks the logs and the screens file; prints the verdicts and the
-    reading; returns True only for "experiment 54: match"."""
+def main(paths, screens_file=None, runlogs=()):
+    """Checks the logs, the screens file and the run.sh outputs; prints the
+    verdicts and the reading; returns True only for "experiment 54:
+    match"."""
     rejected = False
     if PLAN_COMMITTED is None:
         print("plan time not set yet (PLAN_COMMITTED) -> MISMATCH")
@@ -620,6 +730,15 @@ def main(paths, screens_file=None):
     if seen_by_eye is None:
         print(f"{why} -> MISMATCH")
         rejected = True
+    gone_of, why = read_runlogs(runlogs)
+    if gone_of is None:
+        print(f"{why} -> MISMATCH")
+        rejected = True
+    else:
+        given = {Path(path).name for path in paths}
+        for name in sorted(set(gone_of) - given):
+            print(f"a run.sh output names {name}, a log not given -> MISMATCH")
+            rejected = True
     references = {name for name, _ in REFERENCES.values()}
     accepted, seen = {app: [] for app in GAMES}, set()
     for path in paths:
@@ -657,7 +776,9 @@ def main(paths, screens_file=None):
     screens, states = seen_by_eye
     for app in GAMES:
         if accepted[app]:
-            outcome[app] = check_game(accepted[app][0], app, screens.get(app), states.get(app))
+            path = accepted[app][0]
+            outcome[app] = check_game(path, app, screens.get(app), states.get(app),
+                                      observelog.start_of(path), gone_of.get(Path(path).name))
         else:
             print(f"{GAMES[app]}: no log given, not run this round")
     matched = [app for app in outcome if outcome[app] == "match"]
@@ -684,6 +805,7 @@ def main(paths, screens_file=None):
 # --- self-check -------------------------------------------------------------
 
 ADDRESS = "0x7ff612340000"
+CHECKED = "2030-01-01 09:30:00"  # made-up pre-run time: after the plan time, before the starts
 ZERO_BYTES = "[00000000 00000000 00000000 00000000]"
 
 
@@ -800,22 +922,47 @@ def self_check():
                     record(app, game_log(answer=False), at=pinned.strftime("%Y-%m-%d %H:%M:%S"),
                            name=name)
 
-            def screens_file(screen=None, state=None, extra=(), drop=()):
-                """A made-up screens file: every game "4" and "yes", except
-                `screen`/`state` ({app: value}); `drop` leaves out lines
-                ((app, kind)); `extra` adds raw lines."""
+            def screens_file(screen=None, state=None, extra=(), drop=(), checked=None):
+                """A made-up screens file: every game "4" checked at
+                CHECKED and "yes", except `screen`/`state`/`checked`
+                ({app: value}); `drop` leaves out lines ((app, kind));
+                `extra` adds raw lines."""
                 screens_made[0] += 1
                 path = folder.parent / f"screens-{screens_made[0]}.txt"
                 lines = []
                 for app in GAMES:
                     if (app, "stateflags-before") not in drop:
-                        lines.append(f"{app} stateflags-before {(state or {}).get(app, READY)}")
+                        lines.append(f"{app} stateflags-before {(state or {}).get(app, READY)} "
+                                     f"{(checked or {}).get(app, CHECKED)}")
                     if (app, "first-screen") not in drop:
                         lines.append(f"{app} first-screen {(screen or {}).get(app, 'yes')}")
                 path.write_text("\n".join(lines + list(extra)) + "\n", encoding="utf-8")
                 return str(path)
 
             default_screens = screens_file()
+            runlogs_made = {}
+
+            def runlog(path, gone=False, names=None):
+                """A made-up run.sh output for the log at `path` (its "log"
+                line; `names` replaces it with these log names), with the
+                "game already gone" line when `gone`."""
+                names = [Path(path).name] if names is None else names
+                key = (Path(path).name, gone, tuple(names))
+                if key not in runlogs_made:
+                    out = folder.parent / f"run-{len(runlogs_made) + 1}.txt"
+                    lines = ["SteamClientDll64 made-up", "launched made-up",
+                             "[S_API] made-up 0x1234 pid 1234"]
+                    if gone:
+                        lines.append(GONE)
+                    lines.append("exited after ~5s")
+                    lines += [f"log {name}" for name in names]
+                    out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+                    runlogs_made[key] = str(out)
+                return runlogs_made[key]
+
+            def normal_runlogs(paths):
+                """One normal run.sh output per log name given."""
+                return [runlog(p) for p in {Path(p).name: p for p in paths}.values()]
 
             def judge(case, ok, lines):
                 print(f"self-check '{case}': -> {verdict(ok)}")
@@ -824,13 +971,16 @@ def self_check():
                     for printed in lines:
                         print(f"    | {printed}")
 
-            def expect(case, paths, final, exact, absent=(), screens=default_screens):
+            def expect(case, paths, final, exact, absent=(), screens=default_screens,
+                       runlogs=None):
                 """main's result must be `final`; every line of `exact` must
                 be printed, none of `absent`, and the MISMATCH lines printed
-                must be exactly the MISMATCH lines of `exact`."""
+                must be exactly the MISMATCH lines of `exact`. `runlogs`
+                None gives a normal run.sh output for every log."""
+                runlogs = normal_runlogs(paths) if runlogs is None else runlogs
                 buffer = io.StringIO()
                 with contextlib.redirect_stdout(buffer):
-                    got = main(paths, screens)
+                    got = main(paths, screens, runlogs)
                 lines = buffer.getvalue().splitlines()
                 missing = [want for want in exact if want not in lines]
                 unwanted = [x for x in lines if x in absent]
@@ -926,8 +1076,11 @@ def self_check():
                 e1_line(BB), e2_line(BB), e3_line(BB), e4_line(BB),
                 f"{n[BB]} ({GAMES[BB]}) C: last three calls the same as the reference's, 3 of 3 "
                 "with a result line, log ends with the last result -> match",
+                f"{n[BB]} ({GAMES[BB]}) G: run.sh output does not say the game was already gone "
+                "before the close request -> match",
                 f"{n[BB]} ({GAMES[BB]}) D: first screen reached: yes -> match",
-                f"{n[BB]} ({GAMES[BB]}) R: StateFlags 4 before the run",
+                f"{n[BB]} ({GAMES[BB]}) R: StateFlags 4, checked after the plan commit and not "
+                "after the game's start",
                 f"{n[BB]} ({GAMES[BB]}) S: positions after the window the same",
                 matched_line(BB, True), matched_line(CH, True), matched_line(HC, True),
                 summary(3, 0, 0, 0), merge_line, "experiment 54: match"])
@@ -966,9 +1119,11 @@ def self_check():
 
             # Each prediction in one log; the other logs good.
             def variant(case, app, lines, final, exact, counts=None, absent=(),
-                        screens=default_screens):
+                        screens=default_screens, gone=False, no_runlog=False):
                 path = record(app, lines)
                 paths = [path if a == app else good[a] for a in GAMES]
+                runlogs = [runlog(p, gone=gone and p == path) for p in paths
+                           if not (no_runlog and p == path)]
                 log = Path(path).name
                 m, d, u = counts or ((3, 0, 0) if final else (2, 1, 0))
                 if u:
@@ -977,7 +1132,8 @@ def self_check():
                     tail = ["experiment 54: match"] if final else ["experiment 54: MISMATCH"]
                 expect(case, paths, final and not u,
                        [line.replace("LOG", log) for line in exact] + [summary(m, d, u, 0)] + tail,
-                       absent=[line.replace("LOG", log) for line in absent], screens=screens)
+                       absent=[line.replace("LOG", log) for line in absent], screens=screens,
+                       runlogs=runlogs)
 
             def off(app):
                 return [f"mismatch in {GAMES[app]}: InputInit stays shadow-only (the run branch's "
@@ -1235,6 +1391,74 @@ def self_check():
                      f"{hc}: not decided (pre-run check)"], counts=(2, 0, 1),
                     absent=[f"{hc}: did not match"],
                     screens=screens_file(screen={HC: "no"}, state={HC: "1026"}))
+            variant("pre-run check before the plan time", HC, game_log(), True,
+                    [f"{hc} R: StateFlags 4, but checked before the plan commit -> not decided",
+                     f"{hc}: not decided (pre-run check)"], counts=(2, 0, 1),
+                    absent=[f"{hc}: matched"],
+                    screens=screens_file(checked={HC: "2030-01-01 08:59:59"}))
+            variant("pre-run check after the game's start (late)", HC, game_log(), True,
+                    [f"{hc} R: StateFlags 4, but checked after the game's start in starts.log (a "
+                     "late pre-run check) -> not decided", f"{hc}: not decided (pre-run check)"],
+                    counts=(2, 0, 1), absent=[f"{hc}: matched"],
+                    screens=screens_file(checked={HC: "2030-01-01 23:59:59"}))
+            variant("pre-run check exactly at the plan time", HC, game_log(), True,
+                    [f"{hc} R: StateFlags 4, checked after the plan commit and not after the "
+                     "game's start", f"{hc}: matched"],
+                    screens=screens_file(checked={HC: "2030-01-01 09:00:00"}))
+            def next_start(second):
+                """The start record() gives the next log (whole seconds,
+                as run.sh writes them), with `second` as its seconds."""
+                k = counter[0] + 1
+                return f"2030-01-01 {10 + k // 60:02d}:{k % 60:02d}:{second:02d}"
+
+            variant("pre-run check in the second of the game's start", HC, game_log(), True,
+                    [f"{hc} R: StateFlags 4, checked after the plan commit and not after the "
+                     "game's start", f"{hc}: matched"],
+                    screens=screens_file(checked={HC: next_start(0)}))
+            variant("pre-run check one second after the game's start", HC, game_log(), True,
+                    [f"{hc} R: StateFlags 4, but checked after the game's start in starts.log (a "
+                     "late pre-run check) -> not decided"], counts=(2, 0, 1),
+                    screens=screens_file(checked={HC: next_start(1)}))
+
+            # G: the run.sh output.
+            variant("game already gone before the close request", HC, game_log(), False,
+                    [f"{hc} G: run.sh output says the game was already gone before the close "
+                     "request -> MISMATCH", f"{hc}: did not match"] + off(HC), gone=True)
+            variant("game gone and StateFlags not 4", HC, game_log(), True,
+                    [f"{hc} G: run.sh output says the game was already gone before the close "
+                     "request -> MISMATCH", f"{hc}: not decided (pre-run check)"],
+                    counts=(2, 0, 1), gone=True, screens=screens_file(state={HC: "6"}))
+            variant("no run.sh output for a log", HC, game_log(), True,
+                    [f"{hc} G: no run.sh output given for this log (--runlog) -> not decided",
+                     f"{hc}: not decided (run.sh output)"], counts=(2, 0, 1),
+                    absent=[f"{hc}: matched", f"{hc}: did not match"], no_runlog=True)
+            variant("no run.sh output and a mismatch", HC,
+                    game_log(six=lambda i: frame_six(1000 + 100 * i, i, rax="0x1")
+                             if i == 7 else None), False,
+                    [e2_line(HC, zero=59, ok=False, log="LOG"),
+                     f"{hc} G: no run.sh output given for this log (--runlog) -> not decided",
+                     f"{hc}: did not match"] + off(HC), no_runlog=True)
+            for case, runlogs, why in [
+                ("run.sh output missing", [str(folder / "no-such-run.txt")],
+                 "run.sh output 1 missing"),
+                ("--runlog without a file", [""], "run.sh output 1 missing"),
+                ("run.sh output given twice", [runlog(good[BB]), runlog(good[BB])],
+                 "run.sh output 2 was given twice"),
+                ("run.sh output naming no log", [runlog(good[BB], names=[])],
+                 "run.sh output 1 names no log or more than one"),
+                ("run.sh output naming two logs",
+                 [runlog(good[BB], names=[n[BB], n[CH]])],
+                 "run.sh output 1 names no log or more than one"),
+                ("two run.sh outputs naming one log",
+                 [runlog(good[BB]), runlog(good[BB], gone=True)],
+                 "run.sh output 2 names a log another run.sh output names"),
+            ]:
+                expect(case, three_games, False, [f"{why} -> MISMATCH", rejected_line],
+                       runlogs=runlogs)
+            stray = record(CH, game_log())
+            expect("run.sh output of a log not given", three_games,
+                   False, [f"a run.sh output names {Path(stray).name}, a log not given -> MISMATCH",
+                           rejected_line], runlogs=normal_runlogs(three_games) + [runlog(stray)])
             for case, screens, why in [
                 ("no screens file given", None, "no screens file given (--screens)"),
                 ("screens file missing", str(folder / "no-such-screens.txt"),
@@ -1248,8 +1472,17 @@ def self_check():
                 ("screens line of a game not in the plan",
                  screens_file(extra=["588430 first-screen yes"]),
                  "screens file line 7 names a game not in the plan"),
-                ("screens line repeated", screens_file(extra=[f"{BB} stateflags-before 4"]),
+                ("screens line repeated",
+                 screens_file(extra=[f"{BB} stateflags-before 4 {CHECKED}"]),
                  "screens file line 7 repeats a line of that game"),
+                ("a stateflags line without its time (the earlier form)",
+                 screens_file(drop=[(BB, "stateflags-before")],
+                              extra=[f"{BB} stateflags-before 4"]),
+                 "screens file line 6 is not of the planned form"),
+                ("a stateflags line with an impossible time",
+                 screens_file(drop=[(BB, "stateflags-before")],
+                              extra=[f"{BB} stateflags-before 4 2030-13-01 09:30:00"]),
+                 "screens file line 6 is not of the planned form"),
             ]:
                 expect(case, three_games, False, [f"{why} -> MISMATCH", rejected_line],
                        screens=screens)
@@ -1295,11 +1528,19 @@ def self_check():
             (MANIFEST_DIR / f"appmanifest_{CH}.acf").write_text(
                 manifest.replace("{app}", str(CH)).replace("{state}", "6"), encoding="utf-8")
             pre = folder.parent / "pre-screens.txt"
+            # Made-up outputs of `reborn-observe status` (main.rs, Command::Status).
+            not_armed = "SteamClientDll64: C:\\made-up\\steamclient64.dll\nNot armed.\n"
+            armed = ("SteamClientDll64: C:\\made-up\\proxy.dll\nArmed; value before the session: "
+                     "C:\\made-up\\steamclient64.dll\nThe value points to the proxy.\n")
+            ticks = iter(range(10, 60))
 
-            def expect_pre(case, args, final, want_line, want_file):
+            def clock():
+                return datetime(2030, 1, 1, 9, next(ticks), 0)
+
+            def expect_pre(case, args, final, want_line, want_file, status=lambda: not_armed):
                 buffer = io.StringIO()
                 with contextlib.redirect_stdout(buffer):
-                    got = pre_run(*args)
+                    got = pre_run(*args, status=status, now=clock)
                 lines = buffer.getvalue().splitlines()
                 content = pre.read_text(encoding="utf-8") if pre.exists() else ""
                 ok = (got == final and lines == [want_line] and content == want_file
@@ -1309,18 +1550,31 @@ def self_check():
             skip = ("-> do not run: skip this game this round, start no update, download, "
                     "installation or verification, and add a request to let the official client "
                     "update it under \"Waiting for the maintainer\" in digest.md")
+            refused = ("reborn-observe status does not say not armed (or could not be run), "
+                       "nothing written -> do not run (build reborn-observe in this checkout, or "
+                       "find out why a session is armed, then check again)")
+            expect_pre("armed", (str(BB), str(pre)), False,
+                       f"pre-run {BB} ({GAMES[BB]}): {refused}", "", status=lambda: armed)
+            expect_pre("status could not be run", (str(BB), str(pre)), False,
+                       f"pre-run {BB} ({GAMES[BB]}): {refused}", "", status=lambda: None)
+            expect_pre("not armed but pointing to the proxy", (str(BB), str(pre)), False,
+                       f"pre-run {BB} ({GAMES[BB]}): {refused}", "",
+                       status=lambda: "Not armed.\nThe value points to the proxy.\n")
+            expect_pre("status without a not-armed line", (str(BB), str(pre)), False,
+                       f"pre-run {BB} ({GAMES[BB]}): {refused}", "",
+                       status=lambda: "SteamClientDll64: (not set)\n")
             expect_pre("StateFlags 4", (str(BB), str(pre)), True,
                        f"pre-run {BB} ({GAMES[BB]}): StateFlags 4 -> run",
-                       f"{BB} stateflags-before 4\n")
+                       f"{BB} stateflags-before 4 2030-01-01 09:10:00\n")
             expect_pre("StateFlags 6", (str(CH), str(pre)), False,
                        f"pre-run {CH} ({GAMES[CH]}): StateFlags 6 {skip}",
-                       f"{BB} stateflags-before 4\n{CH} stateflags-before 6\n")
+                       f"{BB} stateflags-before 4 2030-01-01 09:10:00\n"
+                       f"{CH} stateflags-before 6 2030-01-01 09:11:00\n")
+            full = (f"{BB} stateflags-before 4 2030-01-01 09:10:00\n"
+                    f"{CH} stateflags-before 6 2030-01-01 09:11:00\n"
+                    f"{HC} stateflags-before none 2030-01-01 09:12:00\n")
             expect_pre("no manifest", (str(HC), str(pre)), False,
-                       f"pre-run {HC} ({GAMES[HC]}): StateFlags none {skip}",
-                       f"{BB} stateflags-before 4\n{CH} stateflags-before 6\n"
-                       f"{HC} stateflags-before none\n")
-            full = (f"{BB} stateflags-before 4\n{CH} stateflags-before 6\n"
-                    f"{HC} stateflags-before none\n")
+                       f"pre-run {HC} ({GAMES[HC]}): StateFlags none {skip}", full)
             expect_pre("checked twice", (str(BB), str(pre)), False,
                        f"pre-run {BB} ({GAMES[BB]}): already checked this round, nothing written "
                        "-> do not run (a game is not started twice in a round)", full)
@@ -1336,8 +1590,13 @@ def self_check():
             with open(pre, "a", encoding="utf-8") as f:
                 f.write(f"{BB} first-screen yes\n")
             read, why = read_screens(str(pre))
-            judge("pre-run lines read back", read == ({BB: "yes"}, {BB: "4", CH: "6", HC: "none"})
+            judge("pre-run lines read back", read == (
+                {BB: "yes"}, {BB: ("4", datetime(2030, 1, 1, 9, 10)),
+                              CH: ("6", datetime(2030, 1, 1, 9, 11)),
+                              HC: ("none", datetime(2030, 1, 1, 9, 12))})
                   and why is None, [repr(read), repr(why)])
+            judge("status texts", says_not_armed(not_armed) and not says_not_armed(armed)
+                  and not says_not_armed(None) and not says_not_armed(""), [])
     finally:
         PLAN_COMMITTED, MANIFEST_DIR = saved_plan, saved_manifests
         if saved_env is None:
@@ -1351,22 +1610,26 @@ def self_check():
               parse(["--pre-run", "1712830", "--screens", "s.txt"]),
               parse(["--screens", "s.txt", "--pre-run", "1712830"]),
               parse(["--pre-run", "1712830", "--screens", "s.txt", "a.log"]),
-              parse(["--pre-run"])]
-    want = [(["a.log", "b.log"], "s.txt", None), (["a.log"], "s.txt", None),
-            (["a.log"], None, None), (["a.log"], None, None), (["a.log"], None, None),
-            ([], "s.txt", "1712830"), ([], "s.txt", "1712830"), (["a.log"], "s.txt", "1712830"),
-            ([], None, "")]
+              parse(["--pre-run"]),
+              parse(["--screens", "s.txt", "--runlog", "r1.txt", "a.log", "--runlog", "r2.txt"]),
+              parse(["a.log", "--runlog"])]
+    want = [(["a.log", "b.log"], "s.txt", None, []), (["a.log"], "s.txt", None, []),
+            (["a.log"], None, None, []), (["a.log"], None, None, []), (["a.log"], None, None, []),
+            ([], "s.txt", "1712830", []), ([], "s.txt", "1712830", []),
+            (["a.log"], "s.txt", "1712830", []), ([], None, "", []),
+            (["a.log"], "s.txt", None, ["r1.txt", "r2.txt"]), (["a.log"], None, None, [""])]
     judge("command line", parsed == want, [repr(parsed)])
     print("self-check:", "all cases as expected" if not failed else f"FAILED: {failed}")
     return not failed
 
 
 def parse(args):
-    """(logs, screens file, pre-run app ID) from the command line; the
-    screens file is the argument after --screens (None if --screens is not
-    given once), the app ID the argument after --pre-run (None without
-    --pre-run, "" when it has no argument)."""
-    logs, screens, given, app = [], None, 0, None
+    """(logs, screens file, pre-run app ID, run.sh outputs) from the
+    command line; the screens file is the argument after --screens (None
+    if --screens is not given once), the app ID the argument after
+    --pre-run (None without --pre-run, "" when it has no argument), each
+    run.sh output the argument after a --runlog ("" when it has none)."""
+    logs, screens, given, app, runlogs = [], None, 0, None, []
     rest = iter(args)
     for arg in rest:
         if arg == "--screens":
@@ -1374,9 +1637,11 @@ def parse(args):
             screens = next(rest, None)
         elif arg == "--pre-run":
             app = next(rest, "")
+        elif arg == "--runlog":
+            runlogs.append(next(rest, ""))
         else:
             logs.append(arg)
-    return logs, screens if given == 1 else None, app
+    return logs, screens if given == 1 else None, app, runlogs
 
 
 if __name__ == "__main__":
@@ -1384,9 +1649,9 @@ if __name__ == "__main__":
         sys.exit(0 if self_check() else 1)
     if not sys.argv[1:]:
         sys.exit(__doc__.split("\n\n")[0])
-    logs, screens, app = parse(sys.argv[1:])
+    logs, screens, app, runlogs = parse(sys.argv[1:])
     if app is not None:
-        if logs:
-            sys.exit("--pre-run takes no logs")
+        if logs or runlogs:
+            sys.exit("--pre-run takes no logs and no run.sh output")
         sys.exit(0 if pre_run(app, screens) else 1)
-    sys.exit(0 if main(logs, screens) else 1)
+    sys.exit(0 if main(logs, screens, runlogs) else 1)

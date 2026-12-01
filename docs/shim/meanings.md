@@ -7662,7 +7662,10 @@ the games do on their own; nothing is set, stored or reset by Reborn or
 the agent (red line 4). If a game's position 10 does reset its
 achievements, that is the game's own behaviour and is recorded as such.
 
-**Precondition, fixed now:** the runs are made only when
+**Precondition, fixed now:** before any run, pull request #78
+(experiment 43's READS entry for `…VERSION012` position 6) is merged into
+the checkout and the proxy is rebuilt from it. Besides that, the runs are
+made only when
 `python tools/shim/experiments/046_store_or_reset.py --ready <log>` says
 "ready: yes" on the newest One's Own Exile log with the READS entry (at
 least one call of 6 returned 1 with byte 0 = 1). On 2026-12-01 it says

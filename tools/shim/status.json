@@ -409,7 +409,7 @@
     ],
     "10": [
       "candidate",
-      "narrowed: StoreStats or ResetAllStats (experiment 13)"
+      "narrowed: StoreStats, ResetAllStats or GetTrophySpaceRequiredBeforeInstall (experiment 13, corrected by the experiment 46 plan)"
     ],
     "6": [
       "candidate",

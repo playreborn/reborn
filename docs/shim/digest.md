@@ -18,6 +18,12 @@ first, so the maintainer can read a day's work quickly and stop anything.
 
 ## Log
 
+- 2026-12-01: answer mode (branch `shim/answer-mode-input-battery`): the
+  proxy's `ANSWERS` now lists `SteamUtils010` 14 (`GetCurrentBatteryPower`)
+  and `SteamInput006` 0 (`Init`), after experiment 52 (PR #92) matched
+  them in shadow mode in 5 of 5 and 3 of 3 games; the OK decided by the
+  agent under ADR 0060. `GameLanguage` (two games), `SteamUtils009` 14
+  and the Steam ID stay shadow-only. No run.
 - 2026-12-01: loop iteration 36 (branch `loop/survey-36-single-rows`):
   survey of the remaining single-game "not known" rows, no run, no
   experiment (52 stays free). `SteamNetworking005` 7: candidate, narrowed

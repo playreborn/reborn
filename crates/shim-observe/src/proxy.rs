@@ -654,6 +654,20 @@ const ANSWERS: &[(&str, usize, Shadow)] = &[
     // `docs/shim/meanings.md`: shadow mode matched in three games; the
     // maintainer's OK on 2026-11-21 (experiment 4).
     ("SteamUtils010", 9, Shadow::AppId),
+    // `docs/shim/meanings.md`: confirmed `GetCurrentBatteryPower`
+    // (experiment 10); shadow mode matched in 5 of 5 games in experiment
+    // 52 (PR #92). The OK decided by the agent under the maintainer's
+    // delegation of 2026-11-23 (ADR 0060). All runs were on AC power
+    // (255); no run on battery first: Reborn's value comes from the same
+    // documented Windows call in both cases, and a wrong percent only
+    // changes a shown battery level, never account data. Only `010`:
+    // `SteamUtils009` 14 has matched in one game (Dark Deception).
+    ("SteamUtils010", 14, Shadow::BatteryPower),
+    // `docs/shim/meanings.md`: confirmed `Init` (experiment 13, part B);
+    // shadow mode matched in 3 of 3 games (Baldi's Basics, Chronigma,
+    // HoloCure) in experiment 52 (PR #92). The OK decided by the agent
+    // under the maintainer's delegation of 2026-11-23 (ADR 0060).
+    ("SteamInput006", 0, Shadow::InputInit),
 ];
 
 /// The app ID given for shadow and answer mode, read once from the file
@@ -676,6 +690,20 @@ extern "C" fn answer_app_id(_this: usize) -> u32 {
     given_app_id().unwrap_or(0)
 }
 
+/// Reborn's `GetCurrentBatteryPower` in answer mode: the same
+/// [`battery_power`] shadow mode compared (experiment 52), in place of the
+/// official client's function; the object in `rcx` is not needed.
+extern "C" fn answer_battery_power(_this: usize) -> u8 {
+    battery_power()
+}
+
+/// Reborn's `SteamInput006` `Init` in answer mode: [`INPUT_INIT_ANSWER`],
+/// as shadow mode compared it (experiment 52) and `crates/shim` answers it.
+/// The true/false argument in `rdx` is taken as a byte and not read.
+extern "C" fn answer_input_init(_this: usize, _call_run_frame_yourself: u8) -> u8 {
+    INPUT_INIT_ANSWER
+}
+
 /// The function that answers this call itself, if [`ANSWERS`] lists it and
 /// Reborn has the answer (ADR 0046).
 fn answer_for(interface: &str, slot: usize) -> Option<usize> {
@@ -684,8 +712,11 @@ fn answer_for(interface: &str, slot: usize) -> Option<usize> {
         .find(|&&(name, position, _)| name == interface && position == slot)?;
     match answer {
         Shadow::AppId => given_app_id().map(|_| answer_app_id as *const () as usize),
-        // Not in ANSWERS yet: shadow mode first (ADR 0046).
-        Shadow::BatteryPower | Shadow::InputInit | Shadow::GameLanguage => None,
+        Shadow::BatteryPower => Some(answer_battery_power as *const () as usize),
+        Shadow::InputInit => Some(answer_input_init as *const () as usize),
+        // Not in ANSWERS: shadow mode matched in two games only
+        // (experiment 52), fewer than ADR 0046's three.
+        Shadow::GameLanguage => None,
         // Ownership, the persona name, the Steam ID, cloud files and
         // achievements are never answered by the proxy (ADR 0046, 0055,
         // 0056, 0059, 0063).
@@ -3457,12 +3488,48 @@ mod tests {
     }
 
     #[test]
-    fn answer_mode_lists_only_get_app_id() {
-        // Without an app ID file next to the test binary there is no answer,
-        // so the call would be forwarded.
-        assert_eq!(answer_for("SteamUtils010", 14), None);
+    fn answer_mode_lists_app_id_battery_power_and_input_init() {
+        // Since experiment 52 (PR #92) Reborn answers these two itself, with
+        // the values shadow mode compared; no app ID is needed for them.
+        assert_eq!(
+            answer_for("SteamUtils010", 14),
+            Some(answer_battery_power as *const () as usize)
+        );
+        assert_eq!(
+            answer_for("SteamInput006", 0),
+            Some(answer_input_init as *const () as usize)
+        );
+        assert_eq!(answer_battery_power(0), battery_power());
+        assert_eq!(answer_input_init(0, 0), INPUT_INIT_ANSWER);
+        assert_eq!(answer_input_init(0, 1), INPUT_INIT_ANSWER);
+        // Shadowed but not answered: `SteamUtils009` (one game), the game's
+        // language (two games, experiment 52), the Steam ID (ADR 0063).
+        assert_eq!(answer_for("SteamUtils009", 14), None);
         assert_eq!(answer_for("SteamUtils009", 9), None);
+        assert_eq!(answer_for("STEAMAPPS_INTERFACE_VERSION008", 4), None);
+        for version in [
+            "SteamUser020",
+            "SteamUser021",
+            "SteamUser022",
+            "SteamUser023",
+        ] {
+            assert_eq!(answer_for(version, 2), None);
+        }
+        // Neither shadowed nor answered.
+        assert_eq!(answer_for("SteamInput006", 3), None);
         assert_eq!(answer_for("STEAMUSERSTATS_INTERFACE_VERSION011", 12), None);
+        // Exactly these entries, each one shadowed first.
+        assert_eq!(
+            ANSWERS
+                .iter()
+                .map(|&(name, position, _)| (name, position))
+                .collect::<Vec<_>>(),
+            [
+                ("SteamUtils010", 9),
+                ("SteamUtils010", 14),
+                ("SteamInput006", 0)
+            ]
+        );
         assert!(ANSWERS.iter().all(|&(name, position, _)| {
             SHADOWS.iter().any(|&(n, p, _)| n == name && p == position)
         }));
@@ -3488,7 +3555,11 @@ mod tests {
             "RunFrame has no result"
         );
         assert_eq!(shadow_for("SteamController008", 2), None);
-        assert_eq!(answer_for("SteamInput006", 0), None, "shadow mode first");
+        assert_eq!(
+            answer_for("SteamInput006", 0),
+            Some(answer_input_init as *const () as usize),
+            "answered since experiment 52"
+        );
         assert!(!Shadow::InputInit.is_account_data());
         assert_eq!(
             describe_shadow(0xffff_ff01, Shadow::InputInit, None),

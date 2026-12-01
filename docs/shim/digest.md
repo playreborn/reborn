@@ -13,6 +13,16 @@ first, so the maintainer can read a day's work quickly and stop anything.
 
 ## Log
 
+- 2026-12-01: experiment 47 **mixed** (PR #83, loop iteration 29): Cave
+  Crawlers `observe-66580`, Bongo Cat `observe-59980`.
+  `STEAMINVENTORY_INTERFACE_V003` 1 confirmed as `GetResultItems` (P1 to
+  P3, P5; under A8, A9 and AS) and 21 as `GetItemDefinitionIDs` (C2 to
+  C5; under A1 for Cave Crawlers and A3), each decided by its own checks
+  as the plan fixed. 6 with 4700/4701 (H3 in Cave Crawlers: no read by 1
+  or 3 after the 4700; B2, B3) and 11/13 (B1: 13 wrote no handle by the
+  plan's definition) mismatched and stay as they were. No shim answer:
+  both need an inventory request to Valve (account items, item
+  definitions). Now 165 of 220 (M4 alone: 155 of 205, 76 %).
 - 2026-12-01: experiment 46 plan review (PR #82, loop iteration 28):
   `STEAMUSERSTATS_INTERFACE_VERSION012` 10 corrected from the public page
   alone (no run) to "narrowed: StoreStats, ResetAllStats or

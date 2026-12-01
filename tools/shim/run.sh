@@ -33,7 +33,11 @@ ARGS=(arm --proxy "$(pwd -W 2>/dev/null || pwd)/target/debug/reborn_shim_observe
 [ -z "${NOAPP:-}" ] && ARGS+=(--app "$APP")
 [ -n "${PIDARG:-}" ] && ARGS+=(--pid "$PIDARG")
 ./target/debug/reborn-observe.exe "${ARGS[@]}" | head -3
-OUT=$(powershell -NoProfile -ExecutionPolicy Bypass -File "$HERE/dbwin.ps1" -Seconds "$CAPTURE" -Launch -AppId "$APP")
+# The capture is printed only after it ends; run-live.txt shows it while it
+# runs ("launched", S_API lines), for a game that waits at a dialog
+# (experiment 37's Outcore runs).
+echo "capture output while it runs: <Reborn data>/shim-observe/run-live.txt"
+OUT=$(powershell -NoProfile -ExecutionPolicy Bypass -File "$HERE/dbwin.ps1" -Seconds "$CAPTURE" -Launch -AppId "$APP" | tee "$D/run-live.txt")
 echo "$OUT"
 # A game that loaded the official DLL instead of the proxy recorded nothing
 # (for example: armed from inside the Claude desktop app, whose registry is

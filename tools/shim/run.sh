@@ -5,7 +5,11 @@
 #
 # Usage: tools/shim/run.sh <app id> [seconds after Steam loaded] [seconds to wait for Steam]
 # Environment: NOAPP=1 arms without --app (no shadow or answer mode);
-#              PIDARG=<pid> passes --pid (experiment 6 only).
+#              PIDARG=<pid> passes --pid (experiment 6 only);
+#              EXE=<image name> counts the first [S_API] process with this
+#              image name instead of the first [S_API] process, and writes
+#              an "image" line before the "log" line in starts.log
+#              (pick_pid.py; experiment 59).
 #
 # Limits (ADR 0045, 0052): at least 1 minute between starts, no daily cap;
 # the start log is shim-observe/starts.log in Reborn's data folder.
@@ -46,8 +50,18 @@ if echo "$OUT" | grep -q "SteamAPI_Init(): Loaded" && ! echo "$OUT" | grep -q "s
   echo "PROXY NOT LOADED: the game loaded the official steamclient64.dll; this run does not count"
 fi
 PID_=$(echo "$OUT" | grep -oE 'pid [0-9]+' | head -1 | cut -d' ' -f2)
+# A helper can load the Steam API before the game (experiment 58:
+# Satisfactory's stub, Cyberpunk 2077's launcher). With EXE set, the run
+# counts the first [S_API] process of that image name, read while it runs.
+IMG=""
+if [ -n "${EXE:-}" ] && [ -n "$PID_" ]; then
+  PICK=$(python -I "$HERE/pick_pid.py" "$D/run-live.txt" "$EXE")
+  echo "$PICK"
+  PID_=$(echo "$PICK" | tail -1 | sed -n 's/^chosen \([0-9][0-9]*\) .*$/\1/p')
+  IMG=$(echo "$PICK" | tail -1 | sed -n 's/^chosen [0-9][0-9]* //p')
+fi
 if [ -z "$PID_" ]; then
-  echo "no S_API line seen"
+  echo "no S_API line seen${EXE:+ of $EXE}"
   DIR=$(grep -m1 '"installdir"' "/c/Program Files (x86)/Steam/steamapps/appmanifest_$APP.acf" | cut -d'"' -f4)
   powershell -NoProfile -ExecutionPolicy Bypass -File "$HERE/shot.ps1" -Out "$D/nosapi-$APP.png" >/dev/null
   PIDS=$(powershell -NoProfile -Command "Get-Process | Where-Object { \$_.Path -like '*\\steamapps\\common\\$DIR\\*' } | ForEach-Object { \$_.Id }" | tr -d '\r')
@@ -74,4 +88,5 @@ for i in $(seq 1 24); do tasklist //FI "PID eq $PID_" //NH | grep -q "$PID_" || 
 tasklist //FI "PID eq $PID_" //NH | grep -q "$PID_" && echo "STILL RUNNING after 2 minutes; left as it is"
 ./target/debug/reborn-observe.exe disarm
 echo "log observe-$PID_.log"
+[ -n "$IMG" ] && echo "$(date '+%F %T') image $APP observe-$PID_.log $IMG" >> "$STARTS"
 echo "$(date '+%F %T') log $APP observe-$PID_.log" >> "$STARTS"

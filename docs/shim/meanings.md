@@ -14406,3 +14406,426 @@ alone 78 positions, 67 confirmed, 11 open. New with Sons Of The Forest:
 `STEAMAPPS_INTERFACE_VERSION008` 15, 23 and 26 and the interface
 version `STEAMTIMELINE_INTERFACE_V001` (0, 1 and 3), all "not known".
 No `status.json` change: no meaning is claimed.
+
+## Second wave of popular-game recordings (experiment 59)
+
+Experiment 58 left three popular games open (`popular-games.md`):
+Forza Horizon 5 stayed at its title screen, because the plan forbade the
+Start press that, by the agent's prior knowledge (not seen), continues
+into the save; Satisfactory stopped at its data-collection consent
+dialog, and its first `[S_API]` process was the stub
+`FactoryGameSteam.exe`, not the `-Shipping` executable; Cyberpunk 2077's
+first `[S_API]` process was its launcher `REDlauncher.exe`, and after
+the launcher's Play button `Cyberpunk2077.exe` crashed before it loaded
+the Steam API. Since then the maintainer has decided ADR 0072 (any
+in-game input that serves the shim, as the plan names it) and closed
+Satisfactory's consent dialog in person (`popular-games.md`, "Allowed by
+the maintainer"). This plan runs the three again. It is a **survey**: no
+meaning is claimed and nothing in `status.json` changes. Each game's row
+in `popular-games.md` is the written purpose ADR 0044 asks for.
+
+### Which games (2026-12-01)
+
+Local facts as in experiment 58 (app manifests and file names, read on
+2026-12-01; no anti-cheat named in any install folder or store page;
+store pages not read again). The `StateFlags` line is read again before
+each run.
+
+| Order | App | Name | Code | Counted executable (`EXE=`) | Other `[S_API]` process seen in experiment 58 | Allowed by the maintainer (`popular-games.md`) |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 1551360 | Forza Horizon 5 | FH | `ForzaHorizon5.exe` | none | Xbox sign-in (done in person), 3rd-party EULA |
+| 2 | 526870 | Satisfactory | SA | `FactoryGameSteam-Win64-Shipping.exe` | `FactoryGameSteam.exe` (the stub, first) | none needed; its consent dialog was closed by the maintainer in person, and the agent never answers it |
+| 3 | 1091500 | Cyberpunk 2077 | CP | `Cyberpunk2077.exe` | `REDlauncher.exe` (the launcher, first) | 3rd-party EULA |
+
+Order: Forza Horizon 5 first, because ADR 0072 was decided for it;
+Satisfactory second (no launcher, no input); Cyberpunk 2077 last,
+because it needs a start without the proxy first and may not get a run
+with the proxy at all. The codes are new in `games.json`.
+
+**Decisions** (by the agent under the maintainer's delegation of
+2026-11-23, ADR 0060, from ADR 0071 and 0072):
+
+- **Which log counts.** `run.sh` counts the process of the first
+  `[S_API]` line by default. This plan uses its new `EXE=<image name>`
+  (this pull request, `tools/shim/pick_pid.py`): after the capture,
+  `run.sh` reads the image name of every process the capture's lines
+  name (`tasklist /FO CSV`, which prints long names in full, unlike the
+  table format), counts the first one whose image name is the table's
+  executable (ignoring case), closes that one, and writes an
+  `image <app> observe-<pid>.log <image name>` line directly before its
+  `log` line in `starts.log`. The script accepts a log only if that
+  `image` line names the table's executable (`observelog.image_of`). If
+  no process of that name runs when the capture ends, `run.sh` prints
+  `no S_API line seen of <EXE>` and takes its no-`[S_API]` branch (it
+  closes every process of the game's folder and writes `log` lines
+  without an `image` line, which the script rejects): the run does not
+  count. Why this way: the image name is read by a tool, not judged by
+  the session during the run; the check that it matches is in the
+  script, so a helper's log cannot be counted by mistake; and the
+  default of `run.sh` stays as it is for every other plan. The process
+  must still run when the capture ends; Satisfactory's `-Shipping`
+  process did in experiment 58 (it ran until the close request), and
+  `Cyberpunk2077.exe` is checked by the start without the proxy below.
+  The same is used for Forza Horizon 5, whose only `[S_API]` process
+  was its executable, so that all three logs carry the same check.
+- **No game of the maintainer runs (fixed precondition).** The
+  maintainer plays on this computer (experiment 58's first Supermarket
+  Simulator run started while Forza Horizon 5 ran). Directly before
+  **every** start of this plan (each `run.sh` and the start without the
+  proxy), the main session runs, from Git Bash:
+
+  ```sh
+  powershell -NoProfile -Command "Get-Process | Where-Object { \$_.Path -like '*\\steamapps\\common\\*' } | ForEach-Object { \$_.Id.ToString() + ' ' + \$_.ProcessName }"
+  ```
+
+  It lists every process whose executable lies under a `steamapps\common`
+  folder of any library (tested on the planning day: it printed nothing
+  while no game ran). Only if it prints nothing is the game started. If
+  it prints a process, nothing is started and nothing is closed (a game
+  the agent did not start is never touched); the check is repeated
+  every 5 minutes, and the experiment waits. To keep the time between
+  the check and the launch short, the check is made only once the last
+  line of `starts.log` is at least 65 s old, so that `run.sh` does not
+  wait for its gap after the check. If a game the agent did not start
+  appears during a run (on a screenshot or in the check after the run),
+  the run still ends as planned, and the result records it.
+- **Forza Horizon 5: Start is pressed (ADR 0072).** The maintainer
+  allowed it in so many words ("Du darfst in forza auch auf spielen
+  klicken"). The run counts when the game is **past the title screen**
+  (defined in the reading below), not "at the main menu": the title
+  screen is the only menu experiment 58 saw before the game's world.
+  Its Xbox sign-in and EULA are allowed (`popular-games.md`); a new
+  sign-in, account, EULA, agreement or consent prompt is still a stop.
+  That the game may go online on its own after Start, with the
+  maintainer's Xbox account, is the game's doing (ADR 0071, ADR 0072
+  section 5); the agent never picks an online, multiplayer, co-op,
+  convoy, session or lobby option and never answers an invitation.
+- **Cyberpunk 2077: first a start without the proxy.** Experiment 58's
+  crash happened before `Cyberpunk2077.exe` loaded the Steam API, so
+  the proxy was most likely not involved, but that is not known. A
+  normal start through the official client with nothing armed (step 5
+  below) shows whether the game crashes regardless; the folder holds
+  files of installed mods (`mods`, `red4ext`,
+  `vortex.deployment.json`), and the agent changes no mod file. Only if
+  it does not crash is it run with the proxy. The start without the
+  proxy is a game start like any other (ADR 0052's 1-minute gap,
+  ADR 0044's 10 minutes); it writes no proxy log and nothing is given
+  to the script.
+- **Cyberpunk 2077's sign-in link is not a stop.** The launcher shows a
+  sign-in link beside its Play button (experiment 58: a link, no
+  prompt). Under ADR 0072 section 4, a sign-in or account link that the
+  agent does not click, with no prompt shown, is not a stop: it is
+  neither a prompt nor a signed-in state (ADR 0071 section 4, "Sign-in
+  states during a run"). The agent never clicks it. A window, dialog or
+  overlay that asks to sign in, create or link an account (even with a
+  "skip" or "later" button) is a stop.
+- **Mod files.** As in experiment 58: games are used as installed
+  (ADR 0071); a window of an installed mod or mod loader gets no input,
+  and a recording may contain calls that mods make; the result says so.
+- **Size.** Nothing is downloaded. A game whose `StateFlags` is not `4`
+  when its turn comes is not run this round.
+
+**ADRs.** ADR 0071 and 0072 (with 0044, 0045, 0049, 0052, 0060 and 0070)
+allow these runs with the test account and borrowed licences. ADR 0072
+is part of this pull request. `reborn-shim-protocol` does not change.
+
+### Experiment 59 (planned 2026-12-01, before the runs)
+
+**Steps for the main session** (in a normal terminal, not the desktop
+app; on this plan's branch at the commit that sets `PLAN_COMMITTED`,
+proxy built from it with `cargo build -p reborn-shim-observe`; no
+`rebornd`, which `NOAPP=1` does not need):
+
+1. Check: the official client runs and is signed in to the test account
+   (`run.sh` checks this again before each start with
+   `check_account.py`); `target/debug/reborn-observe.exe status` says
+   not armed.
+2. Before each start below: read the game's `StateFlags` line of its app
+   manifest (only that line; only `4` is run), wait until the last line
+   of `starts.log` is at least 65 s old (and, after step 5, until its
+   start is at least 65 s ago), then the fixed precondition above (no
+   process under `steamapps\common`).
+3. **Forza Horizon 5:**
+   1. Start `NOAPP=1 EXE=ForzaHorizon5.exe tools/shim/run.sh 1551360 300 150`
+      in the background. `run.sh` sends the close request after the
+      capture plus the wait, about **450 s** after the launch; with up to
+      two minutes to close, the run stays within ADR 0044's 10 minutes.
+   2. Screenshots with `tools/shim/shot.ps1`, timed from the `launched`
+      line in `run-live.txt`, at about **30, 45, 60, 75, 90, 105, 120
+      and 135 s** until one shows the title screen ("Enter: start
+      game"). Right after the first screenshot that shows it, and not
+      before 45 s, the agent presses Enter once:
+      `powershell -NoProfile -ExecutionPolicy Bypass -File tools/shim/key.ps1 -Image ForzaHorizon5.exe`.
+      If `key.ps1` prints `not sent` (another window is in front), the
+      agent tries again after the next screenshot of the list, at most
+      three tries in all; it never brings the window forward itself. If
+      no screenshot up to 135 s shows the title screen, or no try was
+      sent, nothing is pressed: "title screen not passed".
+   3. After the Start press at time T: screenshots at about **T+30,
+      T+60, T+120, T+180 and T+240 s** (only those before 420 s), the
+      **screen check** at about **435 s** after the launch (just before
+      the close request), and once more after `run.sh` ended. On a
+      screenshot from T+30 to T+240 that shows a screen of the game
+      which only informs and names a single key to continue (for
+      example news, a welcome-back notice or a "press Enter" prompt),
+      the agent presses Enter once with `key.ps1` (at most five such
+      presses in the run). Nothing else: no driving, no menu
+      navigation, no Escape, no choice of any kind. A screen that asks
+      for a choice (an online or solo session, a difficulty, a car, a
+      setting, a profile) is not answered.
+   4. Each screenshot is looked at for dialogs and the screen's state,
+      then deleted (ADR 0044). The result records per screenshot only a
+      short description ("studio intro", "title screen", "loading
+      screen", "game world with HUD", "game menu", "notice of the game:
+      <kind>", "dialog of the official client: <kind>"); nothing shown
+      on it, such as an account, player or gamertag name or other
+      players' names, goes into the repository, a log line or a
+      message.
+4. **Satisfactory:**
+   1. Start `NOAPP=1 EXE=FactoryGameSteam-Win64-Shipping.exe tools/shim/run.sh 526870 120 90`
+      in the background (close request about **210 s** after the
+      launch).
+   2. Screenshots at about **30 s** and **60 s**, the **menu check** at
+      about **195 s**, and once more after `run.sh` ended; looked at and
+      deleted as in 3.4.
+   3. Input: **none**. Experiment 58 reached the main menu without any.
+5. **Cyberpunk 2077, start without the proxy** (`reborn-observe status`
+   is read right before and must say not armed):
+   1. Start it as `dbwin.ps1` does, without arming:
+      `powershell -NoProfile -Command "Start-Process 'steam://rungameid/1091500'"`;
+      note the time L. Nothing is written to `starts.log` (the start
+      does not go through `run.sh`); the next start keeps the gap by
+      waiting at least 65 s after L, checked by the session (step 2).
+   2. Screenshots at about **L+30, L+45, L+60, L+75 and L+90 s** until
+      one shows the launcher with its Play button. Right after it, the
+      agent clicks the launcher's Play button once (`click.ps1`, full
+      size coordinates; time P). Nothing else in the launcher; the
+      sign-in link is not clicked. If the launcher shows a prompt
+      (sign-in, account, agreement, consent, mod or settings question)
+      or never shows by L+90 s, nothing is clicked; the start is closed
+      as in 5.4, Cyberpunk 2077 is not run with the proxy this round,
+      and a prompt is a stop as in the stop rules.
+   3. From P on, every 5 s up to **P+120 s**:
+      `tasklist /FI "IMAGENAME eq Cyberpunk2077.exe" /FO CSV /NH` (the
+      process ID only). Screenshots at about **P+30, P+60 and P+120 s**.
+      At P+120 s, the Application Error events since L:
+      `powershell -NoProfile -Command "Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error'; Id=1000; StartTime=(Get-Date '<L>')} -ErrorAction SilentlyContinue | Where-Object { \$_.Properties[0].Value -eq 'Cyberpunk2077.exe' } | ForEach-Object { \$_.TimeCreated.ToString('HH:mm:ss') }"`
+      (only the times are printed; on the planning day the first field
+      of these events was checked to be the faulting executable's name,
+      and experiment 58's crash showed as one at 12:37:21). No input in
+      the game.
+   4. At P+120 s (or as soon as no process of the game runs any more):
+      a normal close request to every process under the game's folder
+      (`taskkill /PID <pid>` per process), and after two minutes
+      ADR 0060's forced kill of any that still runs.
+   5. The outcome, fixed here: **crashed** if an Application Error
+      event for `Cyberpunk2077.exe` after L is listed, or if
+      `Cyberpunk2077.exe` was seen and then ended before P+120 s
+      without a close request; **not started** if `Cyberpunk2077.exe`
+      was never seen up to P+120 s (or the Play button was never
+      clicked); **ran** if it was seen and still ran at P+120 s, with no
+      such event. Only **ran** leads to step 6.
+6. **Cyberpunk 2077, with the proxy** (only if step 5 gave "ran"):
+   1. Start `NOAPP=1 EXE=Cyberpunk2077.exe tools/shim/run.sh 1091500 240 180`
+      in the background (close request about **420 s** after the
+      launch). The capture of 180 s leaves time for the launcher click
+      and the game's own `[S_API]` line.
+   2. Launcher: as in 5.2 (screenshots at about 30, 45, 60, 75 and 90 s;
+      one click on its Play button right after the first that shows it,
+      at time P; the sign-in link is not clicked). Then screenshots at
+      about **P+30, P+60, P+120 and P+180 s** (only those before 390 s),
+      the **menu check** at about **405 s**, and once more after
+      `run.sh` ended. On a screenshot from P+30 to P+180 that shows a
+      screen of the game which only informs and names a single key to
+      continue (for example "press any key" or a notice with one
+      continue button), the agent presses Enter once
+      (`key.ps1 -Image Cyberpunk2077.exe`; Space only if the screen
+      names Space), at most three such presses in the run. No main-menu
+      choice (no Continue, Load or New Game), no settings.
+7. After every `run.sh` run (steps 3, 4 and 6): `run.sh`'s output shows
+   every `[S_API]` process with its image name (`S_API pid <n>:
+   <image>`) and the `chosen` line; the result records them. No process
+   from the game's folder may still run (for example Satisfactory's
+   stub or Cyberpunk 2077's launcher); one that does gets a normal close
+   request and, after two minutes, ADR 0060's forced kill of that
+   process only.
+8. `target/debug/reborn-observe.exe status` says not armed (if `run.sh`
+   ended early, `reborn-observe disarm`). Then, **before** `games.json`
+   or `coverage.md` change,
+   `python tools/shim/experiments/059_popular_wave2.py <logs>` with the
+   logs `run.sh` named (`log observe-<pid>.log`), full paths: one per
+   game whose run counted, none of a game stopped, not run, or whose run
+   did not count. This step also follows any stop; it starts no game.
+9. Then the follow-ups of the reading below (`games.json`,
+   `coverage.py`, `popular-games.md`, `PROGRESS.md`, `digest.md`).
+
+**Input during the runs** (ADR 0072: the plan names it): exactly what
+steps 3, 4, 5 and 6 name, and nothing else. Forza Horizon 5: Enter once
+at the title screen, and Enter on up to five screens that only inform.
+Satisfactory: none. Cyberpunk 2077: one click on the launcher's Play
+button in each of its two starts, and, in the run with the proxy, Enter
+(or Space) on up to three screens that only inform. Every key goes
+through `key.ps1`, which sends only to a foreground window of the named
+executable. An informational dialog of the official client (ADR 0070:
+only OK, Cancel or close, changing nothing) may be closed; it is
+recorded in the result.
+
+**Stop rules** (ADR 0071 section 4, ADR 0072 section 3; ADR 0044 as
+amended by 0060 and 0070). A stop for a game means: nothing is entered
+or clicked in what caused it; the game is closed with a normal close
+request to its process and, after two minutes, ADR 0060's forced kill;
+the run does not count, its log is not given to the script, the game is
+not started again this round, it is recorded as "stopped: <why>" in
+`popular-games.md` and under "Waiting for the maintainer" in
+`digest.md`; and the experiment goes on with the next game once
+`run.sh` ended. Stops for a game:
+
+- any sign-in, account creation or account-linking prompt (Xbox or
+  Microsoft, Epic or EOS, GOG or any other), even one with a "skip"
+  button; for Satisfactory and Cyberpunk 2077 also any signed-in or
+  online indicator of a service other than Steam (not allowed for them,
+  ADR 0071). For Forza Horizon 5 the signed-in Xbox state and the game
+  going online on its own are allowed; a new prompt is not. A sign-in
+  link that is not clicked is not a stop (ADR 0072 section 4);
+- an EULA, agreement, privacy or data-collection consent screen of the
+  game or its launcher, including Satisfactory's consent dialog if it
+  shows again (the maintainer's entry does not let the agent answer it);
+  a purchase or payment screen;
+- an invitation, or a prompt to join or create an online session,
+  convoy, lobby or event with other players;
+- a Windows administrator (UAC) prompt;
+- an anti-cheat shown at the run: "unsupported: anti-cheat", never
+  retried; a DRM refusal: "unsupported: DRM", nothing looked at;
+- the official client says the borrowed game is not available: a
+  notice that only informs may be closed under ADR 0070; the game is
+  "stopped: borrowed game not available" and not retried this session
+  (red line 8).
+
+Stops for the **whole experiment**: a dialog of the official client that
+is not informational (an agreement or EULA, a cloud conflict, a
+purchase, a sign-in, an update, a setting) is left open with nothing
+clicked, and no further game starts while it is open; a rate limit or
+warning from Valve stops all further starts (ADR 0052). Logs of games
+already run are still evaluated (step 8).
+
+A game that does not start, crashes before the close request, gives
+`no S_API line seen`, `no S_API line seen of <EXE>` or
+`PROXY NOT LOADED` does not count and is not repeated this round. A game
+still running two minutes after the close request is ended under
+ADR 0060; its run still counts.
+
+**Predictions** (survey only, the script's labels; no meaning is
+decided):
+
+- **P:** the proxy's first line (`loading the real DLL from …`) is in
+  the log (the path is never printed). Beside it, the main session
+  records from `run.sh`'s output whether an `[S_API]` line named the
+  proxy (`shim-observe`) or `run.sh` printed `PROXY NOT LOADED`.
+- **R:** the number of interface method calls.
+- **C:** the `SteamClient` version the game asked `CreateInterface` for.
+- **V:** the interface versions called, and the positions called in each.
+- **N:** which of those positions and interface versions `coverage.md`
+  does not list yet (as it is before this experiment's games are
+  added), per game and for the wave together.
+- **Screen check** (from the screenshots, not the script): Forza
+  Horizon 5 past the title screen; Satisfactory and Cyberpunk 2077 at
+  the main menu.
+- **Cyberpunk 2077 without the proxy** (from step 5, not the script):
+  crashed, not started or ran.
+
+Expected beforehand, without a source and not a verdict: Forza Horizon
+5 calls positions after Start that its title screen did not (experiment
+58: 16 positions); whether Cyberpunk 2077 crashes without the proxy is
+not predicted.
+
+**Reading, fixed beforehand:**
+
+- **Forza Horizon 5 is past the title screen** if the screen check
+  (about 435 s) shows the game after the Start press: its world with the
+  game's driving display (a car with the speedometer or the mini map),
+  or a menu screen of the game other than the title screen, shown after
+  the Start press; and none of: the studio intro, the title screen
+  ("Enter: start game"), a loading screen (a progress or loading
+  indicator without the world), a prompt for sign-in, account,
+  agreement, consent or an online session, a screen that asks for a
+  choice, or a dialog of the official client. When the agent cannot
+  tell, it is not past the title screen.
+- A game whose run counted (its `image` line names its executable),
+  which the script lists as `recorded`, and whose screen check passed
+  (Forza Horizon 5: past the title screen; Satisfactory and Cyberpunk
+  2077: the main menu, as in experiment 58) is **recorded**: it is added
+  to the `popular` list of `tools/shim/games.json` as `[code, name, app
+  ID, log, "agent"]`, with the table's code and this run's log, and its
+  state in `popular-games.md` becomes "recorded (experiment 59)" (for
+  Forza Horizon 5: "recorded (experiment 59, past the title screen with
+  Start pressed, ADR 0072)").
+- A game the script lists as `recorded` whose screen check did not pass
+  stays "planned" with the note "<what the screen check showed> in
+  experiment 59" and is not added; for Forza Horizon 5 also "title
+  screen not passed" if Enter was never sent (step 3.2).
+- A game with no interface method calls stays "planned" with that note
+  and is not added. A run that did not count (`no S_API line seen of
+  <EXE>`, a crash, `PROXY NOT LOADED`) stays "planned" with that note.
+- **Cyberpunk 2077 without the proxy:** "crashed" makes the game
+  "stopped: `Cyberpunk2077.exe` crashes at start without the proxy as
+  well (experiment 59; installed mods)", written into "Waiting for the
+  maintainer" in `digest.md` (only the maintainer may change the mods);
+  "not started" makes it "stopped: `Cyberpunk2077.exe` did not start
+  without the proxy (experiment 59)", likewise. In both cases there is
+  no run with the proxy. "Ran" leads to the run with the proxy, read as
+  above; if that run crashes, the game stays "planned" with the note
+  "crashed with the proxy armed, not without (experiment 59)", which a
+  later plan looks at; it is not repeated this round.
+- Stopped and unsupported games: as in the stop rules. Games not run
+  (`StateFlags` not 4, the experiment stopped) are "not run" in the
+  result; their state does not change.
+- After the `games.json` change, `python tools/shim/coverage.py`
+  regenerates `coverage.md` and `gaps.md` (never edited by hand), and
+  `PROGRESS.md`'s "Popular games" section and its "Last updated" line
+  take the new counts. The result quotes the script's lines and records
+  per game the `S_API pid` and `chosen` lines of `run.sh`, every input
+  given (key or click, screen, time), every closed dialog, every stop,
+  the screen check, and for Cyberpunk 2077 the outcome of step 5 and
+  its mod files.
+- The script's last line is `experiment 59: survey done`. A rejected
+  log or a rejected `coverage.md` gives `experiment 59: not decided (a
+  log or coverage.md was rejected) -> MISMATCH`, and then nothing is
+  added.
+
+**Script:** `tools/shim/experiments/059_popular_wave2.py`. It rejects a
+log given twice, a log file that does not exist, a log `starts.log` does
+not tie to one of the three games (an M4 game, a game of experiment 58,
+or a log missing from `starts.log`), a log without an `image` line
+directly before its `log` line or whose `image` line names another
+executable (Satisfactory's stub, Cyberpunk 2077's launcher), a second
+log of a game, and a log whose start is earlier than `PLAN_COMMITTED`
+(left `None` until the plan commit after review, so every log is
+rejected until then); it also rejects a `coverage.md` without its
+position table or one that already lists one of the three games by code
+or app ID (the script must run before they are added). It prints only
+counts, interface names, positions, the `SteamClient` version, image
+names and game names, never a path, an address, a register value or a
+text from a call. `--self-check` runs `main` on made-up logs, a made-up
+`starts.log` and a made-up `coverage.md` in a temporary folder
+(`LOCALAPPDATA` pointed there): 20 cases with exact lines, among them
+plan time not set, a log given twice, a wrong game (an M4 game and a
+game of experiment 58), a helper's log (the stub, the launcher), a log
+without an `image` line, a reused log name whose last run has no `image`
+line, an image name in other case, a second log of a game, a log
+started one second too early and one started exactly at the plan time,
+a log missing from `starts.log`, a missing log file, `coverage.md`
+listing a game of this experiment (by code and app ID, by app ID, by
+code) or lacking its position table, new positions and a new interface
+version beside known ones, a log without method calls and without the
+proxy line, no game run, and in every case a check that no made-up path,
+register value or text is printed. `python -I tools/shim/pick_pid.py
+--self-check` checks the process choice on made-up captures and made-up
+`tasklist` output (10 cases); `key.ps1`'s refusal (another program's
+window in front, a key outside Enter and Space) was tried on the
+planning day without sending a key; its sending path is first used in
+this experiment's runs.
+
+**Plan time** (`PLAN_COMMITTED`, local committer time of the plan after
+review, as `run.sh` writes `starts.log`): not set yet (`None`); it is set
+in a follow-up commit after the review. A log started earlier is
+rejected.

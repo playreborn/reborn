@@ -27,22 +27,24 @@ first, so the maintainer can read a day's work quickly and stop anything.
   agent changes no setting).
 - Note: Aperture Desk Job needs a controller to start, so it is
   unsuitable for runs without input; later plans skip it.
-- Satisfactory (526870), popular list (experiment 58, PR #104):
-  stopped at the game's own data-collection consent dialog (a welcome
-  notice with "continue and decline" and "continue and agree"), shown
-  about 30 s after the start. The agent clicked nothing; by about 56 s
-  the dialog was gone without the agent's input (who closed it is not
-  known; you were at the computer), and the agent then sent a normal
-  close request.
-  Do you allow this consent dialog for Satisfactory, for example by
-  declining it once yourself, with an entry in the "Allowed by the
-  maintainer" table of `popular-games.md`? Until then the game stays
-  stopped. The next plan for it must take the `-Shipping` executable's
-  process (the second `[S_API]` line), not the stub
-  `FactoryGameSteam.exe`.
 
 ## Log
 
+- 2026-12-01: ADR 0072 (the maintainer's decision: any in-game input
+  that serves the shim, in any game, as the plan names it; agreements,
+  consents, purchases, sign-ins, administrator prompts, anti-cheat,
+  online sessions with other players and forced achievements stay
+  excluded) and the plan of experiment 59, the second wave of popular
+  games (branch `loop/plan-44-popular-wave2`): Forza Horizon 5 with
+  Start pressed, Satisfactory with the `-Shipping` process's log, and
+  Cyberpunk 2077 after a start without the proxy. Satisfactory's
+  consent dialog: the maintainer closed it in person ("Den Dialog von
+  Satisfactory habe ich geschlossen, das sollte sich also erledigt
+  haben."; which choice is not stated), recorded in `popular-games.md`
+  and removed from "Waiting for the maintainer"; the agent still never
+  answers it. `run.sh` gets `EXE=<image name>` to count the first
+  `[S_API]` process of that name, and writes an `image` line before the
+  `log` line in `starts.log`.
 - 2026-12-01: experiment 58 (PR #104, branch
   `loop/plan-43-popular-wave1`), the first wave of popular-game
   recordings: survey done. Recorded (main menu reached, no dialog, no

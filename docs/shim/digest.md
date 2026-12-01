@@ -16,6 +16,10 @@ first, so the maintainer can read a day's work quickly and stop anything.
 
 ## Log
 
+- 2026-12-01: experiment 37 (PR #61, ADR 0062, protocol 0.4): schema
+  stat ID and bit per Reborn index in the survey. Outcore and One's Own
+  Exile: one stat each, ascending; none of six schema-only order rules
+  gives the official order. Next: does the order depend on the account.
 - 2026-11-23: experiment 36 (PRs #58, #59, ADR 0061): the achievement
   lists of Outcore and One's Own Exile hold exactly the same names in
   Reborn and the official client (also after normalising); only the

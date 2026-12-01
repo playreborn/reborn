@@ -10,6 +10,10 @@ first, so the maintainer can read a day's work quickly and stop anything.
   sign-in state.
 - Implementing `SetRichPresence`, `GetFriendCount`, `GetFriendByIndex` in
   the shim (account and friends data).
+- Please let the official client update The Thief, the Witch, the Toad,
+  and the Mushroom. (2233770); it has an update pending (`StateFlags` 6).
+  Then experiment 48's 022 part (`SteamUser022` position 2) can run. The
+  agent starts no update, download or verification itself.
 
 ## Log
 
@@ -25,6 +29,15 @@ first, so the maintainer can read a day's work quickly and stop anything.
   hotkey would separate them (`ScreenshotRequested_t` is sent only with
   hooking on); not planned (main session's decision). Experiment 49 not used. The row stays
   "narrowed: `HookScreenshots`" and is skipped until a new recording.
+- 2026-12-01: experiment 48 **match (021); 022 not run** (PR #85, loop
+  iteration 30): Baldi's Basics Classic Remastered `observe-39144`,
+  HoloCure `observe-7888`, `rebornd` signed in. `SteamUser021` position 2
+  confirmed as `GetSteamID` (experiment 48, under A1); 0x44d bytes 12..20
+  and 4..8 matched in both games too. The Thief, the Witch, the Toad, and
+  the Mushroom. was skipped (update pending), so `SteamUser022` stays a
+  candidate. The shim now answers `SteamUser021` position 2 with
+  `rebornd`'s Steam ID (ADR 0068), every other position stops. Now 166 of
+  220 (M4 alone: 156 of 205, 76 %).
 - 2026-12-01: loop iteration 31 (branch `loop/plan-31-voice-rate`):
   `SteamUser020` 12 and `SteamUser023` 12: no separating experiment. All
   26 recorded calls (Cave Crawlers 17, Outcore 7, VPet-Simulator 2) return
@@ -37,6 +50,16 @@ first, so the maintainer can read a day's work quickly and stop anything.
   observation of the game's own calls changes that. Experiment 49 not
   used. Both rows stay "narrowed: `GetVoiceOptimalSampleRate`" and are
   skipped until a new recording (a game that uses voice).
+- 2026-12-01: experiment 47 **mixed** (PR #83, loop iteration 29): Cave
+  Crawlers `observe-66580`, Bongo Cat `observe-59980`.
+  `STEAMINVENTORY_INTERFACE_V003` 1 confirmed as `GetResultItems` (P1 to
+  P3, P5; under A8, A9 and AS) and 21 as `GetItemDefinitionIDs` (C2 to
+  C5; under A1 for Cave Crawlers and A3), each decided by its own checks
+  as the plan fixed. 6 with 4700/4701 (H3 in Cave Crawlers: no read by 1
+  or 3 after the 4700; B2, B3) and 11/13 (B1: 13 wrote no handle by the
+  plan's definition) mismatched and stay as they were. No shim answer:
+  both need an inventory request to Valve (account items, item
+  definitions). Now 165 of 220 (M4 alone: 155 of 205, 76 %).
 - 2026-12-01: experiment 46 plan review (PR #82, loop iteration 28):
   `STEAMUSERSTATS_INTERFACE_VERSION012` 10 corrected from the public page
   alone (no run) to "narrowed: StoreStats, ResetAllStats or

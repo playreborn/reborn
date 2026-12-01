@@ -83,7 +83,8 @@ GAMES = {
     3419430: ("Bongo Cat", "SteamClient021", 32),
     4314560: ("Cartapli : Fold Quest", "SteamClient023", 30),
 }
-PLAN_COMMITTED = None  # set by the main session before the runs
+PLAN_COMMITTED = datetime(2026, 12, 1, 2, 51, 18)  # commit c5385af on loop/plan-21-warning-hook
+# (plan after review, local committer time)
 EXECUTABLE = "after rdx: executable (outside steamclient64)"
 NOT_EXECUTABLE = "after rdx: not executable"
 

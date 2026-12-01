@@ -6707,8 +6707,9 @@ not code).
 The script rejects a log given twice, maps each log to its game through
 `starts.log` (`observelog.app_of`), needs one log of each of the three
 games and rejects a log whose start (`observelog.start_of`) is earlier
-than the plan commit (`PLAN_COMMITTED`, set by the main session before the
-runs; while it is `None` every log is rejected). It prints only positions,
+than the plan commit (`PLAN_COMMITTED`, the local committer time of the
+final plan commit on `loop/plan-21-warning-hook`, set in a follow-up
+commit: 2026-12-01 02:51:18, commit `c5385af`, the plan after review). It prints only positions,
 counts and match/MISMATCH, no address, register value or text.
 `--self-check` runs made-up logs through every point and through the log
 checks (duplicate, missing game, unknown game, early or missing start,

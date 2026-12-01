@@ -14480,9 +14480,14 @@ with the proxy at all. The codes are new in `games.json`.
 
   It lists every process whose executable lies under a `steamapps\common`
   folder of any library (tested on the planning day: it printed nothing
-  while no game ran). Only if it prints nothing is the game started. If
-  it prints a process, nothing is started and nothing is closed (a game
-  the agent did not start is never touched); the check is repeated
+  while no game ran). `Get-Process` leaves `Path` empty for a process
+  that runs elevated (as administrator) when the check itself does not;
+  such a process would be missed. None of the three games runs elevated
+  (the official client started all three without an administrator
+  prompt in experiment 58), so this does not matter here. Only if it
+  prints nothing is the game started. If it prints a process, nothing
+  is started and nothing is closed (a game the agent did not start is
+  never touched); the check is repeated
   every 5 minutes, and the experiment waits. To keep the time between
   the check and the launch short, the check is made only once the last
   line of `starts.log` is at least 65 s old, so that `run.sh` does not
@@ -14507,7 +14512,8 @@ with the proxy at all. The codes are new in `games.json`.
   below) shows whether the game crashes regardless; the folder holds
   files of installed mods (`mods`, `red4ext`,
   `vortex.deployment.json`), and the agent changes no mod file. Only if
-  it does not crash is it run with the proxy. The start without the
+  it runs to P+120 s without the proxy (step 5) is it run with the
+  proxy. The start without the
   proxy is a game start like any other (ADR 0052's 1-minute gap,
   ADR 0044's 10 minutes); it writes no proxy log and nothing is given
   to the script.
@@ -14553,8 +14559,9 @@ proxy built from it with `cargo build -p reborn-shim-observe`; no
    2. Screenshots with `tools/shim/shot.ps1`, timed from the `launched`
       line in `run-live.txt`, at about **30, 45, 60, 75, 90, 105, 120
       and 135 s** until one shows the title screen ("Enter: start
-      game"). Right after the first screenshot that shows it, and not
-      before 45 s, the agent presses Enter once:
+      game"). Right after the first screenshot that shows it (within
+      about 3 s, see "Timing of every key and click"), and not before
+      45 s, the agent presses Enter once:
       `powershell -NoProfile -ExecutionPolicy Bypass -File tools/shim/key.ps1 -Image ForzaHorizon5.exe`.
       If `key.ps1` prints `not sent` (another window is in front), the
       agent tries again after the next screenshot of the list, at most
@@ -14565,14 +14572,22 @@ proxy built from it with `cargo build -p reborn-shim-observe`; no
       T+60, T+120, T+180 and T+240 s** (only those before 420 s), the
       **screen check** at about **435 s** after the launch (just before
       the close request), and once more after `run.sh` ended. On a
-      screenshot from T+30 to T+240 that shows a screen of the game
-      which only informs and names a single key to continue (for
-      example news, a welcome-back notice or a "press Enter" prompt),
-      the agent presses Enter once with `key.ps1` (at most five such
-      presses in the run). Nothing else: no driving, no menu
-      navigation, no Escape, no choice of any kind. A screen that asks
-      for a choice (an online or solo session, a difficulty, a car, a
-      setting, a profile) is not answered.
+      screenshot from T+30 to T+240, the agent presses Enter once with
+      `key.ps1`, within about 3 s of that screenshot, if it shows either
+      a screen of the game which only informs and names a single key to
+      continue (for example news, a welcome-back notice or a "press
+      Enter" prompt), or a choice screen whose focused (preselected)
+      option, as the screenshot shows it, is a difficulty, a car with no
+      price or purchase marker, or a solo or offline option (`key.ps1`
+      sends only Enter or Space, so Enter accepts only that preselected
+      option; the agent never moves the focus). At most five such
+      presses in the run, both kinds together. Nothing else: no
+      driving, no menu navigation, no Escape, no change of the focused
+      option. A choice screen whose focused option is anything else, or
+      any choice about an online, co-op or multiplayer session, a
+      profile or account, a store or purchase, a consent or a setting,
+      gets no input (a prompt of a kind named in the stop rules is a
+      stop); the reading below then applies.
    4. Each screenshot is looked at for dialogs and the screen's state,
       then deleted (ADR 0044). The result records per screenshot only a
       short description ("studio intro", "title screen", "loading
@@ -14597,10 +14612,10 @@ proxy built from it with `cargo build -p reborn-shim-observe`; no
       does not go through `run.sh`); the next start keeps the gap by
       waiting at least 65 s after L, checked by the session (step 2).
    2. Screenshots at about **L+30, L+45, L+60, L+75 and L+90 s** until
-      one shows the launcher with its Play button. Right after it, the
-      agent clicks the launcher's Play button once (`click.ps1`, full
-      size coordinates; time P). Nothing else in the launcher; the
-      sign-in link is not clicked. If the launcher shows a prompt
+      one shows the launcher with its Play button. Right after it (within
+      about 3 s), the agent clicks the launcher's Play button once
+      (`click.ps1`, full size coordinates; time P). Nothing else in the
+      launcher; the sign-in link is not clicked. If the launcher shows a prompt
       (sign-in, account, agreement, consent, mod or settings question)
       or never shows by L+90 s, nothing is clicked; the start is closed
       as in 5.4, Cyberpunk 2077 is not run with the proxy this round,
@@ -14623,32 +14638,43 @@ proxy built from it with `cargo build -p reborn-shim-observe`; no
       `Cyberpunk2077.exe` was seen and then ended before P+120 s
       without a close request; **not started** if `Cyberpunk2077.exe`
       was never seen up to P+120 s (or the Play button was never
-      clicked); **ran** if it was seen and still ran at P+120 s, with no
-      such event. Only **ran** leads to step 6.
-6. **Cyberpunk 2077, with the proxy** (only if step 5 gave "ran"):
-   1. Start `NOAPP=1 EXE=Cyberpunk2077.exe tools/shim/run.sh 1091500 240 180`
-      in the background (close request about **420 s** after the
+      clicked); **ran to P+120 s** if it was seen and still ran at
+      P+120 s, with no such event (it is watched only that long, so this
+      does not say that it would not crash later). Only **ran to
+      P+120 s** leads to step 6.
+6. **Cyberpunk 2077, with the proxy** (only if step 5 gave "ran to
+   P+120 s"):
+   1. Start `NOAPP=1 EXE=Cyberpunk2077.exe tools/shim/run.sh 1091500 180 180`
+      in the background (close request about **360 s** after the
       launch). The capture of 180 s leaves time for the launcher click
-      and the game's own `[S_API]` line.
+      and the game's own `[S_API]` line. The wait is kept short so that
+      the launcher's close (6.3) fits: in the worst case the game is
+      force-closed at about 480 s (ADR 0060) and the launcher at about
+      600 s, which is ADR 0044's 10 minutes and not more.
    2. Launcher: as in 5.2 (screenshots at about 30, 45, 60, 75 and 90 s;
-      one click on its Play button right after the first that shows it,
-      at time P; the sign-in link is not clicked). Then screenshots at
-      about **P+30, P+60, P+120 and P+180 s** (only those before 390 s),
-      the **menu check** at about **405 s**, and once more after
-      `run.sh` ended. On a screenshot from P+30 to P+180 that shows a
-      screen of the game which only informs and names a single key to
-      continue (for example "press any key" or a notice with one
-      continue button), the agent presses Enter once
+      one click on its Play button within about 3 s of the first that
+      shows it, at time P; the sign-in link is not clicked). Then
+      screenshots at about **P+30, P+60, P+120 and P+180 s** (only those
+      before 330 s), the **menu check** at about **345 s**, and once
+      more after `run.sh` ended. On a screenshot from P+30 to P+180 that
+      shows a screen of the game which only informs and names a single
+      key to continue (for example "press any key" or a notice with one
+      continue button), the agent presses Enter once within about 3 s
       (`key.ps1 -Image Cyberpunk2077.exe`; Space only if the screen
       names Space), at most three such presses in the run. No main-menu
       choice (no Continue, Load or New Game), no settings.
+   3. The launcher (`REDlauncher.exe`, or any other process of the
+      game's folder) gets a normal close request as soon as
+      `Cyberpunk2077.exe` is gone (after `run.sh`'s close request, or
+      earlier if the game exits by itself; checked every 5 s), and
+      ADR 0060's forced kill two minutes later if it still runs.
 7. After every `run.sh` run (steps 3, 4 and 6): `run.sh`'s output shows
    every `[S_API]` process with its image name (`S_API pid <n>:
    <image>`) and the `chosen` line; the result records them. No process
    from the game's folder may still run (for example Satisfactory's
-   stub or Cyberpunk 2077's launcher); one that does gets a normal close
-   request and, after two minutes, ADR 0060's forced kill of that
-   process only.
+   stub; Cyberpunk 2077's launcher is handled by 6.3); one that does gets
+   a normal close request and, after two minutes, ADR 0060's forced kill
+   of that process only.
 8. `target/debug/reborn-observe.exe status` says not armed (if `run.sh`
    ended early, `reborn-observe disarm`). Then, **before** `games.json`
    or `coverage.md` change,
@@ -14661,7 +14687,9 @@ proxy built from it with `cargo build -p reborn-shim-observe`; no
 
 **Input during the runs** (ADR 0072: the plan names it): exactly what
 steps 3, 4, 5 and 6 name, and nothing else. Forza Horizon 5: Enter once
-at the title screen, and Enter on up to five screens that only inform.
+at the title screen, and Enter on up to five screens that only inform or
+whose preselected option is a difficulty, a car without a price or
+purchase marker, or a solo or offline option (step 3.3).
 Satisfactory: none. Cyberpunk 2077: one click on the launcher's Play
 button in each of its two starts, and, in the run with the proxy, Enter
 (or Space) on up to three screens that only inform. Every key goes
@@ -14669,6 +14697,17 @@ through `key.ps1`, which sends only to a foreground window of the named
 executable. An informational dialog of the official client (ADR 0070:
 only OK, Cancel or close, changing nothing) may be closed; it is
 recorded in the result.
+
+**Timing of every key and click:** a key press or click follows the
+screenshot that shows the expected screen by **at most about 3 s**. If
+more time has passed (for example after a `not sent` try), a new
+screenshot is taken first, and the key or click is given only if it
+still shows the expected screen. Reason: `key.ps1` checks only which
+program is in front, not what it shows; an EULA or consent screen of
+the game belongs to the game's own process and would pass that check.
+When `key.ps1` prints `not sent`, its line names the program in front;
+the result records only "not sent (another window in front)", never
+that program's name.
 
 **Stop rules** (ADR 0071 section 4, ADR 0072 section 3; ADR 0044 as
 amended by 0060 and 0070). A stop for a game means: nothing is entered
@@ -14731,7 +14770,7 @@ decided):
   Horizon 5 past the title screen; Satisfactory and Cyberpunk 2077 at
   the main menu.
 - **Cyberpunk 2077 without the proxy** (from step 5, not the script):
-  crashed, not started or ran.
+  crashed, not started, or ran to P+120 s.
 
 Expected beforehand, without a source and not a verdict: Forza Horizon
 5 calls positions after Start that its title screen did not (experiment
@@ -14772,10 +14811,11 @@ not predicted.
   maintainer" in `digest.md` (only the maintainer may change the mods);
   "not started" makes it "stopped: `Cyberpunk2077.exe` did not start
   without the proxy (experiment 59)", likewise. In both cases there is
-  no run with the proxy. "Ran" leads to the run with the proxy, read as
-  above; if that run crashes, the game stays "planned" with the note
-  "crashed with the proxy armed, not without (experiment 59)", which a
-  later plan looks at; it is not repeated this round.
+  no run with the proxy. "Ran to P+120 s" leads to the run with the
+  proxy, read as above; if that run crashes, the game stays "planned"
+  with the note "crashed with the proxy armed; without the proxy it ran
+  to P+120 s (experiment 59)", which a later plan looks at; it is not
+  repeated this round.
 - Stopped and unsupported games: as in the stop rules. Games not run
   (`StateFlags` not 4, the experiment stopped) are "not run" in the
   result; their state does not change.

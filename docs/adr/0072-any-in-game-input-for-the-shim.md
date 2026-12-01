@@ -117,9 +117,14 @@ run:
 - it never runs a game with an anti-cheat (ADR 0049, ADR 0071);
 - it never joins an online session, a server or a lobby with other
   players, and sends no messages to people (chat, invitations, friend
-  requests, emotes aimed at a player);
+  requests, emotes aimed at a player). *(agent: a limit the agent keeps
+  from ADR 0049 ("no multiplayer or online play") and ADR 0071, not one
+  the maintainer set as a standing limit; the maintainer can lift it.)*
 - it never changes game or client settings, except what a plan names,
-  and only for that run (the plan says how the setting is put back);
+  and only for that run (the plan says how the setting is put back).
+  *(agent: a limit the agent keeps from ADR 0071 ("no settings changes
+  in the game") and ADR 0070, not one the maintainer set as a standing
+  limit; the maintainer can lift it.)*
 - it never forces achievements or stats: no cheats, console commands,
   memory edits or anything other than normal play (ADR 0049). What the
   game itself writes during normal play (an achievement, a stat, a

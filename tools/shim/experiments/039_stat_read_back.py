@@ -127,7 +127,7 @@ GAMES = {
     351030: ("Pixel Puzzles Ultimate Jigsaw Puzzles", "PP"),
     3419430: ("Bongo Cat", "BC"),
 }
-PLAN_COMMITTED = None  # set by the main session before the runs
+PLAN_COMMITTED = datetime(2026, 12, 1, 3, 4, 4)  # commit c0b4db2 on loop/plan-20-userstats013 (plan after review, local committer time)
 
 USAGE = ("usage: python tools/shim/experiments/039_stat_read_back.py <run B log> <run B log>\n"
          "       python tools/shim/experiments/039_stat_read_back.py --self-check")

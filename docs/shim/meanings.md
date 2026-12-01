@@ -6804,6 +6804,10 @@ made-up logs and a made-up `starts.log` through every check (20 cases,
 among them "previous run before the plan" (rejected) and two "not
 decided" cases, and the unset plan time).
 
+**Plan time:** 2026-12-01 03:04:04, the local committer time of commit
+c0b4db2 on `loop/plan-20-userstats013` (the plan after review). Runs A
+and B of both games must start at or after it.
+
 **Reading, fixed now:**
 
 - Both groups match: position 1 is confirmed `GetStat( const char *,

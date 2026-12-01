@@ -14,9 +14,9 @@ Sources of truth, both files the official client writes:
 - The official client must be running (`steam.exe`), else a fresh start
   could sign in another account.
 The newest entry must be the test account (name starting `reborn_dev`),
-and, if Reborn's shadow cloud folder exists (`shadow-cloud/<account ID>`,
-filled by rebornd with the stored test login), its account ID must be
-that entry's.
+and Reborn's shadow cloud folder (`shadow-cloud/<account ID>`, filled
+by rebornd with the stored test login) must hold exactly one account ID,
+that entry's. Anything the script cannot tell is a STOP.
 
 Prints only yes/no lines, never an ID, number or name.
 Exit code 0 when all checks pass, 1 otherwise.
@@ -41,7 +41,10 @@ def steam_running():
 
 
 def reborn_accounts():
-    base = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Reborn", "data", "shadow-cloud")
+    local = os.environ.get("LOCALAPPDATA")
+    if not local:
+        return set()
+    base = os.path.join(local, "Reborn", "data", "shadow-cloud")
     try:
         return {int(d) for d in os.listdir(base) if d.isdigit()}
     except OSError:
@@ -71,11 +74,16 @@ def main():
     if not name.startswith(TEST_PREFIX):
         print("account signed in last: NOT the test account -> STOP")
         return 1
+    # Fail closed: without exactly one account in Reborn's shadow cloud
+    # folder, it is unknown which account rebornd uses (review of PR #70).
     reborn = reborn_accounts()
-    if reborn and account not in reborn:
+    if len(reborn) != 1:
+        print("Reborn's account: unknown (not exactly one shadow-cloud account) -> STOP")
+        return 1
+    if account not in reborn:
         print("account signed in last: a test account, but not Reborn's -> STOP")
         return 1
-    print("account signed in last: the test account" + (", same as Reborn's" if reborn else "") + " -> ok")
+    print("account signed in last: the test account, same as Reborn's -> ok")
     return 0
 
 

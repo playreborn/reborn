@@ -12927,3 +12927,425 @@ log (ADR 0056 decision 3); `coverage.py` regenerated `coverage.md` and
 `gaps.md` (228 positions recorded with the games outside the M4 list,
 168 confirmed, 60 open; the M4 games alone unchanged at 205 and 158).
 No `status.json` change: no meaning is claimed.
+
+## `SteamInput006` position 6 with a controller connected (experiment 57)
+
+Experiment 42 (PR #75, open at plan time) narrowed `SteamInput006`
+position 6 to `GetConnectedControllers`, `BNewDataAvailable` or
+`GetSessionInputConfigurationSettings`: without a controller every call
+returned 0 and left the 16 bytes at `rdx` zero, which all three predict.
+Its reading says that telling them apart needs one run with a game
+controller connected. The maintainer said on 2026-12-01 that they have a
+controller and will plug it in when the agent asks (a human action; the
+agent sends no input to any game, ADR 0049 is not used). This plan is
+that run. Planned, not run.
+
+### The page (read once, 2026-12-01)
+
+<https://partner.steamgames.com/doc/api/ISteamInput>, the three
+functions left by experiment 42 (quoted, nothing from memory):
+
+- `int GetConnectedControllers( InputHandle_t *handlesOut );`
+  "Enumerates currently connected Steam Input enabled devices by filling
+  handlesOut with controller handles." `handlesOut` "must point to a
+  STEAM_INPUT_MAX_COUNT sized array of InputHandle_t." Returns "The
+  number of handles written to `handlesOut`." Also: "RunFrame (or
+  SteamAPI_RunCallbacks) must be called before this will return any
+  handles", and "Developers can opt in controllers by type (ex:
+  Xbox/PlayStation/etc) via the Steam Input settings on the Steamworks
+  site, or users can opt in in their controller settings in Steam."
+- `bool BNewDataAvailable();` "Returns true if new data has been received
+  since the last time action data was accessed"; returns "true if new
+  data is available; otherwise false."
+- `uint16 GetSessionInputConfigurationSettings();` "Get a bitmask of the
+  Steam Input Configuration types opted in for the current session";
+  returns "A bitmask of ESteamInputConfigurationEnableType values":
+  `None` 0x0000, `Playstation` 0x0001, `Xbox` 0x0002, `Generic` 0x0004,
+  `Switch` 0x0008.
+- Constants: `STEAM_INPUT_MAX_COUNT` 16; `InputHandle_t` is `uint64`,
+  "This handle will consistently identify a controller, even if it is
+  disconnected and re-connected".
+
+So with one controller reported to the game, `GetConnectedControllers`
+returns 1 and writes a handle into the first 8 bytes at `rdx`; the other
+two take no argument (`rdx` is a leftover of the game) and write nothing
+there, `BNewDataAvailable` returns 0 or 1, and
+`GetSessionInputConfigurationSettings` a bitmask of the four bits.
+
+### What is recorded without a controller
+
+From experiment 42 and the E4 rows of experiments 54 and 55 (counts only):
+
+- **Chronigma (4051150)** calls position 6 once per frame from about
+  100 ms after the proxy loaded, very fast: calls 1 to 50 within about
+  50 ms, and up to call 150000 in one run (the proxy logs calls 1 to 50
+  and every 10000th; `observe-63024`). One heap address in `rdx` per run.
+- **HoloCure - Save the Fans! (2420510)** calls it twice per frame after
+  `RunFrame` with `rdx` 1, from about 1.5 s; calls 1 to 50 within about
+  0.5 s, about 10000 calls per run (`observe-3276`, `observe-55196`).
+  Two stack addresses in `rdx`, alternating.
+- **Baldi's Basics Classic Remastered (1712830)** calls it once, about
+  117 ms after the proxy loaded, right after `Init` and its first own
+  `RunFrame`. Not used here: one call that early may come before the
+  official client has seen the controller (the page: `RunFrame` "must be
+  called before this will return any handles"), and one call cannot show
+  a change.
+- In every logged call of the three games (117 in experiment 42, 118 in
+  54, 118 in 55) the result was 0 and the 16 bytes at `rdx` after the
+  call were readable and zero.
+
+Because only calls 1 to 50 and every 10000th are logged, a normal proxy
+would see less than a second of each game; the moment the official
+client first reports the controller could fall between logged calls.
+The run branch below therefore also logs every call that changes
+something.
+
+### Proxy mode for this experiment (decided by the agent, ADR 0060)
+
+The proxy on `main` answers `SteamInput006` 0 (`Init`) itself since
+PR #97 (experiment 55). In answer mode the official client's `Init` never
+runs, so its input system is never initialised (`answer_for` in
+`crates/shim-observe/src/proxy.rs`, and experiment 54's notes); it could
+not report a controller, and experiment 55's match covers runs without a
+controller only. So `Init` has to reach the official client. The options
+were checked against `proxy.rs`:
+
+- **`--read-only`** (`reborn-observe arm --read-only`, `READ_ONLY_MARKER`
+  in `crates/shim-observe/src/session.rs`): it does turn answer mode off
+  (`observe_method`: `answered` only when not read-only), but it also
+  turns stand-ins off (`stand_in_for` returns `None` when the marker
+  exists, step 3a of ADR 0040). Without stand-ins no call of any
+  interface method is logged, `SteamInput006` 6 included. Unusable here;
+  besides, `run.sh` never passes it and the main session does not arm by
+  hand.
+- **`NOAPP=1`** only leaves out `--app` (the `GetAppID` answer and the
+  shadows that need an app ID); `Init` stays answered.
+- **A run-only branch** (chosen): `loop/run-57-input-init-forwarded`,
+  draft PR #100, commit `b9a3973` (from `main` at `c4d4ed9`), never
+  merged and closed after the result, as the run branches of experiments
+  54 and 55. Three changes, all in `crates/shim-observe/src/proxy.rs`, with
+  tests:
+  1. `ANSWERS` leaves out `("SteamInput006", 0, Shadow::InputInit)`:
+     `Init` is forwarded to the official client and still shadowed (a
+     `shadow match` line as in experiment 52).
+  2. `READS` for `SteamInput006` 6 becomes
+     `Read::OutputBytesAround("rdx")` (ADR 0069): the 16 bytes at `rdx`
+     are read as the call starts and after it returns, so the log shows
+     whether the call wrote there. Controller handles, not a ticket, a
+     token, a password or an account identifier (ADR 0053; for the two
+     candidates without an argument the bytes are the game's own memory,
+     and the script prints only counts about them).
+  3. A call of `SteamInput006` 6 that is not logged is still watched: when
+     the low 32 bits of its result differ from the previous call's of the
+     same stand-in position, or the 16 bytes at `rdx` changed during the
+     call, it gets one line
+     `<ms> ms ThreadId(<t>) SteamInput006#6 change <n> rax=0x<value> after rdx->[...] before [...]`
+     (at most 500 per run). Every candidate's result fits in 32 bits, so
+     upper leftovers are not a change.
+
+  A logged call of 6 then shows its result line and, after it,
+  `SteamInput006#6 return <n> after rdx->[<16 bytes>] before [<16 bytes>]`
+  (either side `not readable`). Everything else is as on `main`: `run.sh`
+  arms with `--app`, so `GetAppID` and the battery level are answered as
+  in experiment 55's runs.
+
+### Assumptions
+
+- **H1:** a handle `GetConnectedControllers` writes is not zero. The page
+  does not say so; if wrong, G2 and G3 can fail although position 6 is
+  `GetConnectedControllers`, and the reading would be "narrowed" or "no
+  candidate fits" instead of "confirmed": pessimistic, never a false
+  confirmation of it.
+- **H2:** a `bool` result comes back in the lowest byte as 0 or 1 (as
+  `Init`'s result in experiment 13); the upper bytes of `rax` may be
+  leftovers. A `uint16` result is in the low 16 bits, an `int` in the low
+  32.
+- **H3:** a function without arguments does not write into the memory at
+  the game's leftover `rdx`, and no other thread of the game writes there
+  while the call runs. Calibrated only as far as experiments 42, 54 and
+  55 go: 353 logged calls without a controller left those bytes zero. If
+  wrong, B2 and C2 can fail and G3 can hold wrongly; the reading needs G2
+  and G3 in both games, and B2 or C2 to fail as well, so a single stray
+  write in one game does not confirm `GetConnectedControllers` (see the
+  readings).
+- **H4 (A6 of experiment 42):** one position is one function, in both
+  games.
+- **H5:** the maintainer connects exactly one controller and leaves it
+  connected for both runs. G1 allows counts up to 16, so a second device
+  does not break the predictions; K checks that Windows still sees a
+  controller after each run.
+
+### Experiment 57 (planned 2026-12-01, before the runs)
+
+**Games:** Chronigma (4051150), then HoloCure - Save the Fans! (2420510),
+one run each with `tools/shim/run.sh <app id>` (default wait), at least
+one minute apart (ADR 0045, 0052), with the proxy built from the run
+branch above. Both are installed and called position 6 in every earlier
+run; `StateFlags` is checked right before each start. No `rebornd` (as in
+experiments 42, 54 and 55). No input in any game; nothing is clicked in a
+game; no client setting is changed.
+
+**Script:** `tools/shim/experiments/057_controller_connected.py`, run from
+this plan's branch, with the logs `run.sh` named and the conditions file
+(below):
+`python tools/shim/experiments/057_controller_connected.py --conditions <scratch>/057-conditions.txt <log> <log>`.
+
+**An observation** is a logged call of position 6 (its result line and its
+after-and-before line) or a `change` line. A call that is neither kept the
+previous call's result (low 32 bits) and did not change the 16 bytes.
+
+**Conditions (K, from the conditions file; any failing leaves the game not
+decided):**
+
+- K1: a `pre-run` line written by `--pre-run`, with `StateFlags` 4 and at
+  least one controller seen, at a time between `PLAN_COMMITTED` and the
+  game's start in `starts.log` (both inclusive, to the second).
+  `--pre-run` first runs `reborn-observe status` of this checkout and
+  refuses, writing nothing, unless it says `Not armed.` (as in
+  experiments 54 and 55); then it asks Windows how many controllers it
+  sees and refuses, writing nothing, when none (so it can be run again
+  once the maintainer has checked the controller); only then it reads the
+  `StateFlags` line of the game's app manifest and writes
+  `<app id> pre-run stateflags <value> xinput <n> hid <m> <YYYY-MM-DD HH:MM:SS>`;
+  `-> run` only for 4.
+- K2: a `post-run` line written by `--post-run` after `run.sh` ended, with
+  at least one controller still seen, not before the game's start:
+  `<app id> post-run xinput <n> hid <m> <YYYY-MM-DD HH:MM:SS>`.
+- K3: the main session's line `<app id> dialog none` (below). `closed` or
+  `left` means the run does not count.
+
+The controller query only reads: the number of the four XInput slots for
+which `XInputGetState` (`xinput1_4.dll`, through Python's `ctypes`)
+returns success, and the number of present HID devices with the game pad
+or joystick usage (`Get-PnpDevice -PresentOnly -Class HIDClass`, hardware
+ID matching `HID_DEVICE_UP:0001_U:0004` or `0005`, independent of the
+Windows language). Only the two counts are kept; the state buffer is
+cleared. `--controllers` prints the two counts and writes nothing. At plan
+time, with no controller connected, it printed `xinput 0, hid 0 -> none
+seen`.
+
+The conditions file has only these lines, at most one of each kind per
+game, the two app IDs only (anything else rejects the file and nothing is
+decided):
+
+```
+<app id> pre-run stateflags <value> xinput <n> hid <m> <YYYY-MM-DD HH:MM:SS>   (--pre-run only)
+<app id> post-run xinput <n> hid <m> <YYYY-MM-DD HH:MM:SS>                     (--post-run only)
+<app id> dialog none|closed|left                                              (the main session)
+```
+
+**Setup checks (any failing: the game is not decided, a setup error):**
+
+- S1 (`Init` forwarded): `SteamInput006` 0 has at least one logged call,
+  each with a result line, and no `answered by Reborn` line.
+- S2 (the run branch's read): every logged call of 6 has exactly one
+  after-and-before line, on the call's thread after its result line, and
+  the log has no plain `after rdx->[...]` line without `before`.
+- S3: position 6 has at least 20 logged calls (experiment 42's P1).
+- S4: every `change` line is well formed, for a call number that is not
+  logged (above 50 and not a multiple of 10000) and not repeated.
+
+**P0 (reported):** at least one observation has a non-zero result (low 32
+bits). Otherwise the controller was not reported to the game, and the game
+is not decided.
+
+**Predictions per candidate** (over all observations of a reported game;
+the script's labels):
+
+- **`GetConnectedControllers`:**
+  - G1: every result (low 32 bits) is a count from 0 to 16.
+  - G2: every observation with a result from 1 to 16 has readable bytes
+    after the call whose first 8 (the first handle) are not zero.
+  - G3: at least one observation with a result of at least 1 wrote a
+    handle: readable bytes before and after, the first 8 after not zero
+    and different from the first 8 before.
+- **`BNewDataAvailable`:**
+  - B1: every result has its lowest byte 0 or 1.
+  - B2: every observation left the 16 bytes unchanged (before equals
+    after; both not readable counts as unchanged).
+- **`GetSessionInputConfigurationSettings`:**
+  - C1: every result's low 16 bits use only the page's four bits (at most
+    15).
+  - C2: as B2.
+
+A candidate is consistent with a game when all its predictions hold.
+`GetConnectedControllers` and the other two exclude each other: G3 needs a
+write, B2 and C2 forbid any. `BNewDataAvailable` and
+`GetSessionInputConfigurationSettings` both fit results 0 and 1 (a
+PlayStation-only bitmask is 1); a result of 2, 4 or 8 in the lowest byte
+rules out the `bool`.
+
+**Survey (no verdict):** the time of the first non-zero result; results
+per class (zero, one, two to 16, above 16); other `SteamInput` or
+`SteamController` positions called, and how many of their calls had `rdx`
+equal to a handle written by position 6 (counts only, never a handle);
+`Init`'s shadow lines; the number of `change` lines and whether the cap of
+500 was reached.
+
+**Reading, fixed beforehand** (over the decided games: K holds, S1 to S4
+match, P0 reported):
+
+- **Both games decided and exactly one candidate consistent with both:**
+  position 6 is **confirmed** as that candidate (experiment 57).
+  `status.json` and `coverage.py` follow (LOOP.md step 6), the meaning is
+  recorded with the evidence excerpt; Reborn's answer in `crates/shim`
+  is a later plan (the shim reads no controllers yet).
+- **Both decided and two candidates consistent with both** (only
+  possible for `BNewDataAvailable` and
+  `GetSessionInputConfigurationSettings`, with results 0 and 1 only and
+  no write): position 6 is **narrowed** to those two (experiment 57);
+  `GetConnectedControllers` is ruled out under H1 and H3. A later plan
+  needs a controller of a type whose bit is not 1 (an Xbox controller,
+  bit 2), if the maintainer has one.
+- **At least one decided game and no candidate consistent with every
+  decided game** (also when the two games disagree): **no candidate
+  fits**; the difference is recorded (labels and counts only), position
+  6 goes back to the page (experiment 42's ruling out is looked at
+  again, assumptions first), and nothing is confirmed.
+- **Otherwise not decided:** a rejected log or conditions file; a game
+  not run, stopped, with K not holding (also a closed dialog), with a
+  setup error, or not reported (all results 0: the controller was not
+  connected, not seen by the official client, or Steam Input is not
+  enabled for its type in the maintainer's settings or the game's
+  defaults); or only one game decided (its consistent candidates are
+  recorded as an indication only). The missing game is run under a new
+  plan with the same predictions. If both games say "not reported", the
+  digest asks the maintainer whether they want to enable Steam Input for
+  that controller type in the official client's settings or use another
+  controller (their decision; the agent changes no setting).
+
+The script rejects a log given twice, a log `starts.log` does not tie to
+one of the two games, a second log of a game, more than two logs, and a
+log whose start is earlier than `PLAN_COMMITTED` (left `None` until the
+plan commit after review, so every log is rejected until then). It
+prints only counts, classes, position labels and verdicts, never a
+register value, an address, a byte, a handle or a result value;
+`--pre-run` and `--post-run` print only the `StateFlags` number and the
+controller counts. `--self-check` runs `main` on made-up logs, made-up
+conditions files and a made-up `starts.log`, and the pre-run, post-run
+and controller steps on made-up manifests, status outputs, controller
+counts and clocks, in a temporary folder (`LOCALAPPDATA` and the
+manifest folder pointed there; `reborn-observe` is not run, no
+controller is queried): 87 cases with exact lines, among them each of the
+three readings and their mixes (one controller with the write in a logged
+call or only in a `change` line, two controllers, upper leftovers in
+`rax`, a bool alternating 0 and 1, a bitmask of 2 or 1, results with bits
+beyond a bool and a bitmask, a count above 16, a count of 1 with zero
+bytes, bytes not readable, a handle already there before every seen call,
+a write with result 0 only, the two games disagreeing), not reported, one
+game only, `Init` answered, not called or without a result, a plain
+after line (alone or as well), an after line missing, doubled, on another
+thread or before the result, a result missing, fewer than 20 calls, each
+bad `change` line, the cap reached, the handle survey, each condition
+(`StateFlags`, no controller before or after, a dialog closed or left, a
+line missing, the pre-run check before the plan time, after the start,
+exactly at the plan time and in the second of the start, the post-run
+check before the start, HID only), each rejection of the conditions file
+and the logs, the plan time not set, and the pre-run step (ready, twice,
+`StateFlags` 6, no manifest, armed, pointing to the proxy, status not
+run, no `Not armed.` line, no controller, controllers not queried, a game
+not in the plan, no app ID, no conditions file), the post-run step (still
+seen, twice, no pre-run line, controller gone, not queried), the
+controllers step and the command line. Every case of `main` also checks
+that no made-up value is printed. A mutation check run at plan time: with
+G1's bound, G2, G3, B1, B2, C1, C2, the low-32-bit mask, either bound of
+the pre-run time, the post-run bound, the dialog rule, the after-run
+controller rule, S1's answered rule, S2's plain rule, S4's call-number
+rule, the two-game rule, the pre-run controller refusal, the not-armed
+check or P0 changed, the self-check fails (20 of 20 caught).
+
+**Steps for the main session** (`<scratch>` is its scratch folder,
+outside the repository; nothing there is committed):
+
+1. A separate worktree of the run branch, for example
+   `git worktree add <scratch>/run-57 b9a3973`; in it
+   `cargo build -p reborn-shim-observe -p reborn-shim`. Every `run.sh`
+   below is started from that worktree (it uses its `./target/debug`).
+2. In this plan's checkout: `cargo build -p reborn-shim-observe` (for
+   `--pre-run`'s status check). `<scratch>/057-conditions.txt` and
+   `<scratch>/057-run-<app id>.txt` do not exist yet (files of an earlier
+   attempt are moved away, never reused). `reborn-observe status` says not
+   armed.
+3. **Now, before the first `--pre-run`, the session asks the maintainer
+   to plug in the controller** and waits for their answer. The request
+   says: one controller, Xbox or PlayStation, by USB cable if possible
+   (a wireless one may switch itself off when idle); no other controller
+   connected; please do not press any button or move a stick until the
+   session says both runs are over (that would be input to the game, and
+   some buttons open the official client's overlay); please change no
+   controller setting in the official client for this experiment; if the
+   official client shows anything when the controller is plugged in, say
+   so.
+4. `python tools/shim/experiments/057_controller_connected.py --controllers`
+   (read-only; writes nothing). It must print `-> seen`. Otherwise the
+   session asks the maintainer to check the cable or pairing and runs it
+   again; no game is started until it says `seen`.
+5. A screenshot (`tools/shim/shot.ps1`), looked at for a dialog of the
+   official client that appeared when the controller was plugged in, then
+   deleted. An informational one (only OK, Cancel or close; ADR 0070) may
+   be closed by the agent and is recorded in the result; it does not
+   count against any run (no game is running). One that offers to change
+   a setting (for example to turn on Steam Input or configure the
+   controller) is left for the maintainer and the experiment waits.
+
+**Per game, in this order (Chronigma, then HoloCure):**
+
+1. `python tools/shim/experiments/057_controller_connected.py --pre-run <app id> --conditions <scratch>/057-conditions.txt`
+   from this plan's checkout, right before step 2. Only `-> run` lets the
+   game start. A refusal without a line (armed, no controller): find the
+   cause and run it again. `StateFlags` not 4 (a line is written): the
+   game is not started this round, the agent starts no update, and adds a
+   request under "Waiting for the maintainer" in `digest.md`.
+2. From the run worktree, in the background, with its output saved:
+   `tools/shim/run.sh <app id> > <scratch>/057-run-<app id>.txt 2>&1`.
+3. When `<Reborn data>/shim-observe/run-live.txt` has a line with
+   `[S_API]`, about 30 s later: a screenshot, looked at for a dialog of the
+   official client or Windows, or the official client switching to Big
+   Picture, then deleted. No input, no click, no screenshot of the game
+   kept.
+4. When `run.sh` has ended: the after-run screenshot, looked at the same
+   way, then deleted; then
+   `python tools/shim/experiments/057_controller_connected.py --post-run <app id> --conditions <scratch>/057-conditions.txt`.
+   `NOT SEEN` means the run does not count (K2); the session asks the
+   maintainer to reconnect before the next game.
+5. One line appended by hand to the conditions file:
+   `<app id> dialog none` when neither screenshot showed a dialog of the
+   official client; `<app id> dialog closed` when one was closed under
+   ADR 0070; `<app id> dialog left` when one was left open (an agreement,
+   a payment, sign-in, a Windows administrator prompt, anything that
+   changes a setting) or the official client switched to Big Picture.
+   A notice of the official client's overlay that disappears by itself
+   and has no button is not a dialog (`none`), and is noted in the result.
+
+**Stop rules and dialogs (ADR 0044 as amended by ADR 0070):** an update,
+a download or a dialog at a game's launch: that game does not start or is
+stopped, its log is not passed, it is not started again this round. An
+informational dialog of the official client during a run (a controller
+hint, a notice with only OK, Cancel or close): the agent may close it
+under ADR 0070 (Cancel or close where there is one) after the screenshot
+was judged; the run does not count (`dialog closed`: K3 fails, the game is
+not decided), and the game is not started again this round; the next
+game may run. A dialog that is not informational (an agreement or EULA,
+a payment, an account or sign-in dialog, a Windows administrator prompt,
+anything that changes a setting, for example a controller configuration
+or a Steam Input opt-in), or Big Picture mode: left as it is, `dialog
+left`, the experiment stops (no further game) and the question goes into
+`digest.md`. A game that does not close within two minutes of the close
+request may be ended under ADR 0060; its log is passed and the
+predictions decide (no prediction here depends on the close).
+
+**After the last game** (also when the experiment stopped early): the
+session tells the maintainer that the runs are over and the controller
+may be unplugged. Then the script on the logs `run.sh` named
+(`log observe-<pid>.log`, full paths) with the conditions file; the
+`run.sh` outputs and the conditions file stay in `<scratch>` and are
+deleted after the result is written. In the result, handles are never
+quoted: counts and yes or no only, the script's output as printed.
+
+**Plan time** (`PLAN_COMMITTED`): `None` at this commit; set to the local
+committer time of the plan after review in a follow-up commit. A log
+started earlier is rejected, and a pre-run check written earlier does not
+satisfy K1.
+
+**Status:** planned, not run. No `status.json` change, no change to
+`reborn-shim-protocol`.

@@ -15,9 +15,10 @@ first, so the maintainer can read a day's work quickly and stop anything.
   Then experiment 48's 022 part (`SteamUser022` position 2) and
   experiment 51 (`SteamUtils010` 10, 18, 26) can run. The
   agent starts no update, download or verification itself.
-- Please close the official client's dialog "Grab your controller!"
-  for Aperture Desk Job (1902490); the agent left it open (experiment 56
-  stopped there, nothing clicked).
+- Experiment 57 (`SteamInput006` 6 with a controller, branch
+  `loop/plan-42-controller`): the session will ask you to plug in one
+  game controller (Xbox or PlayStation, by cable if possible) before its
+  two runs, and to leave it untouched until it says the runs are over.
 - Battle for Wesnoth (599390) was added and installed for experiment 56
   but has no Steam API library in its folder; it can be uninstalled.
 - Note: Aperture Desk Job needs a controller to start, so it is

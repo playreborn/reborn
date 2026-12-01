@@ -55,8 +55,8 @@
 //!
 //! **Only reads are sent again.** A request whose line was already sent
 //! when the connection was lost may have reached `rebornd`. Only
-//! idempotent reads ([`resendable`]: `AppOwnership`, `RequestStats`, and
-//! the cloud reads once they exist) are sent again on the new connection.
+//! idempotent reads ([`resendable`]: `AppOwnership`, `RequestStats`, the
+//! cloud reads and `SteamId`) are sent again on the new connection.
 //! Writes (`StoreStats`, `CloudWrite`, once they exist) are never sent
 //! again: the daemon may already have done the write, and a second one
 //! would be a write the game did not ask for (red line 4). A request that
@@ -145,7 +145,8 @@ pub fn resendable(request: &Request) -> bool {
         Request::AppOwnership { .. }
         | Request::RequestStats
         | Request::CloudFileSize { .. }
-        | Request::CloudRead { .. } => true,
+        | Request::CloudRead { .. }
+        | Request::SteamId => true,
         // Never sent through `request`: the first message of a connection,
         // or messages of `reborn-observe` (`ComparePersonaName` and
         // `CompareSteamId` are shadow-session reads of the observation
@@ -1193,5 +1194,7 @@ mod tests {
             name: "save.dat".to_owned(),
             max: 16,
         }));
+        assert!(resendable(&Request::SteamId));
+        assert!(!Request::SteamId.writes());
     }
 }

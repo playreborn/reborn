@@ -64,6 +64,17 @@
 //! official client handed the game. No request is sent to Valve and
 //! nothing waits: the Valve session has the ID since logon.
 //!
+//! `SteamId` (ADR 0068, amending ADR 0055) hands the account's Steam ID to
+//! the shim for `GetSteamID`: only on the session of a process `rebornd`
+//! launched in shim mode, while it runs (never on a shadow session), the
+//! Steam ID of the Valve session the game was launched in, kept with the
+//! run like the ownership set. Before it goes out the current Valve session
+//! is checked: signed out gives `NotSignedIn` (also while a sign-in holds
+//! the session lock), another account signed in now gives `NotAllowed`,
+//! and while the daemon reconnects or the lock is busy without a sign-out
+//! the run's ID is still the game's own account. No request is sent to
+//! Valve.
+//!
 //! Whether an app is owned, the stats, the persona name and the Steam ID
 //! are account data: they are never logged.
 
@@ -75,7 +86,7 @@ use reborn_core::run_cloud::{RunCloud, RunCloudError};
 use reborn_ipc::socket::LocalSocketStream;
 use reborn_shim_protocol::{
     Bytes, DaemonMessage, NameDigest, PROTOCOL_VERSION, RefusalReason, Request, Response,
-    ShimMessage, UnavailableReason, answer_hello, decode, encode,
+    ShimMessage, SteamId, UnavailableReason, answer_hello, decode, encode,
 };
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader};
 use tokio::sync::{mpsc, watch};
@@ -113,6 +124,11 @@ pub struct ShimRun {
     /// folder; `None` for a run not started in shim mode, an app without a
     /// cloud quota, and a shadow session whose folder could not be filled.
     pub cloud: Option<Arc<RunCloud>>,
+    /// The account's Steam ID of the Valve session the run was launched in
+    /// (ADR 0068), for `GetSteamID`; `None` for a run not started in shim
+    /// mode and for every shadow session. Kept in memory for the run only,
+    /// never written or logged (`Debug` redacts it).
+    pub steam_id: Option<SteamId>,
     /// Whether this is a read-only shadow session for a process
     /// `reborn-observe arm` registered (ADR 0055), not a process `rebornd`
     /// launched.
@@ -133,8 +149,9 @@ pub trait ShimHost: Send + Sync + 'static {
     /// The account's persona name from the current Valve session (ADR
     /// 0056), or why there is none. Never asks Valve for it.
     fn persona_name(&self) -> impl Future<Output = Result<PersonaName, UnavailableReason>> + Send;
-    /// The account's Steam ID from the current Valve session (ADR 0063),
-    /// or why there is none. Never asks Valve and never waits for a
+    /// The account's Steam ID from the current Valve session (ADR 0063;
+    /// for `SteamId`, ADR 0068, checked against the run's), or why there is
+    /// none. Never asks Valve and never waits for a
     /// sign-in.
     fn steam_id(&self) -> impl Future<Output = Result<u64, UnavailableReason>> + Send;
 }
@@ -491,6 +508,16 @@ async fn answer<H: ShimHost, B: StatsBackend>(
                 }
             }
         }
+        Request::SteamId => {
+            let response = answer_steam_id(connection.run(host).as_ref(), host).await;
+            match &response {
+                Response::Unavailable { reason } => {
+                    info!(pid = ?connection.pid, ?reason, "shim Steam ID request refused");
+                }
+                _ => debug!(pid = ?connection.pid, "shim Steam ID request answered"),
+            }
+            response
+        }
     };
     reply_line(message.id, response, stats)
 }
@@ -730,6 +757,31 @@ fn sha256_hex(bytes: &[u8]) -> String {
         })
 }
 
+/// The answer to `SteamId` (ADR 0068) for the connection's run: the
+/// session check first (a process the daemon launched in shim mode, never a
+/// shadow session), then the Valve session now. Signed out gives
+/// `NotSignedIn` and another account signed in now `NotAllowed`, so the
+/// shim stops the game instead of handing it an ID that is not the
+/// account's; the host says `NotSignedIn` whenever the user signed out,
+/// even while a sign-in holds the session lock. Only `Offline` (a
+/// reconnect, a busy lock or a forgotten session, without a sign-out)
+/// keeps answering the run's ID, the account the game was launched for,
+/// like the ownership set does. Never asks Valve.
+async fn answer_steam_id<H: ShimHost>(run: Option<&ShimRun>, host: &H) -> Response {
+    let not_allowed = Response::Unavailable {
+        reason: UnavailableReason::NotAllowed,
+    };
+    let Some(launched) = run.filter(|run| !run.shadow).and_then(|run| run.steam_id) else {
+        return not_allowed;
+    };
+    match host.steam_id().await {
+        Ok(now) if now == launched.get() => Response::SteamId { steam_id: launched },
+        Ok(_) => not_allowed,
+        Err(UnavailableReason::Offline) => Response::SteamId { steam_id: launched },
+        Err(reason) => Response::Unavailable { reason },
+    }
+}
+
 /// The answer to `AppOwnership { app_id }` for the connection's run
 /// (ADR 0055): the session check first, then the app check, then the
 /// run's data.
@@ -814,6 +866,9 @@ mod tests {
         logoff_while_waiting: bool,
         /// Whether the Valve session ends during a Steam ID lookup.
         logoff_during_steam_id: bool,
+        /// What the Valve session says now, instead of [`STEAM_ID`] (or
+        /// `NotSignedIn` without `signed_in`).
+        steam_id_now: Option<Result<u64, UnavailableReason>>,
     }
 
     /// The fake account's owned apps, for shadow registrations.
@@ -832,6 +887,7 @@ mod tests {
                     })),
                     stats: Some(Arc::new(RunStats::default())),
                     cloud: None,
+                    steam_id: Some(SteamId::new(STEAM_ID)),
                     shadow: false,
                 },
                 bongo: ShimRun {
@@ -839,6 +895,7 @@ mod tests {
                     ownership: Some(Arc::new(RunOwnership::default())),
                     stats: Some(Arc::new(RunStats::default())),
                     cloud: None,
+                    steam_id: Some(SteamId::new(STEAM_ID)),
                     shadow: false,
                 },
                 ended: false,
@@ -848,6 +905,7 @@ mod tests {
                 persona_gate: None,
                 logoff_while_waiting: false,
                 logoff_during_steam_id: false,
+                steam_id_now: None,
             }
         }
 
@@ -878,6 +936,7 @@ mod tests {
                     ownership: None,
                     stats: None,
                     cloud: None,
+                    steam_id: None,
                     shadow: false,
                 }),
                 200 => Some(self.bongo.clone()),
@@ -931,7 +990,7 @@ mod tests {
             if !self.signed_in {
                 return Err(UnavailableReason::NotSignedIn);
             }
-            Ok(STEAM_ID)
+            self.steam_id_now.unwrap_or(Ok(STEAM_ID))
         }
     }
 
@@ -1868,8 +1927,10 @@ mod tests {
 
     // Cloud reads (ADR 0055): from the run's own cloud folder only.
 
-    /// A made-up SteamID: the individual base plus account 123456.
-    const STEAM_ID: u64 = 0x0110_0001_0000_0000 + 123_456;
+    /// An obviously made-up 64-bit value standing in for a Steam ID, of no
+    /// account's shape (as in the protocol crate's tests); only its bytes
+    /// and its low 32 bits (the cloud folder's account number) are used.
+    const STEAM_ID: u64 = 0x0123_4567_89ab_cdef;
     /// Cave Crawlers' recorded quota (`docs/protocol/cloud.md`).
     const QUOTA: u64 = 1_000_000;
     /// A save as Cave Crawlers names its files (no root token); made-up
@@ -2141,9 +2202,11 @@ mod tests {
             cloud_reply(&cloud_size("other.json"), &mut proxy, &runs).await,
             file_size(None)
         );
-        // The same name checks as for a run's folder.
+        // The same name checks as for a run's folder (here up into the
+        // account's folder).
+        let escape = format!("../../{}/2143030/x", STEAM_ID as u32);
         assert_eq!(
-            cloud_reply(&cloud_read("../../123456/2143030/x", 10), &mut proxy, &runs).await,
+            cloud_reply(&cloud_read(&escape, 10), &mut proxy, &runs).await,
             cloud_refused(UnavailableReason::NotAllowed)
         );
         // The launched game still reads its own folder.
@@ -2523,6 +2586,119 @@ mod tests {
             answered.map(|(m, _)| m),
             unavailable(9, UnavailableReason::NotAllowed)
         );
+    }
+
+    // Handing the Steam ID to the shim (ADR 0068).
+
+    fn steam_id_request() -> String {
+        line(10, Request::SteamId)
+    }
+
+    fn steam_id_given() -> Option<DaemonMessage> {
+        response(
+            10,
+            Response::SteamId {
+                steam_id: SteamId::new(STEAM_ID),
+            },
+        )
+    }
+
+    async fn launched_game(pid: u32, runs: &Runs) -> Connection {
+        let mut game = Connection::default();
+        assert!(matches!(
+            reply_with(&hello(pid, PROTOCOL_VERSION), &mut game, runs, &offline()).await,
+            Some((
+                DaemonMessage::Response {
+                    response: Response::Session(_),
+                    ..
+                },
+                _
+            ))
+        ));
+        game
+    }
+
+    #[tokio::test]
+    async fn a_shim_mode_run_gets_its_steam_id_and_nothing_logs_it() {
+        let runs = Runs::new();
+        let log = logged(async {
+            let mut game = launched_game(100, &runs).await;
+            let answered = reply_with(&steam_id_request(), &mut game, &runs, &offline()).await;
+            assert_eq!(answered.map(|(m, _)| m), steam_id_given());
+        })
+        .await;
+        assert!(
+            log.contains("shim Steam ID request answered"),
+            "the daemon's lines are captured"
+        );
+        let decimal = STEAM_ID.to_string();
+        let hex = format!("{STEAM_ID:x}");
+        let account_number = (STEAM_ID as u32).to_string();
+        for secret in [&decimal[..], &hex, &account_number] {
+            assert!(!log.contains(secret), "a Steam ID value is in the log");
+        }
+    }
+
+    #[tokio::test]
+    async fn the_steam_id_needs_a_launched_shim_mode_run() {
+        let runs = Runs::new();
+        let refused = || unavailable(10, UnavailableReason::NotAllowed);
+        // No session on the connection.
+        let mut nobody = Connection::default();
+        let answered = reply_with(&steam_id_request(), &mut nobody, &runs, &offline()).await;
+        assert_eq!(answered.map(|(m, _)| m), refused());
+        // A run started without shim mode.
+        let mut plain = launched_game(101, &runs).await;
+        let answered = reply_with(&steam_id_request(), &mut plain, &runs, &offline()).await;
+        assert_eq!(answered.map(|(m, _)| m), refused());
+        // A shadow session: the proxy never gets the ID (ADR 0046, 0063).
+        let mut proxy = shadow_proxy(&runs).await;
+        let answered = reply_with(&steam_id_request(), &mut proxy, &runs, &offline()).await;
+        assert_eq!(answered.map(|(m, _)| m), refused());
+        // A run that ended: its process is no longer launched.
+        let mut game = launched_game(100, &runs).await;
+        let ended = Runs::ended();
+        let answered = reply_with(&steam_id_request(), &mut game, &ended, &offline()).await;
+        assert_eq!(answered.map(|(m, _)| m), refused());
+    }
+
+    #[tokio::test]
+    async fn the_steam_id_is_never_given_without_its_account_signed_in() {
+        // Signed out: the shim stops the game.
+        let signed_out = Runs::signed_out();
+        let mut game = launched_game(100, &signed_out).await;
+        let answered = reply_with(&steam_id_request(), &mut game, &signed_out, &offline()).await;
+        assert_eq!(
+            answered.map(|(m, _)| m),
+            unavailable(10, UnavailableReason::NotSignedIn)
+        );
+        // Another account signed in since the launch: not the game's.
+        let other = Runs {
+            steam_id_now: Some(Ok(STEAM_ID + 1)),
+            ..Runs::new()
+        };
+        let mut game = launched_game(100, &other).await;
+        let answered = reply_with(&steam_id_request(), &mut game, &other, &offline()).await;
+        assert_eq!(
+            answered.map(|(m, _)| m),
+            unavailable(10, UnavailableReason::NotAllowed)
+        );
+        // Reconnecting: still the account the game was launched for.
+        let reconnecting = Runs {
+            steam_id_now: Some(Err(UnavailableReason::Offline)),
+            ..Runs::new()
+        };
+        let mut game = launched_game(100, &reconnecting).await;
+        let answered = reply_with(&steam_id_request(), &mut game, &reconnecting, &offline()).await;
+        assert_eq!(answered.map(|(m, _)| m), steam_id_given());
+    }
+
+    #[test]
+    fn a_run_never_shows_its_steam_id() {
+        let runs = Runs::new();
+        let shown = format!("{:?}", runs.game);
+        assert!(!shown.contains(&STEAM_ID.to_string()), "{shown}");
+        assert!(!shown.contains(&format!("{STEAM_ID:x}")), "{shown}");
     }
 
     #[test]

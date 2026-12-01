@@ -100,8 +100,9 @@
 //! this call), not in the return line (only the address) and not as a
 //! `READS` result text; the log says only match, mismatch or why.
 //!
-//! Steam ID (ADR 0063): for `SteamUser020` to `023` position 2 (candidate
-//! `GetSteamID`) the proxy checks, right after the official client
+//! Steam ID (ADR 0063): for `SteamUser020` to `023` position 2
+//! (`GetSteamID`: confirmed for `020` and `023`, experiment 38, under A1;
+//! still a candidate for `021` and `022`) the proxy checks, right after the official client
 //! returns and on the game's thread, that `rax` is the address `rdx` held
 //! when the call started (the recorded shape of a hidden return pointer),
 //! and only then reads the 8 bytes there; for callback 0x44d it reads
@@ -362,12 +363,13 @@ enum Shadow {
     /// SHA-256 the proxy sends (ADR 0056). The text is account data: never logged, and the call line
     /// shows no register texts.
     PersonaName,
-    /// `SteamUser020` to `023` position 2, candidate `GetSteamID` (ADR
-    /// 0063, `docs/shim/meanings.md`, experiment 38): whether the 8 bytes
-    /// at the address the call returned, which must be the address `rdx`
-    /// held, are the account's own Steam ID, as `rebornd` says from the
-    /// SHA-256 the proxy sends. A candidate, not a confirmed meaning: the
-    /// comparison is the experiment, as for the persona name (ADR 0056).
+    /// `SteamUser020` to `023` position 2, `GetSteamID` (ADR 0063,
+    /// `docs/shim/meanings.md`): confirmed for `020` and `023` (experiment
+    /// 38, under A1), still a candidate for `021` and `022`. Whether the 8
+    /// bytes at the address the call returned, which must be the address
+    /// `rdx` held, are the account's own Steam ID, as `rebornd` says from
+    /// the SHA-256 the proxy sends. The comparison was the experiment, as
+    /// for the persona name (ADR 0056), and still is for `021` and `022`.
     /// The bytes are account data: never logged, and the call line shows
     /// no register texts.
     SteamId,
@@ -457,10 +459,11 @@ const SHADOWS: &[(&str, usize, Shadow)] = &[
     // comparison (ADR 0056, decision 2).
     ("SteamFriends017", 0, Shadow::PersonaName),
     // `docs/shim/meanings.md`, "`SteamUser020` to `023` position 2":
-    // candidate `GetSteamID`, the only function on the public `ISteamUser`
-    // page that returns a class through the caller's address (all 554
-    // recorded calls returned the `rdx` they got). ADR 0063 lets this
-    // shadow comparison be its experiment (experiment 38).
+    // `GetSteamID`, the only function on the public `ISteamUser` page that
+    // returns a class through the caller's address (all 554 recorded calls
+    // returned the `rdx` they got). ADR 0063 let this shadow comparison be
+    // its experiment: confirmed for `020` and `023` (experiment 38, under
+    // A1); `021` and `022` stay candidates.
     ("SteamUser020", 2, Shadow::SteamId),
     ("SteamUser021", 2, Shadow::SteamId),
     ("SteamUser022", 2, Shadow::SteamId),

@@ -146,8 +146,8 @@
       "BShutdownIfAllPipesClosed"
     ],
     "34": [
-      "candidate",
-      "SetWarningMessageHook"
+      "confirmed",
+      "SetWarningMessageHook (experiment 40, under A1 and A2)"
     ],
     "*interface": [
       "confirmed",
@@ -188,8 +188,8 @@
       "BShutdownIfAllPipesClosed"
     ],
     "32": [
-      "candidate",
-      "SetWarningMessageHook"
+      "confirmed",
+      "SetWarningMessageHook (experiment 40, under A1 and A2)"
     ]
   },
   "SteamClient023": {
@@ -210,8 +210,8 @@
       "GetISteamGenericInterface"
     ],
     "30": [
-      "candidate",
-      "SetWarningMessageHook"
+      "confirmed",
+      "SetWarningMessageHook (experiment 40, under A1 and A2)"
     ],
     "*interface": [
       "confirmed",

@@ -705,6 +705,8 @@ confirmed for the shim.
 - **Fit:** the page documents a function that takes a pointer to a
   function and returns nothing. Not part of experiment 7: the proxy
   does not check whether the address is code.
+- **Later:** confirmed in experiment 40 (34 of 020, 32 of 021, 30 of
+  023, under A1 and A2; "`ISteamClient` warning hook" below).
 
 ### Experiment 7 (planned 2026-11-22, before the runs)
 
@@ -1025,7 +1027,8 @@ experiment 10: match
 - **Fit:** the same functions as for `SteamClient020`: `ReleaseUser`,
   `BReleaseSteamPipe`, `BShutdownIfAllPipesClosed`
   (<https://partner.steamgames.com/doc/api/ISteamClient>); 32 and 30 are
-  candidates for `SetWarningMessageHook`, not tested.
+  candidates for `SetWarningMessageHook`, not tested (later confirmed in
+  experiment 40, under A1 and A2).
 
 ### Experiment 11 (planned 2026-11-22, before the runs)
 
@@ -6600,7 +6603,7 @@ rejects more logs. The `reborn_dev` prefix in `check_account.py` stays:
 it names the kind of account (a secondary test account, AGENTS.md
 section 6), not a person; decided by the agent under ADR 0060.
 
-## `ISteamClient` warning hook (loop iteration 21, planned, not run)
+## `ISteamClient` warning hook (loop iteration 21)
 
 `python tools/shim/coverage.py` on `main` (2026-12-01): the candidate rows
 `SteamClient020` 34 (9 games), `SteamClient021` 32 (8 games),
@@ -6760,3 +6763,59 @@ likely exercised in each, though W2 does not require it.
   with `-debug_steamapi`, and the proxy does not see calls into the game.
   No recording shows what a hook call carries; a shim answer (accept and
   return nothing, as for `SteamUtils009` 16) would be Reborn's choice.
+
+**Result of experiment 40: match** (agent runs by the main session on
+2026-12-01 after the plan time 02:51:18, proxy built from the plan branch
+at `27ecd4c`; logs recorded by `run.sh` with the default wait:
+`observe-48464` Cave Crawlers (03:10), `observe-15652` Bongo Cat (03:12),
+`observe-53416` Cartapli : Fold Quest (03:15); no `rebornd` (the arm said
+it could not reach `rebornd` for a shadow session, which this plan does
+not need); each game loaded the proxy and exited about 10 s after the
+normal close request; no input), checked by the script:
+
+```text
+observe-48464.log (Cave Crawlers) W0: asked for SteamClient020, expected SteamClient020 -> match
+observe-48464.log (Cave Crawlers) W1: 2 calls of position 34 (1 with rdx 0), first rdx wide: True, 0 with a missing or 32-bit non-zero rdx, 0 with a text -> match
+observe-48464.log (Cave Crawlers) W2: first call executable outside steamclient64: True, 0 calls without the expected 'after rdx' line -> match
+observe-48464.log (Cave Crawlers) W3: 2 calls with a wide r8 -> match
+observe-48464.log (Cave Crawlers) W4: 0 calls without a result line -> match
+observe-48464.log (Cave Crawlers): match
+observe-15652.log (Bongo Cat) W0: asked for SteamClient021, expected SteamClient021 -> match
+observe-15652.log (Bongo Cat) W1: 2 calls of position 32 (1 with rdx 0), first rdx wide: True, 0 with a missing or 32-bit non-zero rdx, 0 with a text -> match
+observe-15652.log (Bongo Cat) W2: first call executable outside steamclient64: True, 0 calls without the expected 'after rdx' line -> match
+observe-15652.log (Bongo Cat) W3: 1 calls with a wide r8 -> match
+observe-15652.log (Bongo Cat) W4: 0 calls without a result line -> match
+observe-15652.log (Bongo Cat): match
+observe-53416.log (Cartapli : Fold Quest) W0: asked for SteamClient023, expected SteamClient023 -> match
+observe-53416.log (Cartapli : Fold Quest) W1: 2 calls of position 30 (1 with rdx 0), first rdx wide: True, 0 with a missing or 32-bit non-zero rdx, 0 with a text -> match
+observe-53416.log (Cartapli : Fold Quest) W2: first call executable outside steamclient64: True, 0 calls without the expected 'after rdx' line -> match
+observe-53416.log (Cartapli : Fold Quest) W3: 1 calls with a wide r8 -> match
+observe-53416.log (Cartapli : Fold Quest) W4: 0 calls without a result line -> match
+observe-53416.log (Cartapli : Fold Quest): match
+experiment 40: match
+```
+
+As fixed beforehand: `SteamClient020` 34, `SteamClient021` 32 and
+`SteamClient023` 30 are confirmed as "`SetWarningMessageHook`
+(experiment 40, under A1 and A2)". Per the table above: the getters are
+ruled out by W1's text checks without an assumption; A1 rules out the
+functions whose arguments are a pipe, user, IP, port or account type
+(`BReleaseSteamPipe`, `ConnectToGlobalUser`, `ReleaseUser`,
+`SetLocalIPBinding`, `CreateLocalUser`) through the wide `rdx` or `r8`;
+and A2 rules out the functions without arguments (`CreateSteamPipe`,
+`BShutdownIfAllPipesClosed`, `GetIPCCallCount`) by taking the executable
+`rdx` as set by the game for this call. This experiment cannot detect a false A2: a stale code pointer
+left in `rdx` before a call of `GetIPCCallCount` would match W2 as well.
+In all three games the NULL branch of W2 was exercised (one call with
+`rdx` 0 each, logged `after rdx: not executable`), which fits the page's
+"Passing NULL unhooks". `SteamClient018` and `019` 34 stay candidates, as
+the plan says (not in this experiment); 7 of 018 and 019 stays "narrowed".
+
+Now in the shim (`crates/shim/src/objects.rs`,
+`client_set_warning_message_hook`): the three positions accept the hook
+pointer or NULL and return nothing; the hook is never called and not
+stored. The page says warnings reach the hook under a debugger and info
+messages only with `-debug_steamapi`; Reborn does not emulate that, which
+is Reborn's choice, not a recorded behaviour (no recording shows what a
+hook call carries). No proxy shadow entry: the function returns nothing,
+so there is no result to compare.

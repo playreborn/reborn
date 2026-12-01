@@ -7381,9 +7381,9 @@ The script rejects a log given twice, maps each log to its game through
 games and rejects a log whose start (`observelog.start_of`) is earlier
 than the plan commit (`PLAN_COMMITTED`, the local committer time of the
 final plan commit on `loop/plan-26-hook-018-019`, set in a follow-up
-commit: 2026-12-01 04:15:56, commit `b92352c`; if a review changes the
-plan, the plan time moves to the commit after review). It prints only positions, counts, yes/no and match/MISMATCH, no
-address, register value or text. `--self-check` writes made-up logs and
+commit: 2026-12-01 04:20:21, commit `fdad68c`, the plan after review). It
+prints only positions, counts, yes/no and match/MISMATCH, no address,
+register value or text. `--self-check` writes made-up logs and
 a made-up `starts.log` to a temporary folder (`LOCALAPPDATA` pointed
 there and restored after) and runs `main` on them: the plan time unset, a
 duplicate log, a wrong game, the same game twice, a start before the plan

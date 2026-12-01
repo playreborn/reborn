@@ -109,7 +109,7 @@ GAMES = {
     DD: ("Dark Deception", "SteamClient019"),
 }
 HOOK, IP_BINDING, LOCAL_USER = 34, 7, 3
-PLAN_COMMITTED = datetime(2026, 12, 1, 4, 15, 56)  # commit b92352c on loop/plan-26-hook-018-019 (local committer time)
+PLAN_COMMITTED = datetime(2026, 12, 1, 4, 20, 21)  # commit fdad68c on loop/plan-26-hook-018-019 (plan after review, local committer time)
 EXECUTABLE = "after rdx: executable (outside steamclient64)"
 NOT_EXECUTABLE = "after rdx: not executable"
 NARROWED = "position 7: stays narrowed: SetLocalIPBinding or SetWarningMessageHook(null) (experiment 24)"

@@ -147,13 +147,15 @@ pub fn resendable(request: &Request) -> bool {
         | Request::CloudFileSize { .. }
         | Request::CloudRead { .. } => true,
         // Never sent through `request`: the first message of a connection,
-        // or messages of `reborn-observe` (`ComparePersonaName` is a
-        // shadow-session read of the observation proxy, ADR 0056).
+        // or messages of `reborn-observe` (`ComparePersonaName` and
+        // `CompareSteamId` are shadow-session reads of the observation
+        // proxy, ADR 0056 and 0063).
         Request::Hello { .. }
         | Request::ShadowHello { .. }
         | Request::RegisterShadow { .. }
         | Request::CancelShadow
-        | Request::ComparePersonaName { .. } => false,
+        | Request::ComparePersonaName { .. }
+        | Request::CompareSteamId { .. } => false,
     }
 }
 

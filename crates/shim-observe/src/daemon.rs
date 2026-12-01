@@ -20,6 +20,12 @@
 //!   (`ComparePersonaName`, [`ShadowLink::persona_name`]); `rebornd`
 //!   answers whether it is the account's persona name. Only to a `rebornd`
 //!   of protocol 0.3 or later.
+//! - For `SteamUser020` to `023` position 2 (candidate `GetSteamID`) and
+//!   bytes 12..20 of callback 0x44d (ADR 0063) the proxy sends only the
+//!   SHA-256 of the 8 bytes the official client handed the game
+//!   ([`steam_id_digest`]; `CompareSteamId`, [`ShadowLink::steam_id`]);
+//!   `rebornd` answers whether they are the account's own Steam ID. Only to
+//!   a `rebornd` of protocol 0.5 or later.
 //! - For the cloud reads `GetFileSize` and `FileRead` the proxy sends
 //!   `CloudFileSize` and `CloudRead` (protocol 0.2, so no further version
 //!   gate) with the file name the game passed, on the same shadow session
@@ -46,10 +52,11 @@
 //!   `bits` key of that achievement in the schema, and a summary of them
 //!   (from a `rebornd` of protocol 0.4 or later; schema data, no name).
 //!
-//! Whether an app is owned, the stats, the persona name, file names, file
-//! sizes and file contents are account data (ADR 0055, 0056): the log gets
-//! only `shadow match` or `shadow mismatch` ([`compare_subscribed`],
-//! [`compare_stats_received`], [`compare_persona_name`],
+//! Whether an app is owned, the stats, the persona name, the Steam ID, file
+//! names, file sizes and file contents are account data (ADR 0055, 0056,
+//! 0063): the log gets only `shadow match` or `shadow mismatch`
+//! ([`compare_subscribed`], [`compare_stats_received`],
+//! [`compare_persona_name`], [`compare_steam_id`],
 //! [`compare_file_size`], [`compare_file_read`], [`compare_achievement`])
 //! or why there is no answer, and for the achievement list the counts and
 //! indices of [`AchievementSurvey`]; never the values, no file name, no
@@ -324,6 +331,19 @@ impl<R: Lines, W: Write> Client<R, W> {
         }
     }
 
+    /// `CompareSteamId { sha256 }` (ADR 0063): whether `rebornd` says the
+    /// account's Steam ID has this digest, or why it cannot say.
+    pub fn steam_id_matches(
+        &mut self,
+        sha256: NameDigest,
+    ) -> Result<Result<bool, UnavailableReason>, DaemonError> {
+        match self.ask(Request::CompareSteamId { sha256 })? {
+            Response::SteamIdCompared { matches } => Ok(Ok(matches)),
+            Response::Unavailable { reason } => Ok(Err(reason)),
+            _ => Err(DaemonError::Unexpected),
+        }
+    }
+
     /// Waits at most `wait` for the event `StatsReceived` of an accepted
     /// `RequestStats`: `Ok(Some(result))` with Valve's `EResult`, `Ok(None)`
     /// when the wait ran out (`rebornd` sends no event for a request that
@@ -349,7 +369,7 @@ impl<R: Lines, W: Write> Client<R, W> {
             .map_err(|_| DaemonError::Unexpected)
             .and_then(|text| decode::<DaemonMessage>(text).map_err(|_| DaemonError::Unexpected));
         wipe(&mut line);
-        // `StatsReceived` is the only event of protocols 0.2 to 0.4.
+        // `StatsReceived` is the only event of protocols 0.2 to 0.5.
         match message? {
             DaemonMessage::Event {
                 event:
@@ -571,6 +591,34 @@ impl<R: Lines, W: Write> ShadowLink<R, W> {
         }
     }
 
+    /// Reborn's side of the Steam ID comparison (ADR 0063): whether
+    /// `rebornd` says the account's Steam ID has the digest `sha256`, or
+    /// why there is no answer. Connects and claims the session as
+    /// [`Self::subscribed`] does, if not done yet. A daemon older than
+    /// protocol 0.5 is not asked (it would close the connection on the
+    /// unknown line, ending the other comparisons too).
+    pub fn steam_id(
+        &mut self,
+        pid: u32,
+        app_id: u32,
+        sha256: NameDigest,
+        connect: impl FnOnce() -> io::Result<Client<R, W>>,
+    ) -> Result<bool, String> {
+        let (client, version) = self.client(pid, app_id, connect)?;
+        if !version.has_steam_id_comparison() {
+            return Err(format!(
+                "rebornd speaks protocol {}.{}, the comparison needs 0.5",
+                version.major, version.minor
+            ));
+        }
+        let answer = client.steam_id_matches(sha256);
+        match answer {
+            Ok(Ok(matches)) => Ok(matches),
+            Ok(Err(reason)) => Err(reason_name(reason)),
+            Err(error) => Err(self.fail(error)),
+        }
+    }
+
     /// Reborn's answer to `GetFileSize(name)` (ADR 0055, stage 1): the
     /// size `rebornd` reads in the shadow folder, `None` for no such file,
     /// or why there is no answer. Same session as [`Self::subscribed`];
@@ -772,6 +820,42 @@ pub fn compare_persona_name(
             Err(why) => format!("shadow: no Reborn answer ({why})"),
         },
     }
+}
+
+/// The shadow note for a Steam ID comparison (ADR 0063): `client` is
+/// `Ok` when the proxy found 8 bytes where the official client put a Steam
+/// ID (at the address `SteamUser020`..`023` position 2 returned, or at
+/// bytes 12..20 of callback 0x44d), or why it found none; `reborn` is
+/// `rebornd`'s comparison of their digest with the account's Steam ID.
+/// Only match, mismatch or a reason; never the bytes or the digest.
+pub fn compare_steam_id(
+    client: Result<(), &str>,
+    reborn: impl FnOnce() -> Result<bool, String>,
+) -> String {
+    match client {
+        // The recorded shape did not hold, or nothing readable was there.
+        Err(why) => format!("shadow mismatch ({why})"),
+        Ok(()) => match reborn() {
+            Ok(true) => "shadow match".to_owned(),
+            Ok(false) => "shadow mismatch".to_owned(),
+            Err(why) => format!("shadow: no Reborn answer ({why})"),
+        },
+    }
+}
+
+/// The SHA-256 of 8 bytes where a Steam ID is expected, in the order they
+/// were in the game's memory (ADR 0063). The caller zeroes its copy.
+pub fn steam_id_digest(bytes: &[u8; 8]) -> NameDigest {
+    use sha2::{Digest, Sha256};
+    use std::fmt::Write as _;
+    let hex = Sha256::digest(bytes)
+        .iter()
+        .fold(String::with_capacity(64), |mut hex, byte| {
+            let _ = write!(hex, "{byte:02x}");
+            hex
+        });
+    // 64 lowercase hex digits always parse.
+    NameDigest::from_hex(&hex).unwrap_or_else(|| unreachable!("a SHA-256 in hex"))
 }
 
 /// Zeroes `bytes` (best effort: copies made earlier, such as the reading
@@ -1377,7 +1461,7 @@ mod tests {
         };
         assert_eq!(
             sent(client),
-            "{\"id\":1,\"request\":{\"type\":\"shadow_hello\",\"version\":{\"major\":0,\"minor\":4},\"pid\":4242,\"app_id\":332950}}\n\
+            "{\"id\":1,\"request\":{\"type\":\"shadow_hello\",\"version\":{\"major\":0,\"minor\":5},\"pid\":4242,\"app_id\":332950}}\n\
              {\"id\":2,\"request\":{\"type\":\"app_ownership\",\"app_id\":332950}}\n\
              {\"id\":3,\"request\":{\"type\":\"app_ownership\",\"app_id\":332950}}\n"
         );
@@ -1624,7 +1708,7 @@ mod tests {
         // session's own app only.
         assert_eq!(
             sent(client),
-            "{\"id\":1,\"request\":{\"type\":\"shadow_hello\",\"version\":{\"major\":0,\"minor\":4},\"pid\":4242,\"app_id\":332950}}\n\
+            "{\"id\":1,\"request\":{\"type\":\"shadow_hello\",\"version\":{\"major\":0,\"minor\":5},\"pid\":4242,\"app_id\":332950}}\n\
              {\"id\":2,\"request\":{\"type\":\"request_stats\"}}\n\
              {\"id\":3,\"request\":{\"type\":\"request_stats\"}}\n"
         );
@@ -1921,6 +2005,123 @@ mod tests {
         );
     }
 
+    /// A made-up Steam ID's bytes: the individual base plus account 123456,
+    /// little-endian, as the proxy would find them.
+    const STEAM_ID_BYTES: [u8; 8] = (0x0110_0001_0000_0000u64 + 123_456).to_le_bytes();
+
+    #[test]
+    fn the_steam_id_is_compared_on_a_0_5_shadow_session() {
+        let mut link = ShadowLink::default();
+        let sha256 = steam_id_digest(&STEAM_ID_BYTES);
+        let answer = link.steam_id(4242, DARK_DECEPTION, sha256.clone(), || {
+            Ok(scripted(&[
+                r#"{"id":1,"response":{"type":"session","version":{"major":0,"minor":5},"app_id":332950}}"#,
+                r#"{"id":2,"response":{"type":"steam_id_compared","matches":true}}"#,
+                r#"{"id":3,"response":{"type":"steam_id_compared","matches":false}}"#,
+                r#"{"id":4,"response":{"type":"unavailable","reason":"not_signed_in"}}"#,
+                r#"{"id":5,"response":{"type":"persona_name_compared","matches":true}}"#,
+            ]))
+        });
+        assert_eq!(answer, Ok(true));
+        let no_connect = || -> io::Result<_> { panic!("connected again") };
+        assert_eq!(
+            link.steam_id(4242, DARK_DECEPTION, sha256.clone(), no_connect),
+            Ok(false)
+        );
+        assert_eq!(
+            link.steam_id(4242, DARK_DECEPTION, sha256.clone(), no_connect),
+            Err("not_signed_in".to_owned())
+        );
+        // Another kind of answer breaks the link.
+        assert_eq!(
+            link.steam_id(4242, DARK_DECEPTION, sha256.clone(), no_connect),
+            Err("rebornd sent an unexpected answer".to_owned())
+        );
+        let State::Failed(_) = &link.state else {
+            panic!("not failed");
+        };
+    }
+
+    #[test]
+    fn only_the_steam_id_digest_crosses_the_pipe() {
+        let sha256 = steam_id_digest(&STEAM_ID_BYTES);
+        let hex = sha256.as_hex().to_owned();
+        let mut client =
+            scripted(&[r#"{"id":1,"response":{"type":"steam_id_compared","matches":true}}"#]);
+        assert!(matches!(client.steam_id_matches(sha256), Ok(Ok(true))));
+        let line = sent(&client);
+        assert_eq!(
+            line,
+            format!(
+                "{{\"id\":1,\"request\":{{\"type\":\"compare_steam_id\",\"sha256\":\"{hex}\"}}}}\n"
+            )
+        );
+        let id = u64::from_le_bytes(STEAM_ID_BYTES);
+        assert!(!line.contains(&id.to_string()), "no ID as a number");
+        assert!(
+            !line.contains(&(id as u32).to_string()),
+            "no account number"
+        );
+    }
+
+    #[test]
+    fn the_steam_id_digest_is_sha256_of_the_bytes_as_found() {
+        use sha2::{Digest, Sha256};
+        let expected: String = Sha256::digest(STEAM_ID_BYTES)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect();
+        assert_eq!(steam_id_digest(&STEAM_ID_BYTES).as_hex(), expected);
+        let mut swapped = STEAM_ID_BYTES;
+        swapped.reverse();
+        assert_ne!(steam_id_digest(&swapped).as_hex(), expected);
+        assert!(!format!("{:?}", steam_id_digest(&STEAM_ID_BYTES)).contains(&expected[..8]));
+    }
+
+    #[test]
+    fn the_steam_id_note_says_only_match_mismatch_or_why() {
+        assert_eq!(compare_steam_id(Ok(()), || Ok(true)), "shadow match");
+        assert_eq!(compare_steam_id(Ok(()), || Ok(false)), "shadow mismatch");
+        assert_eq!(
+            compare_steam_id(Ok(()), || Err("offline".to_owned())),
+            "shadow: no Reborn answer (offline)"
+        );
+        // Without 8 bytes, rebornd is not asked.
+        assert_eq!(
+            compare_steam_id(Err("result is not the address rdx held"), || panic!(
+                "asked"
+            )),
+            "shadow mismatch (result is not the address rdx held)"
+        );
+    }
+
+    #[test]
+    fn a_0_4_rebornd_is_not_asked_for_the_steam_id() {
+        let mut link = ShadowLink::default();
+        let answer = link.steam_id(4242, DARK_DECEPTION, steam_id_digest(&STEAM_ID_BYTES), || {
+            Ok(scripted(&[
+                r#"{"id":1,"response":{"type":"session","version":{"major":0,"minor":4},"app_id":332950}}"#,
+                r#"{"id":2,"response":{"type":"persona_name_compared","matches":true}}"#,
+            ]))
+        });
+        assert_eq!(
+            answer,
+            Err("rebornd speaks protocol 0.4, the comparison needs 0.5".to_owned())
+        );
+        let no_connect = || -> io::Result<_> { panic!("connected again") };
+        assert_eq!(
+            link.persona_name(4242, DARK_DECEPTION, digest(), no_connect),
+            Ok(true)
+        );
+        let State::Ready(client, _) = &link.state else {
+            panic!("no session");
+        };
+        assert!(
+            !sent(client).contains("compare_steam_id"),
+            "nothing a 0.4 daemon cannot read"
+        );
+    }
+
     /// Made-up achievement API names, in Reborn's order.
     const STATS_THREE: &str = r#"{"event":{"type":"stats_received","result":1,"achievement_names":[{"name":"ACH_ONE","display_name":"One"},{"name":"ACH_TWO","display_name":"Two"},{"name":"ACH_THREE","display_name":"Three"}]}}"#;
 
@@ -2069,7 +2270,7 @@ mod tests {
         };
         assert_eq!(
             sent(client),
-            "{\"id\":1,\"request\":{\"type\":\"shadow_hello\",\"version\":{\"major\":0,\"minor\":4},\"pid\":4242,\"app_id\":332950}}\n\
+            "{\"id\":1,\"request\":{\"type\":\"shadow_hello\",\"version\":{\"major\":0,\"minor\":5},\"pid\":4242,\"app_id\":332950}}\n\
              {\"id\":2,\"request\":{\"type\":\"request_stats\"}}\n",
             "one RequestStats, no name sent"
         );

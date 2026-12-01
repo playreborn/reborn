@@ -5,9 +5,6 @@ first, so the maintainer can read a day's work quickly and stop anything.
 
 ## Waiting for the maintainer
 
-- `GetSteamID` (SteamUser020 to 023 position 2): confirming it needs the
-  proxy to read the account's own Steam ID behind the returned address; a
-  new ADR, the maintainer decides.
 - `BLoggedOn` vs `GetHSteamUser` (SteamUser021/023 position 1): telling
   them apart needs a run with the client offline, which changes the
   sign-in state.
@@ -16,6 +13,15 @@ first, so the maintainer can read a day's work quickly and stop anything.
 
 ## Log
 
+- 2026-12-01: loop iteration 19 (planned, not run): ADR 0063, decided by
+  the agent under ADR 0060, lets the proxy compare the 8 bytes behind
+  `SteamUser020`..`023` position 2 (all 554 recorded calls return the
+  `rdx` they got) and bytes 12..20 of callback 0x44d with `rebornd`'s
+  Steam ID, by SHA-256 only, logging match, mismatch or why. Experiment
+  38 plans it in Dark Deception, Gravitas and A Park Full of Cats, with
+  checks of 0x44d bytes 4..8 (zero in all 45 recorded callbacks) and a
+  survey of 20..24. Shim protocol 0.5 (`CompareSteamId`). Removed from
+  "Waiting for the maintainer".
 - 2026-12-01: experiment 37 (PR #61, ADR 0062, protocol 0.4): schema
   stat ID and bit per Reborn index in the survey. Outcore and One's Own
   Exile: one stat each, ascending; none of six schema-only order rules

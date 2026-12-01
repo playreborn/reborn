@@ -49,7 +49,7 @@ it is accepted; a new ADR supersedes it instead.
 | [0041](0041-stand-ins-for-nested-objects.md) | Stand-ins for objects returned through stand-ins (step 3c) | Accepted |
 | [0042](0042-meanings-and-callbacks.md) | How recorded calls get a meaning, and observing callbacks (stage 4) | Accepted |
 | [0043](0043-reading-results-for-experiments.md) | Reading result texts and output bytes for planned experiments (step 4c) | Accepted |
-| [0044](0044-agent-run-observation-runs.md) | Observation runs carried out by an AI agent | Accepted |
+| [0044](0044-agent-run-observation-runs.md) | Observation runs carried out by an AI agent | Accepted, amended by 0045, 0049, 0051, 0060, 0070 |
 | [0045](0045-higher-limits-for-agent-runs.md) | Higher limits for agent-run observation runs | Accepted, amended by 0052 |
 | [0046](0046-shadow-and-answer-mode.md) | Shadow and answer mode, the first step from proxy to shim (stage 5) | Accepted |
 | [0047](0047-shim-daemon-connection.md) | How the shim talks to rebornd | Accepted |
@@ -71,3 +71,4 @@ it is accepted; a new ADR supersedes it instead.
 | [0063](0063-steam-id-shadow-comparison.md) | Comparing the account's Steam ID in the shadow (`SteamUser` position 2 and callback 0x44d) | Accepted |
 | [0068](0068-steam-id-in-the-shim.md) | The account's Steam ID in the shim | Accepted |
 | [0069](0069-output-bytes-before-and-after.md) | Output bytes read before and after a listed call | Accepted |
+| [0070](0070-closing-harmless-dialogs.md) | Closing harmless dialogs of the official client | Accepted |

@@ -7138,6 +7138,37 @@ another game.
   could give it more time or input, or pick another game that reads and
   writes its stats at start every time.
 
+**Repeat of the Bongo Cat group (2026-12-01): not decided.** The plan
+allows repeating an undecided group with a new pair of fresh runs. The
+main session did so with binaries built from the plan branch at 852baae
+(plan time 03:04:04), each run `tools/shim/run.sh 3419430 90` (the same
+90 s wait as the first round): run A `observe-47032` (start about
+04:56), run B `observe-70060` (start about 05:00). Both loaded the proxy
+and closed normally; there was no input. Script output for Bongo Cat
+(`039_stat_read_back.py` on the Pixel Puzzles run B log `observe-55240`
+and the new Bongo Cat run B log; the Pixel Puzzles lines are unchanged
+from above; no account data):
+
+```text
+observe-70060.log (Bongo Cat) C0: previous run found and fresh, 8 positions called in it, all with fewer than 50 logged calls: True -> match
+observe-70060.log (Bongo Cat) C1: 8 calls of 1 (each with an after-r8 note, a name, no r8 text, a 0/1 result: True), 4 calls of 3 (each with a name, no r8 text, a 32-bit r8, a 0/1 result: True) -> match
+observe-70060.log (Bongo Cat) C2: run A set none of the names run B reads at position 1 -> not decided
+observe-70060.log (Bongo Cat) C3: nothing to compare -> not decided
+observe-70060.log (Bongo Cat) C4: 1 calls of 3 with a small non-zero r8, result 1 and r9 no greater 32-bit maximum -> match
+observe-70060.log (Bongo Cat) B1: 8 calls of 1 with a 64-bit r8 -> match
+observe-70060.log (Bongo Cat) group BC: not decided
+experiment 39: not decided
+```
+
+**Reading:** group BC is again not decided, since run A set none of the
+names run B read at position 1, and the experiment as a whole stays not
+decided. `STEAMUSERSTATS_INTERFACE_VERSION013` positions 1 and 3 stay
+"narrowed (experiment 39)", not confirmed. Bongo Cat sets its stat names only
+in some runs (at about 52 s in one agent run of 2026-11-23, in neither
+run A so far). The agent does not play to provoke
+stat writes (red line 4), so group BC is not repeated again without a
+new plan; confirming 1 and 3 needs a later plan with another game.
+
 **Not planned:** `…VERSION013` 8 (Bongo Cat, a name and two stack
 addresses) and 39 (Coin Maker Simulator); the READS entry here does not
 cover them.
@@ -9789,6 +9820,132 @@ arguments.
   `DecompressVoice` with the returned value, or `GetVoice` and
   `GetAvailableVoice` around it), or, for `GetPlayerSteamLevel` alone, the
   yes/no comparison above.
+
+## `STEAMSCREENSHOTS_INTERFACE_VERSION003` position 3: no separating experiment (loop iteration 32)
+
+Gap row `STEAMSCREENSHOTS_INTERFACE_VERSION003` 3 (2 games), "narrowed:
+`HookScreenshots` (experiment 27)". Page re-read 2026-12-01:
+<https://partner.steamgames.com/doc/api/ISteamScreenshots> (one read; it
+gives no callback numbers). Experiment number 49 was reserved for this row
+and is **not used**: no run that only observes the game, without input,
+rules out what experiment 27 left to judgement (below). No game was run
+for this iteration.
+
+### Why the row was only narrowed
+
+Experiment 27 ruled out the seven functions with a result
+(`IsScreenshotsHooked`, `SetLocation`, `TagPublishedFile`, `TagUser` by
+the result's lowest byte; `AddScreenshotToLibrary`,
+`AddVRScreenshotToLibrary`, `WriteScreenshot` by its upper 32 bits). Left:
+the two `void` functions, `HookScreenshots( bool bHook )` and
+`TriggerScreenshot()`. Against `TriggerScreenshot` it had only D, the
+absence of a new callback number in the 10 s after the call, under the
+residual judgement that a screenshot callback would arrive within 10 s
+and that its number (not on the page) is not among the baseline's.
+
+### What is recorded
+
+Every log of the recorder's data folder that calls the interface
+(`tools/shim/observelog.py`), 11 logs from 2026-11-22 to 2026-12-01:
+
+- **HoloCure - Save the Fans! (2420510), 6 logs:** `observe-3276`,
+  `observe-63496`, `observe-7888` (with `log` lines in `starts.log`) and
+  `observe-11624` (the reference run), `observe-2896`, `observe-8424`
+  (no `log` line; each written within two minutes of a `start 2420510`
+  line that has none). Interface asked through `SteamClient020`
+  position 12.
+- **Pixel Puzzles Ultimate Jigsaw Puzzles (351030), 5 logs:**
+  `observe-51312`, `observe-55924`, `observe-51836`, `observe-46088`,
+  `observe-55240`, all with `log` lines; asked through `SteamClient021`
+  position 12.
+- **In all 11:** position 3 is called exactly once, 63 to 117 ms after
+  the proxy loaded, on the game's first thread, directly after the
+  interface was asked for; **no other position of the interface is ever
+  called** (so no `IsScreenshotsHooked` that could read the state back,
+  and no `WriteScreenshot` or `AddScreenshotToLibrary`). `rdx` has lowest
+  byte 1 in all 11 (HoloCure: the upper bits change from run to run and
+  the low 16 bits are 0x0001; Pixel Puzzles: the same small value every
+  run). `r8` and `r9` are the same in all 11 (`r9` 0x25, equal to the
+  length of the interface name passed in the request just before). The result has the same
+  low 16 bits in all 11, both games: a leftover, as either candidate
+  predicts for a `void` function.
+- **Neighbours:** in all 11, the call before is the single call on the
+  previously requested interface (`STEAMUGC_INTERFACE_VERSION016` 67 in
+  HoloCure, `STEAMUGC_INTERFACE_VERSION020` 74 in Pixel Puzzles), the
+  same "one call right after the interface" pattern; the call after is
+  the next interface request (`SteamInput006` in HoloCure, 1.3 to 3.0 s
+  later; `STEAMUSERSTATS_INTERFACE_VERSION013` in Pixel Puzzles, 0.3 to
+  0.6 s later). Nothing ties position 3 to a later call.
+- **Callbacks over the whole run** (ADR 0054 allows listing numbers):
+  the 11 logs (9 s to about 8 min 20 s of calls) deliver only the numbers
+  304, 336, 703, 1101, 1102, 1103, 1040011, 1040015, 1040044 and 1270006.
+  All of them also occur in the 169 other logs of the data folder, whose
+  games never call the interface (19 numbers there). So no number appears
+  that only games with this interface get, at any time in a run, not just
+  in the 10 s of D.
+
+### Every function on the page with the recorded shape
+
+Recorded shape: one call, a `bool`-like `rdx` (lowest byte 1), the result
+register a leftover, nothing afterwards.
+
+| Function (page) | Signature | Status |
+| --- | --- | --- |
+| `HookScreenshots` | `void HookScreenshots( bool bHook )`; "Hooking is disabled by default, and only ever enabled if you do so with this function"; with hooking "the ScreenshotRequested_t callback will be sent if the user presses the hotkey or when TriggerScreenshot is called" | fits (true) |
+| `TriggerScreenshot` | `void TriggerScreenshot()`; "Only causes ScreenshotRequested_t if hooking has been enabled with HookScreenshots. Otherwise ScreenshotReady_t will be called when the screenshot has been saved and added to the library." | not ruled out by a fact: no callback outside the baseline arrived in any of 11 runs, but the page gives no number and does not say a callback is sent when no screenshot is saved (at 63 to 117 ms the game has no window yet) |
+| `IsScreenshotsHooked`, `SetLocation`, `TagPublishedFile`, `TagUser` | `bool` | ruled out (experiment 27, C) |
+| `AddScreenshotToLibrary`, `AddVRScreenshotToLibrary`, `WriteScreenshot` | `ScreenshotHandle` | ruled out (experiment 27, C; under the 32-bit assumption of experiment 24) |
+
+### Why no observation-only experiment separates them
+
+- **Reading the state back:** `IsScreenshotsHooked` would return the
+  value `HookScreenshots` set, but no recorded game ever calls it, and the
+  loop cannot make a game call it.
+- **Callbacks:** without the hotkey, `HookScreenshots(true)` sends
+  nothing. `TriggerScreenshot` with hooking off (the default; position 3
+  is the only call of the interface) sends `ScreenshotReady_t` "when the
+  screenshot has been saved". Eleven runs already show no new number; a
+  twelfth adds nothing, because the page leaves open whether a screenshot
+  is saved (and a callback sent) at all before the game has a window,
+  and gives no number to look for.
+- **Arguments and result:** `rdx` with lowest byte 1 in 11 runs of two
+  games, with changing upper bits in HoloCure, looks like a `bool`
+  written into the low byte, but a function without arguments leaves
+  `rdx` to whatever the caller had there, and that can be just as
+  regular. The result is a leftover for both.
+- **Reads (ADR 0053) or payloads (ADR 0054):** neither candidate writes
+  through an argument, and no candidate callback arrives, so nothing can
+  be read.
+- **Files of the official client:** a saved screenshot would appear in
+  the client's screenshot folder for the app, but the page does not say
+  that `TriggerScreenshot` saves one before the game has a window, so its
+  absence would be the same judgement as D (and the folder lies under the
+  account's user data).
+
+### What would separate them (not planned here)
+
+The screenshot hotkey during a run. The page says that with hooking
+enabled the hotkey sends `ScreenshotRequested_t`, "in which case Steam
+will not take the screenshot itself", and that the game "is expected to
+call WriteScreenshot or AddScreenshotToLibrary in response"; with hooking
+off (`TriggerScreenshot` at start) `ScreenshotRequested_t` is never sent.
+Predictions for `HookScreenshots(true)`: after the key press a callback
+number outside the baseline is delivered, followed by a call of another
+position of the interface. This iteration was limited to observation
+without input, and either outcome writes a screenshot into the test
+account's library. The main session decided not to plan it (it needs
+input and acts on the test account's screenshot library; the
+conservative choice under the maintainer's delegation, ADR 0060).
+
+### Status
+
+- `STEAMSCREENSHOTS_INTERFACE_VERSION003` 3 stays a **candidate**,
+  "narrowed: `HookScreenshots`" (experiment 27), now with "no separating
+  experiment, loop iteration 32". The row is skipped by the loop until a
+  new recording exists (`LOOP.md` step 1), for example a run with the
+  hotkey as above.
+- Not in the shim: only confirmed meanings are answered (ADR 0012). No
+  proxy shadow entry: neither candidate returns a value to compare.
 
 ## `SteamInput001` position 2: no separating experiment (loop iteration 34)
 

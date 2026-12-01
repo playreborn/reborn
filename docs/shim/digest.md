@@ -31,7 +31,23 @@ first, so the maintainer can read a day's work quickly and stop anything.
   version 001's table. Experiment 51 not used. The row stays "narrowed"
   and is skipped until a new recording (a game calling other
   `SteamInput001` positions).
-
+- 2026-12-01: loop iteration 32 (branch `loop/plan-32-screenshots`):
+  `STEAMSCREENSHOTS_INTERFACE_VERSION003` 3: no separating experiment
+  without input. All 11 recorded runs (HoloCure 6, Pixel Puzzles 5) call
+  position 3 once at start with lowest `rdx` byte 1 and never call any
+  other position (no `IsScreenshotsHooked` to read the state back); no
+  callback number outside the 19 of the 169 logs without the interface
+  arrives at any time in a run. `TriggerScreenshot` stays excluded by
+  judgement only (the page gives no callback numbers and does not say a
+  screenshot is taken before the game has a window). Only the screenshot
+  hotkey would separate them (`ScreenshotRequested_t` is sent only with
+  hooking on); not planned (main session's decision). Experiment 49 not used. The row stays
+  "narrowed: `HookScreenshots`" and is skipped until a new recording.
+- 2026-12-01: experiment 39 repeat of the Bongo Cat group (runs
+  `observe-47032`, `observe-70060`, no input): not decided again, run A
+  set none of the names run B reads. `…VERSION013` 1 and 3 stay
+  "narrowed (experiment 39)"; group BC is not repeated without a new
+  plan (red line 4: no playing to provoke stat writes), PR #86.
 - 2026-12-01: experiment 48 **match (021); 022 not run** (PR #85, loop
   iteration 30): Baldi's Basics Classic Remastered `observe-39144`,
   HoloCure `observe-7888`, `rebornd` signed in. `SteamUser021` position 2

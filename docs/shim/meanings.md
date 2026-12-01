@@ -1224,6 +1224,12 @@ as `Init`. Not in the shim yet: neither interface has an object there, and
 an honest answer to `RequestCurrentStats` needs the stats from Valve's
 servers and the callbacks (ADR 0050).
 
+**In the shim since 2026-12-01** (`crates/shim/src/objects.rs`,
+`input_init`): `SteamInput006` position 0 answers true, the result part B
+recorded, with no condition (the shim sets nothing up for controller
+input, Reborn's choice). Shadow entry in the proxy (`Shadow::InputInit`,
+compared with the lowest byte); not run yet.
+
 **Correction (loop iteration 10a, after a review pass):** the plan listed
 two functions without arguments, but the `ISteamUserStats` page also
 documents `ResetAllStats` (one `bool`, returns `bool`, "automatically
@@ -2414,6 +2420,13 @@ As the plan fixed beforehand, under ADR 0051:
 Not in the shim yet. `SetRichPresence`, `GetFriendCount` and
 `GetFriendByIndex` wait for the maintainer even then (account and friends
 data).
+
+**In the shim since 2026-12-01** (`crates/shim/src/objects.rs`,
+`controller_run_frame`, `input_run_frame`): `SteamController007`/`008`
+position 2 and `SteamInput006` position 3 return no result and change
+nothing (the shim reads no controllers yet, Reborn's choice); the
+argument of `SteamInput006` 3 is not read. No shadow entry: there is no
+result to compare. `SteamInput001` position 2 (narrowed) has no object.
 
 ## More callbacks: 703 and 0x44e (loop iteration 10a)
 

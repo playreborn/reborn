@@ -17,6 +17,21 @@ first, so the maintainer can read a day's work quickly and stop anything.
 
 ## Log
 
+- 2026-12-01: loop iteration 34 (branch `loop/plan-34-input001`):
+  `SteamInput001` 2: no separating experiment. 54 logs (3017 logged
+  calls; Cave Crawlers, Dark Deception, Gravitas, Outcore, UNBEATABLE
+  [white label]) show it once per frame between `GetCurrentBatteryPower`
+  and `SteamController007` `RunFrame`, no other `SteamInput001` position
+  ever called, `rdx` a constant aligned address (lowest byte never 0 or
+  1, so not the page's `RunFrame(bool)` argument), result a leftover. The
+  object has 35 table entries against the page's 48 functions, so the
+  page does not describe version 001; a no-argument `RunFrame`,
+  `EnableDeviceCallbacks` and the void handle functions predict the same
+  observation, and equal-position reasoning would need a source for
+  version 001's table. Experiment 51 not used. The row stays "narrowed"
+  and is skipped until a new recording (a game calling other
+  `SteamInput001` positions).
+
 - 2026-12-01: experiment 48 **match (021); 022 not run** (PR #85, loop
   iteration 30): Baldi's Basics Classic Remastered `observe-39144`,
   HoloCure `observe-7888`, `rebornd` signed in. `SteamUser021` position 2

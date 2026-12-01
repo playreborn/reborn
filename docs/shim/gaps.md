@@ -33,7 +33,7 @@ Of these, called by the M4 games: 205; confirmed: 156; open: 49.
 | not known | 1 | `SteamUtils010` | 23 |  |
 | not known | 1 | `SteamUtils010` | 26 |  |
 | candidate | 6 | `SteamUser023` | 1 | BLoggedOn, another no-argument bool or GetHSteamUser |
-| candidate | 4 | `SteamInput001` | 2 | narrowed: a RunFrame-like per-frame call (experiment 16) |
+| candidate | 4 | `SteamInput001` | 2 | narrowed: a RunFrame-like per-frame call (experiment 16; no separating experiment, loop iteration 34) |
 | candidate | 3 | `STEAMUSERSTATS_INTERFACE_VERSION012` | 10 | narrowed: StoreStats, ResetAllStats or GetTrophySpaceRequiredBeforeInstall (experiment 13, corrected by the experiment 46 plan) |
 | candidate | 3 | `STEAMUSERSTATS_INTERFACE_VERSION013` | 3 | narrowed: SetStat (experiment 39) |
 | candidate | 3 | `STEAMUSERSTATS_INTERFACE_VERSION013` | 5 | narrowed: GetAchievement, GetStat or a function that writes nothing at r8 (experiment 43) |

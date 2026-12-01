@@ -268,6 +268,18 @@
     "13": [
       "confirmed",
       "GetAPICallResult"
+    ],
+    "4": [
+      "confirmed",
+      "GetIPCountry (experiment 51, under A1)"
+    ],
+    "23": [
+      "confirmed",
+      "GetSteamUILanguage (experiment 51, under A1)"
+    ],
+    "17": [
+      "candidate",
+      "narrowed: BOverlayNeedsPresent, InitFilterText, IsOverlayEnabled, GetConnectedUniverse, GetSteamHardwareDefaultConfig or a void call with a leftover 1 (experiment 51; no separating experiment)"
     ]
   },
   "STEAMAPPS_INTERFACE_VERSION008": {

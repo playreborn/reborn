@@ -10484,3 +10484,419 @@ with `SteamController007` position 2.
   shim has no `SteamInput001` object (experiment 16, "In the shim").
 - What would decide it: a recorded game that calls other `SteamInput001`
   positions (`Init`, a handle source), or a public page for version 001.
+
+## `SteamUtils010` positions 4, 10, 17, 18, 23 and 26 (experiment 51)
+
+Six rows of `gaps.md` that one game each calls: 4 and 17 (Fallout
+Shelter, 588430), 23 (One's Own Exile, 3086720), 10, 18 and 26 (The
+Thief, the Witch, the Toad, and the Mushroom., 2233770; "The Thief"
+below). No game was run for this plan; the recordings were read with
+`tools/shim/observelog.py`, and only shapes and counts are written here.
+
+### The page
+
+<https://partner.steamgames.com/doc/api/ISteamUtils>, read 2026-12-01
+(one page; it names `STEAMUTILS_INTERFACE_VERSION` "SteamUtils009", so
+every entry here is for the recorded text `SteamUtils010` only). 38
+functions:
+
+- **text** (`const char *`): `GetIPCountry` ("the two-letter ISO 3166-1
+  alpha-2 country code"), `GetSteamUILanguage` ("the language the Steam
+  client is running in");
+- **call handle** (`SteamAPICall_t`): `CheckFileSignature(const char *)`;
+- **nothing** (`void`): `SetGameLauncherMode(bool)`,
+  `SetOverlayNotificationInset(int, int)`,
+  `SetOverlayNotificationPosition(ENotificationPosition)` ("per-game and
+  is reset each launch"), `SetVRHeadsetStreamingEnabled(bool)`,
+  `SetWarningMessageHook(function)` ("Passing NULL" unhooks),
+  `StartVRDashboard()`;
+- **bool without arguments**: `BOverlayNeedsPresent` ("Only required if
+  using event driven render updates"; poll it about 33 times a second and
+  present when it returns true), `InitFilterText`, `IsOverlayEnabled`
+  (false "while it loads"), `IsRunningUnderProton`,
+  `IsSteamChinaLauncher`, `IsSteamInBigPictureMode`,
+  `IsSteamRunningInVR`, `IsSteamRunningOnSteamDeck`,
+  `IsVRHeadsetStreamingEnabled`;
+- **bool with arguments**: `GetAPICallResult`, `GetCSERIPPort(uint32 *,
+  uint16 *)`, `GetEnteredGamepadTextInput(char *, uint32)` (only inside
+  `GamepadTextInputDismissed_t`), `GetImageRGBA`, `GetImageSize`,
+  `IsAPICallCompleted(handle, bool *)` ("true if the API Call is valid and
+  has completed"), `ShowGamepadTextInput(…)`,
+  `ShowFloatingGamepadTextInput(…)`;
+- **numbers**: `FilterText` (`int`), `GetAppID`,
+  `GetEnteredGamepadTextLength`, `GetIPCCallCount`,
+  `GetSecondsSinceAppActive`, `GetSecondsSinceComputerActive`,
+  `GetServerRealTime` (Unix seconds) (`uint32`),
+  `GetCurrentBatteryPower` (`uint8`);
+- **enums**: `GetAPICallFailureReason` (`ESteamAPICallFailure`: -1 none,
+  0 Steam gone, 1 network failure, 2 invalid handle, 3 mismatched
+  callback), `GetConnectedUniverse` (`EUniverse`; the page lists no
+  values), `IsRunningOnSteamHardware` (`ESteamHardwareType` 0 none, 1
+  Steam Deck, 2 Steam Machine, 3 Steam Frame),
+  `GetSteamHardwareDefaultConfig` (0 none, 1 low, … 7).
+
+### What is recorded
+
+Every `observe-*.log` in Reborn's data folder with these positions
+(2026-12-01): Fallout Shelter 7 logs, One's Own Exile 10, The Thief 1.
+
+| Position | Game | Calls per run | Arguments | Result |
+| --- | --- | --- | --- | --- |
+| 4 | Fallout Shelter | 3: at about 120 ms, a few ms later, and at the close (82 to 118 s) | `rdx` 0x18, `r8` the same heap address, `r9` 2 in every call | upper 32 bits not zero in all 21 calls; a different value each call |
+| 17 | Fallout Shelter | 1, at 6987 to 7037 ms, right after `SteamUser023` position 1 with the same `rdx` | `rdx` 0x18, `r9` 0x18 | exactly 1 in all 7 runs |
+| 23 | One's Own Exile | 1, at 64 to 76 ms, right after the getter that hands out the object | `rdx` 1, `r8` 0x7ffffffffffffffc, `r9` 0xd (the same `rdx` and `r8` as HoloCure's position 34) | upper 32 bits not zero in all 10 runs |
+| 10 | The Thief | 1, at 72 ms, right after the getter | `rdx` 1, `r8` a stack address, `r9` a module address | below 4 GiB, a heap-like value (the game's own heap and objects lie below 4 GiB) |
+| 26 | The Thief | 1, at 72 ms, between 10 and 34 | `rdx` and `r9` module addresses, the same registers as the call of 34 right after it | 0 |
+| 18 | The Thief | 50, from 1087 to 2912 ms, about 30 ms apart (median 31 ms), alternating with 14 | `rdx` the same module address in all 50 calls (also in 26, 34 and the next `STEAMUSERSTATS_INTERFACE_VERSION012` call: a leftover of the game) | 1 at the first call, then `0x100` for 29 calls, then `0x1` and `0x100` mixed: 9 times 1, 41 times `0x100`; 7 falls and 7 rises of the low byte |
+
+Two observations support, but do not prove, that 4 and 23 return texts:
+in One's Own Exile the result of 23 lies within 192 bytes of the
+two texts `STEAMUSERSTATS_INTERFACE_VERSION012` position 15
+(`GetAchievementName`) returned just before, in the same 64-byte-aligned
+pattern (low byte `0x42`, `0xc2`, then `0x82`); and the first result of 4
+ends in `0x302` in all 7 Fallout Shelter runs, the result of 23 in
+`0x182` in 9 of 10 runs. The result of 10 in The Thief does not follow
+that pattern (it ends in `0xc0`).
+
+```text
+126 ms ThreadId(1) SteamUtils010#4 call 1 rcx=0x179799d02e0 rdx=0x18 r8=0x17978e845c0 r9=0x2
+126 ms ThreadId(1) SteamUtils010#4 return 1 rax=0x17979aa0302
+7015 ms ThreadId(1) SteamUtils010#17 call 1 rcx=0x179799d02e0 rdx=0x18 r8=0x1772f6f5ac0 r9=0x18
+7015 ms ThreadId(1) SteamUtils010#17 return 1 rax=0x1
+71 ms ThreadId(1) SteamUtils010#23 call 1 rcx=0x1aafc2002e0 rdx=0x1 r8=0x7ffffffffffffffc r9=0xd
+71 ms ThreadId(1) SteamUtils010#23 return 1 rax=0x1aafc3e0182
+72 ms ThreadId(1) SteamUtils010#10 call 1 rcx=0x96602e0 rdx=0x1 r8=0x15b6a0 r9=0x7ffcf860376c
+72 ms ThreadId(1) SteamUtils010#10 return 1 rax=0x3c810c0
+72 ms ThreadId(1) SteamUtils010#26 call 1 rcx=0x96602e0 rdx=0x7ffcf8ce26e0 r8=0x15b970 r9=0x7ffcf860376c
+72 ms ThreadId(1) SteamUtils010#26 return 1 rax=0x0
+1087 ms ThreadId(1) SteamUtils010#18 call 1 rcx=0x96602e0 rdx=0x7ffcf8ce26e0 r8=0x15a260 r9=0x7ffcf860376c
+1088 ms ThreadId(1) SteamUtils010#18 return 1 rax=0x1
+1259 ms ThreadId(1) SteamUtils010#18 call 2 rcx=0x96602e0 rdx=0x7ffcf8ce26e0 r8=0x15a260 r9=0x7ffcf860376c
+1259 ms ThreadId(1) SteamUtils010#18 return 2 rax=0x100
+```
+
+### Assumptions
+
+- **A1** (experiments 34 and 41): a `bool`, 8-, 16- or 32-bit result
+  leaves the upper 32 bits of `rax` zero.
+- **A2:** `IsOverlayEnabled` does not turn false again while the overlay
+  keeps running (the page: false only while it loads).
+- **A3:** no client setting (overlay, Big Picture, VR, language) changes
+  during a run, so the page's state queries other than
+  `BOverlayNeedsPresent` give one value per run.
+- **A4** (as for positions 11 and 13): each function holds one position, so
+  the confirmed positions 5 (`GetImageSize`), 6 (`GetImageRGBA`), 9
+  (`GetAppID`), 13 (`GetAPICallResult`) and 14 (`GetCurrentBatteryPower`)
+  are not one of these six.
+- **A5** (facts of this computer, used only for 17): a Windows desktop,
+  no Steam Deck, no VR headset, the global client (not the Steam China
+  launcher), Big Picture not open; so `IsRunningUnderProton`,
+  `IsSteamRunningOnSteamDeck`, `IsRunningOnSteamHardware` (1 would be
+  Steam Deck), `IsSteamRunningInVR`, `IsVRHeadsetStreamingEnabled`,
+  `IsSteamChinaLauncher` and `IsSteamInBigPictureMode` do not give 1.
+
+### Every function of the page, per position
+
+**4 and 23** (64-bit results). Under A1 the 29 functions returning a
+`bool`, number or enum are ruled out. Left: the two texts,
+`CheckFileSignature` and the six `void` calls (whose `rax` is a
+leftover). `CheckFileSignature` would read a file name at 0x18 or 1 (the
+lowest 64 KiB are never mapped on Windows); `SetWarningMessageHook` would
+get 0x18 or 1, neither a function nor NULL. Left: `GetIPCountry`,
+`GetSteamUILanguage`, and `SetGameLauncherMode`,
+`SetOverlayNotificationInset`, `SetOverlayNotificationPosition`,
+`SetVRHeadsetStreamingEnabled`, `StartVRDashboard` with a leftover
+result. The text read separates them: a two-letter text is
+`GetIPCountry`, one lower-case word is `GetSteamUILanguage` (the form
+`GetCurrentGameLanguage` returned in experiment 41; the page recommends
+that function instead "in most cases"). A `void` call's leftover that is
+a text of that kind, the same in every call of a run (three calls in
+Fallout Shelter, one at the close) and in two runs, is the residual
+judgement for the review.
+
+**10** (a result below 4 GiB in a game whose addresses are below 4 GiB,
+so A1 cannot tell a pointer from a number). As a number the result is
+about 63 million: not a `bool` (low byte `0xc0`), not a battery value,
+not in the page's enum ranges, not today's server time
+(`GetServerRealTime` would be about 1.79 billion), not the app ID. Left:
+the two texts, the five `void` calls above (`rdx` 1 fits
+`SetOverlayNotificationPosition`, `SetGameLauncherMode(true)`,
+`SetVRHeadsetStreamingEnabled(true)` and an inset of 1), and, judged not
+credible, `GetConnectedUniverse` (no values on the page) and the counters
+(63 million IPC calls or seconds, or a gamepad text length without a
+gamepad text). The read decides text or no text; the plan predicts no
+text (the address pattern above, and A4 if 4 and 23 take both texts).
+No text leaves the five `void` calls; nothing in this experiment
+separates them.
+
+**18.** `rdx` is a leftover (above), so the call is taken as having no
+arguments. Results 1 and `0x100` are no addresses (the two texts and
+`CheckFileSignature` are out) and fit a `bool` whose upper bytes are
+leftovers. The seven constant `bool` queries are ruled out by the change
+within a run (A3), `IsOverlayEnabled` by the fall from true to false
+(A2), the enums by 256, `GetAppID`, `GetServerRealTime` and
+`GetCurrentBatteryPower` by value and A4, and the counters because 50
+values would not have only 0 or 1 in their low byte. The `bool` calls
+with arguments: `GetImageSize`, `GetImageRGBA`, `GetAPICallResult` by
+A4; `IsAPICallCompleted` because `rdx` is a module address, not a call
+handle the game got; `GetCSERIPPort` (connection state, A3);
+`GetEnteredGamepadTextInput`, `ShowGamepadTextInput` and
+`ShowFloatingGamepadTextInput` because no gamepad text input or keyboard
+happens in these runs (residual judgement). A `void` call polled 33
+times a second whose leftover follows a `bool` pattern is not credible
+(residual). Left: `BOverlayNeedsPresent`, whose page asks for polling at
+about 33 Hz (the interval matches; not used as proof).
+
+**26** (result 0, the same registers as 34): every function that can
+give 0, false or nothing without using its arguments: the nine `bool`
+queries (`IsOverlayEnabled` is false at 72 ms while the overlay loads),
+the counters, `GetEnteredGamepadTextLength`, the two hardware enums
+(0 none), `GetConnectedUniverse` (no values on the page),
+`IsAPICallCompleted` with a non-handle, the `void` calls, and
+`SetWarningMessageHook` if the module address in `rdx` is a function of
+the game. This is the situation of 34 ("no separating experiment"): only
+`SetWarningMessageHook` can be checked, with the existing `Executable`
+read (ADR 0058; no byte is read). Ruled out if `rdx` is not executable.
+
+**17** (exactly 1): the texts and `CheckFileSignature` (1 is no
+address), the seven queries of A5, `GetAppID`, `GetServerRealTime`,
+`GetCurrentBatteryPower` and the image and call-result functions (value,
+A4) are out. `GetCSERIPPort` and `GetEnteredGamepadTextInput` would write
+at 0x18, `FilterText` and `ShowGamepadTextInput` would read a text at
+0x18, `SetWarningMessageHook` would get 0x18; out. `IsAPICallCompleted`
+and `GetAPICallFailureReason` with the leftover 0x18 as a handle would
+say false and 2 (invalid handle), not 1 (residual: 0x18 is not a call
+handle the game got). The counters giving exactly 1 at about 7 s in all
+7 runs is not credible (residual). Left: `BOverlayNeedsPresent`,
+`InitFilterText`, `IsOverlayEnabled`, `GetConnectedUniverse`,
+`GetSteamHardwareDefaultConfig` (the page does not say what a desktop
+gets), and the `void` calls with a leftover 1. All of them predict 1
+again; separating them needs a client setting change (overlay off for
+the game), which A3 and this plan exclude. **No separating
+experiment**; the runs only check that the value stays 1, and
+`BOverlayNeedsPresent` drops out if 18 is confirmed (A4).
+
+### New READS entries (ADR 0053)
+
+In `crates/shim-observe/src/proxy.rs` (test `experiment_51_reads`):
+
+- `("SteamUtils010", 4, Read::ResultText)`,
+  `("SteamUtils010", 10, Read::ResultText)`,
+  `("SteamUtils010", 23, Read::ResultText)`: the only candidates that
+  return a text are `GetIPCountry` and `GetSteamUILanguage`; the others
+  return nothing or a call handle. None hands back a ticket, a token, a
+  password or an account identifier. The country is personal data but
+  not an account identifier; the raw log stays local (ADR 0043), and the
+  script and this file give only its kind (two letters: yes or no).
+  Residual for the review: for a `void` call `rax` is a leftover, which
+  `ascii_at` could find pointing at some other printable text; the local
+  log would hold it, the script prints only "other text".
+- `("SteamUtils010", 26, Read::Executable("rdx"))`: whether the address
+  is executable and whether it lies in `steamclient64`; no byte is read
+  (ADR 0058).
+
+`reborn-shim-protocol` is not changed; no shim answer, no shadow entry.
+
+### Experiment 51 (planned 2026-12-01, before the runs)
+
+Two agent runs (ADR 0044) of each game with `tools/shim/run.sh` and the
+proxy built from this plan's branch, at least one minute apart (ADR 0045),
+in the order Fallout Shelter, One's Own Exile, The Thief, Fallout
+Shelter, One's Own Exile, The Thief; each to its first screen with
+`run.sh`'s default wait and closed by its normal close request; no input
+(ADR 0049 is not used), no client setting changed, the official client
+signed in to the test account. A game the pre-run check skips or a stop
+ends (below) is left out of the order. Then
+`python tools/shim/experiments/051_utils_batch.py <logs>` with the logs
+`run.sh` named (`log observe-<pid>.log`), full paths: two per game that
+ran, none of a game skipped or stopped.
+
+**Pre-run check (experiment 48's step 1, for all three games):** before
+any run, read `StateFlags` from
+`C:\Program Files (x86)\Steam\steamapps\appmanifest_<app id>.acf` for
+588430 (Fallout Shelter), 3086720 (One's Own Exile) and 2233770 (The
+Thief, the Witch, the Toad, and the Mushroom.) (`grep '"StateFlags"'`;
+only that line is looked at). Only a game at `4` is run. For any other
+value, or no manifest, that game is skipped this round: the agent starts
+no update, download, installation or verification, in neither client; it
+adds to `digest.md` under "Waiting for the maintainer" a plain request to
+let the official client update (or install) the game; and the positions
+of that game read "not run" this round. For 2233770 the request from
+experiment 48 is already there: the agent adds "and experiment 51
+(`SteamUtils010` 10, 18, 26)" to that entry instead of a second request.
+At plan time (2026-12-01) the manifests read `4`, `4` and `6` (2233770,
+update pending), so unless the official client has updated it by then,
+The Thief is not run and 10, 18 and 26 read "not run".
+
+**After each `run.sh`, before the next start:** take a screenshot with
+`powershell -NoProfile -ExecutionPolicy Bypass -File tools/shim/shot.ps1
+-Out <scratch>/051-<id>.png`, look at it for dialogs of the official
+client, of the game or of Windows, and **delete it** once looked at (it
+may show the account, ADR 0044).
+
+**Stop rule** (experiment 48's update and dialog parts, unchanged; the
+rest of experiment 48's stop rule applies as written, without its
+`rebornd` parts):
+
+- An update, a download or any dialog at the launch of a game (of the
+  official client, of the game or of Windows): a stop for that game. The
+  run does not count, nothing is accepted or clicked, and the agent starts
+  no update; that game is not started again this round, and the other
+  games are decided independently unless another stop applies.
+- Any dialog of the official client (a cloud conflict, an agreement, a
+  purchase): stop, nothing is accepted, the dialog is left as it is.
+- **Logs of a stopped or skipped game:** none is passed to the script,
+  not even the log of an earlier run of that game that completed. The
+  script then prints for that game "no log given, not run this round",
+  "not run" for each of its positions and "experiment 51 (not run:
+  <games>)" as the overall line, not a one-log mismatch. A later round may
+  run such a game with this plan once the cause is gone; only that game's
+  positions count there.
+
+**Predictions** (per log; the script's labels):
+
+- **F4a** (Fallout Shelter): position 4 is called at least twice; every
+  call has a result with non-zero upper 32 bits (A1) and exactly one read
+  note. **F4b:** every note is a text of kind "two letters" (exactly two
+  ASCII letters) or "word" (three or more letters `a`-`z`), all of one
+  kind, all texts the same.
+- **F17** (Fallout Shelter): position 17 is called at least once; every
+  result is exactly 1.
+- **O23a, O23b** (One's Own Exile): as F4a (at least one call) and F4b
+  for position 23.
+- **T10a** (The Thief): position 10 is called at least once; every call
+  has a result and exactly one read note. **T10b:** every note is
+  `result: no text`.
+- **T18a:** position 18 is called at least 10 times; every result has
+  the upper 32 bits zero and a low byte of 0 or 1. **T18b:** in call
+  order the low byte falls (1 then 0) at least once and rises (0 then 1)
+  at least once.
+- **T26a:** position 26 is called at least once; every result is 0;
+  every call has exactly one `Executable` note.
+- **S18, S26** (survey, no verdict): true and false counts, the first
+  value and the median interval of 18; the `Executable` notes of 26.
+- **R4, R23** (both logs of the game): the texts of the position are the
+  same in both logs (compared by the script, never printed).
+- **X:** of 4 and 23, one is "two letters" and the other "word".
+
+**Reading, fixed beforehand:**
+
+- 4 and 23: F4a, F4b, O23a, O23b in both logs, R4, R23 and X match: the
+  "two letters" position is `GetIPCountry`, the "word" position
+  `GetSteamUILanguage`, confirmed (experiment 51, under A1; residual as
+  above). Otherwise both stay not known, with what the notes showed.
+- 10: T10a and T10b in both logs: narrowed to
+  `SetOverlayNotificationPosition`, `SetGameLauncherMode`,
+  `SetVRHeadsetStreamingEnabled`, `SetOverlayNotificationInset` or
+  `StartVRDashboard` (experiment 51). A text instead: not decided (it
+  contradicts X if 4 and 23 take both kinds).
+- 18: T18a and T18b in both logs: `BOverlayNeedsPresent`, confirmed
+  (experiment 51, under A1 to A4; residual as above).
+- 17: F17 in both logs: narrowed to `InitFilterText`, `IsOverlayEnabled`,
+  `GetConnectedUniverse`, `GetSteamHardwareDefaultConfig` or a `void`
+  call with a leftover 1, plus `BOverlayNeedsPresent` unless 18 is
+  confirmed in the same evaluation; recorded with "no separating
+  experiment".
+- 26: T26a in both logs: narrowed to the functions above that give 0,
+  false or nothing; `SetWarningMessageHook` ruled out if every note says
+  `not executable`, left in otherwise; "no separating experiment" for the
+  rest, as for 34.
+- "experiment 51: match" needs every prediction in all six logs. A game
+  without a log (skipped by the pre-run check or stopped) is "not run":
+  the script prints `<game>: no log given, not run this round`,
+  `SteamUtils010 position <n>: not run` for each of its positions
+  (Fallout Shelter 4 and 17, One's Own Exile 23, The Thief 10, 18 and
+  26), `R4: not run (Fallout Shelter)` or `R23: not run (One's Own
+  Exile)`, `X: not run (<games>)` if Fallout Shelter or One's Own Exile
+  did not run (then the other text position reads "not decided"), and
+  `experiment 51 (not run: <games>): match` or `MISMATCH` from the games
+  that ran. A game with one log is a mismatch (a log given by mistake).
+
+The script rejects a log given twice, a log `starts.log` does not tie to
+one of the three games, a third log of a game, and a log whose start is
+earlier than `PLAN_COMMITTED` (left `None` until the final plan commit,
+so every log is rejected until then). It prints only counts, kinds,
+yes/no and match or mismatch, never a text, an address or a register
+value. `--self-check` runs `main` on made-up logs and a made-up
+`starts.log` in a temporary folder (47 cases, including a check that no
+made-up text or value is printed, and the exact lines for The Thief not
+run, Fallout Shelter not run, One's Own Exile not run, two games not run,
+no game run, and The Thief not run with a mismatch in Fallout Shelter).
+
+**Plan time** (`PLAN_COMMITTED`, local committer time of the plan after
+review, as `run.sh` writes `starts.log`): 2026-12-01 06:27:23 (commit
+`88ef8ee` on `loop/plan-35-utils-batch`). A log started earlier is
+rejected.
+
+**Result of experiment 51: match (4, 23); 17 narrowed; 10, 18, 26 not
+run** (agent runs by the main session on 2026-12-01 after the plan time
+06:27:23, proxy built from the plan branch at `52cba01`; no `rebornd`;
+logs recorded by `run.sh` with the default wait, no input, in the plan's
+order without The Thief: `observe-24804` Fallout Shelter (06:29),
+`observe-51096` One's Own Exile (06:31), `observe-61784` Fallout Shelter
+(06:34), `observe-57520` One's Own Exile (06:37); all four games loaded
+the proxy and closed normally after the close request; the screenshot
+after each run showed no dialog and was deleted). Pre-run check:
+`StateFlags` 4 for 588430, 4 for 3086720 and 6 for 2233770, so The
+Thief, the Witch, the Toad, and the Mushroom. was skipped this round
+and no log of it was passed to the script. Checked by the script (it
+prints no text):
+
+```text
+The Thief, the Witch, the Toad, and the Mushroom.: no log given, not run this round
+observe-24804.log (Fallout Shelter) F4a: 3 calls of 4, 3 returned, 3 with a 64-bit result, 3 with exactly one read note -> match
+observe-24804.log (Fallout Shelter) F4b: kinds {'two letters': 3}, all texts the same: yes -> match
+observe-24804.log (Fallout Shelter) F17: 1 calls of 17, 1 returned, 1 results exactly 1 -> match
+observe-61784.log (Fallout Shelter) F4a: 3 calls of 4, 3 returned, 3 with a 64-bit result, 3 with exactly one read note -> match
+observe-61784.log (Fallout Shelter) F4b: kinds {'two letters': 3}, all texts the same: yes -> match
+observe-61784.log (Fallout Shelter) F17: 1 calls of 17, 1 returned, 1 results exactly 1 -> match
+observe-51096.log (One's Own Exile) O23a: 1 calls of 23, 1 returned, 1 with a 64-bit result, 1 with exactly one read note -> match
+observe-51096.log (One's Own Exile) O23b: kinds {'word': 1}, all texts the same: yes -> match
+observe-57520.log (One's Own Exile) O23a: 1 calls of 23, 1 returned, 1 with a 64-bit result, 1 with exactly one read note -> match
+observe-57520.log (One's Own Exile) O23b: kinds {'word': 1}, all texts the same: yes -> match
+R4: the texts of position 4 are the same in both logs: yes -> match
+R23: the texts of position 23 are the same in both logs: yes -> match
+X: position 4 ['two letters'], position 23 ['word'] -> match
+SteamUtils010 position 4: GetIPCountry (experiment 51, under A1)
+SteamUtils010 position 23: GetSteamUILanguage (experiment 51, under A1)
+SteamUtils010 position 10: not run
+SteamUtils010 position 18: not run
+SteamUtils010 position 17: narrowed: BOverlayNeedsPresent, InitFilterText, IsOverlayEnabled, GetConnectedUniverse, GetSteamHardwareDefaultConfig or a void call with a leftover 1 (experiment 51, no separating experiment)
+SteamUtils010 position 26: not run
+experiment 51 (not run: The Thief, the Witch, the Toad, and the Mushroom.): match
+```
+
+**Reading** (as fixed before the runs, per position):
+
+- **4 and 23:** F4a, F4b, O23a, O23b in both logs, R4, R23 and X match:
+  the "two letters" position 4 is `GetIPCountry`, the "word" position 23
+  `GetSteamUILanguage`, confirmed (experiment 51, under A1; residual as
+  above: a `void` call's leftover that is a text of that kind, the same
+  in every call of a run and in two runs). The texts themselves are not
+  written here (location and account data); the raw logs stay local
+  (ADR 0043).
+- **17:** F17 in both logs: narrowed to `InitFilterText`,
+  `IsOverlayEnabled`, `GetConnectedUniverse`,
+  `GetSteamHardwareDefaultConfig` or a `void` call with a leftover 1,
+  plus `BOverlayNeedsPresent`, because 18 is not confirmed in this
+  evaluation; recorded with "no separating experiment".
+- **10, 18 and 26:** not run (The Thief skipped by the pre-run check,
+  `StateFlags` 6). The rows stay as they are; a later round may run The
+  Thief with this plan once the official client has updated it, and only
+  its positions count there. The request from experiment 48 under
+  "Waiting for the maintainer" in `digest.md` now also names experiment
+  51.
+
+**Shim answers (LOOP step 7):**
+
+- `GetIPCountry` (4): the answer is a location tied to the user's IP
+  address, which Reborn would have to take from Valve or account data
+  (location data, never made up); no shim answer and no shadow entry in
+  this iteration.
+- `GetSteamUILanguage` (23): no shim answer, because Reborn has no
+  client UI language setting yet (ADR 0055 keeps texts in English
+  "until Reborn has a language setting"), the game manifest's
+  `UserConfig` language answers a different question
+  (`GetCurrentGameLanguage`), and an OS locale would need a mapping to
+  the client's language names that has no source; left for a later
+  decision.

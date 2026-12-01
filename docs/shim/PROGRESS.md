@@ -40,7 +40,7 @@ games and the state of each are in [`popular-games.md`](popular-games.md).
 
 | Area | State |
 | --- | --- |
-| Games on the list | 7: Supermarket Simulator, Supermarket Together, Sons Of The Forest (recorded, experiment 58); Cyberpunk 2077 (planned: its launcher loaded the Steam API first, then the game crashed before loading it), Forza Horizon 5 (planned: stayed at its title screen, which leads only into the save); Satisfactory (stopped: the game's data-collection consent dialog); Rust (not observed: anti-cheat) |
+| Games on the list | 7: Supermarket Simulator, Supermarket Together, Sons Of The Forest (recorded, experiment 58); Cyberpunk 2077 (planned: its launcher loaded the Steam API first, then the game crashed before loading it), Forza Horizon 5 (planned: stayed at its title screen, which by the agent's prior knowledge, not seen, leads only into the save); Satisfactory (stopped: the game's data-collection consent dialog); Rust (not observed: anti-cheat) |
 | Recorded (reference run to the main menu) | **3** of 7 (experiment 58); Rust will not be run (an anti-cheat in its install folder) |
 | Positions the popular games call | 78 (from the 3 recorded games); 6 of them recorded by no other game (`STEAMAPPS_INTERFACE_VERSION008` 15, 23, 26 and `STEAMTIMELINE_INTERFACE_V001` 0, 1, 3) |
 | Of those, confirmed | **67** of 78; 11 open (`gaps.md`) |

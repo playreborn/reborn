@@ -52,8 +52,8 @@ first, so the maintainer can read a day's work quickly and stop anything.
   new to `coverage.md` (`STEAMAPPS_INTERFACE_VERSION008` 15, 23, 26 and
   the new `STEAMTIMELINE_INTERFACE_V001` 0, 1, 3): 234 positions, 169
   confirmed; popular games alone 78 and 67. Forza Horizon 5: counted,
-  but it stayed at its title screen, whose Start continues into the save
-  (not pressed): "menu not reached", not added. Satisfactory: stopped at
+  but it stayed at its title screen, whose Start (by prior knowledge, not
+  seen) continues into the save (not pressed): "menu not reached", not added. Satisfactory: stopped at
   its data-collection consent dialog, and its first `[S_API]` process
   was the stub (see "Waiting"). Cyberpunk 2077 (EULA allowed by
   PR #105): the first `[S_API]` process was `REDlauncher.exe`, so it did

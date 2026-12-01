@@ -14279,8 +14279,10 @@ looked at and deleted, and nothing shown on one is recorded here):
     touched it, and who closed it is not known (the maintainer was at
     the computer). The agent sent a normal close request to pid 57552
     at 12:32:44; the game was gone about 10 s later (`run.sh`: "game
-    already gone before close request"). After the run: the client and
-    the maintainer's browser. State: "stopped: data-collection consent
+    already gone before close request"). Step 2.5: after the close
+    request no `FactoryGame*` process ran any more (checked every 5 s,
+    none left after about 10 s), so the stub was gone as well. After
+    the run: the client and the maintainer's browser. State: "stopped: data-collection consent
     screen".
   - **Cyberpunk 2077** (12:36:07): the fixed EULA condition held: the
     maintainer's allowance for its EULA was merged on `main` at 12:35:31
@@ -14292,6 +14294,10 @@ looked at and deleted, and nothing shown on one is recorded here):
     was of REDlauncher.exe"); `observe-13040` was not given to the
     script. Screenshots at about 30 and 56 s: the launcher with its Play
     button and a sign-in link (a link, no prompt; not clicked); no EULA.
+    That the visible sign-in link was not a stop is a judgment the agent
+    made during the run; the plan's launcher and indicator rules do not
+    settle it, and the next Cyberpunk 2077 plan must decide it before
+    any click. No recorded data depends on it (the log was not used).
     At 12:37:19 the agent clicked the launcher's Play button, the only
     input the plan allows there. At 12:37:21 `Cyberpunk2077.exe` (pid
     60580) **crashed** (exception `0xc0000005`, faulting module unknown,
@@ -14306,8 +14312,9 @@ looked at and deleted, and nothing shown on one is recorded here):
     ("Enter: start game", "X: accessibility/settings"); about 255 s
     (menu check) the same title screen; after the run the client and the
     maintainer's browser. No sign-in prompt, EULA or other dialog. The
-    agent did not press Start: in this game Start continues into the
-    open world with the save, and the plan forbids loading a save.
+    agent did not press Start: by the agent's prior knowledge of the game
+    (not seen in this run), Start continues into the open world with
+    the save, and the plan forbids loading a save.
     Closed about 10 s after the close request. Log `observe-32304`.
 - **Step 3:** not armed; the script was run on `observe-70872`,
   `observe-62520`, `observe-66820` and `observe-32304` only.
@@ -14366,8 +14373,9 @@ counted run loaded the proxy; no `PROXY NOT LOADED`.
 - **Forza Horizon 5** stays **planned** with the note "menu not reached
   in experiment 58 (wait 120 s)" and is not added. The plan's reading
   names a menu check that "did not show the main menu"; the title
-  screen is not the main menu, and the only way past it here loads the
-  save, which the plan forbids. The reading does not name this case
+  screen is not the main menu, and the way past it (by the agent's
+  prior knowledge, not seen in this run) loads the save, which the plan
+  forbids. The reading does not name this case
   separately, so it is read in the cautious way. A longer wait would
   not change it; a later plan has to decide whether a title screen that
   leads only into the save can count for this game. Its two positions

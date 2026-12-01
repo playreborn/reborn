@@ -10,9 +10,22 @@ first, so the maintainer can read a day's work quickly and stop anything.
   sign-in state.
 - Implementing `SetRichPresence`, `GetFriendCount`, `GetFriendByIndex` in
   the shim (account and friends data).
+- Please let the official client update The Thief, the Witch, the Toad,
+  and the Mushroom. (2233770); it has an update pending (`StateFlags` 6).
+  Then experiment 48's 022 part (`SteamUser022` position 2) can run. The
+  agent starts no update, download or verification itself.
 
 ## Log
 
+- 2026-12-01: experiment 48 **match (021); 022 not run** (PR #85, loop
+  iteration 30): Baldi's Basics Classic Remastered `observe-39144`,
+  HoloCure `observe-7888`, `rebornd` signed in. `SteamUser021` position 2
+  confirmed as `GetSteamID` (experiment 48, under A1); 0x44d bytes 12..20
+  and 4..8 matched in both games too. The Thief, the Witch, the Toad, and
+  the Mushroom. was skipped (update pending), so `SteamUser022` stays a
+  candidate. The shim now answers `SteamUser021` position 2 with
+  `rebornd`'s Steam ID (ADR 0068), every other position stops. Now 166 of
+  220 (M4 alone: 156 of 205, 76 %).
 - 2026-12-01: loop iteration 31 (branch `loop/plan-31-voice-rate`):
   `SteamUser020` 12 and `SteamUser023` 12: no separating experiment. All
   26 recorded calls (Cave Crawlers 17, Outcore 7, VPet-Simulator 2) return

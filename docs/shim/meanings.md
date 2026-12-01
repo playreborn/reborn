@@ -7231,3 +7231,121 @@ protocol has no language request. Shadow entry in the proxy
 `reborn-observe arm --app`, compared with the text the official client's
 result points to; the log says only match, mismatch or why not); not
 run yet.
+
+## `STEAMREMOTESTORAGE_INTERFACE_VERSION014` and `016` position 13: no separating experiment (loop iteration 25)
+
+Gap rows `STEAMREMOTESTORAGE_INTERFACE_VERSION016` 13 (2 games) and
+`STEAMREMOTESTORAGE_INTERFACE_VERSION014` 13 (1 game). Page re-read
+2026-12-01: <https://partner.steamgames.com/doc/api/ISteamRemoteStorage>
+(one read; the text up to the callbacks). Experiment number 44 was
+reserved for this row and is **not used**: no experiment that only
+observes the game's own calls can rule out the other candidates (below).
+No game was run for this iteration.
+
+### What is recorded
+
+Every log of the recorder's data folder that has the position
+(`tools/shim/observelog.py`; argument registers as in experiment 7):
+
+- **Version 014, Cave Crawlers (2143030), 17 logs:** one call at about
+  1 s, the first remote storage call of the run. `rdx` is the text
+  `MainPlayerData.json`, `r8` an address on the game's stack (the same
+  low bits in every log, the upper bits differ), `r9` a leftover
+  (`0x8101010101010100` in 16 logs, 0x13 in one). The result is 1 in all
+  17. Then, in the same millisecond or the next: 21, 22, 15 (`GetFileSize`)
+  and 1 (`FileRead`) with the same name; in the 14 logs where the proxy
+  shows their results, both return the file's size (in the other 3 it
+  hides them as account data, ADR 0055); position 0 (`FileWrite`) with the
+  same name about 1.3 s later.
+- **Version 016, Bongo Cat (3419430), 8 logs, and Linsips (4301370), 10
+  logs:** one call at 0.7 to 1.6 s with the text `presets.json` (Bongo
+  Cat) or `progress.dat` (Linsips) in `rdx`; Bongo Cat's `r8` holds the
+  first eight bytes of the name as a number and `r9` is 0, Linsips' `r8`
+  is a heap address and `r9` is 0x40. The result is 0 in all 18. It is the
+  only remote storage call in each of these 18 logs: neither game calls
+  `GetFileSize`, `FileRead`, `FileWrite` or anything else of the
+  interface afterwards.
+- **The official client's cloud folders** (checked once at planning time,
+  yes/no only, ADR 0043): it has a cloud folder for Cave Crawlers, holding
+  `MainPlayerData.json`; it has **no folder at all** for Bongo Cat or
+  Linsips (no `remote` folder, no file of either name).
+
+### Every function on the page with the recorded shape
+
+A file name as text in `rdx`. If `r8` is an argument, also the functions
+with a file name and one more value; three or more arguments need `r9` as
+a size or buffer, which a leftover 0, 0x40 or `0x8101010101010100` is not
+(and `FileWrite` and `FileRead` are positions 0 and 1 of both versions).
+For each, what the page says for a file that exists and for one that does
+not:
+
+| Function (page) | Exists | Missing | 014 (result 1, file exists) | 016 (result 0, no file) |
+| --- | --- | --- | --- | --- |
+| `FileExists` | true | false | fits | fits |
+| `FilePersisted` | true if also in the cloud | false | fits | fits |
+| `FileForget` | true if forgotten | false | fits | fits |
+| `FileDelete` | true if deleted | false ("if the file did not exist") | ruled out: the game reads the file right after (`GetFileSize` and `FileRead` return its size in all 14 logs that show them) | fits |
+| `GetFileSize` | the size | 0 ("Returns 0 if the file does not exist") | ruled out: position 15 of 014 | fits |
+| `GetFileTimestamp` | Unix time of the last change | not said | ruled out: 1 is 1970, the file was written in 2026 (experiment 1) | not ruled out |
+| `GetSyncPlatforms` | bit field; the page calls "all" (0xffffffff) the default | not said | not ruled out: 1 is the Windows bit, which needs an earlier `SetSyncPlatforms` that no recording shows (a hint, not a rule) | not ruled out |
+| `FileShare` | a `SteamAPICall_t` | not said (the invalid value is not on this page) | ruled out: upper 32 bits zero, while every recorded call handle used them (experiment 23, C) | not ruled out |
+| `FileWriteStreamOpen` | a stream handle; `k_UGCFileStreamHandleInvalid` (all bits set) only for an invalid name or a full quota | a new stream handle | not ruled out: a handle 1 (no write chunk or close follows, which the page does not forbid) | not ruled out: a handle 0 is not the invalid value |
+| `SetSyncPlatforms( file, platforms )` (only if `r8` is an argument) | true ("if the file exists") | false | not ruled out | not ruled out |
+
+The earlier notes on this position ("Position 13: candidates …" for 014,
+loop iteration 7 for 016) listed only the functions that take a file name
+alone and, for 014, only those returning true or false; the last four
+rows above were not ruled out there. Lesson for the loop, again: a result
+of 0 or 1 fits handles and bit fields too.
+
+### Why no experiment separates them
+
+- **016:** for a file that does not exist, every function above returns
+  0 or false, or the page does not say what it returns. Both games ask
+  for a file that the official client does not have, and neither ever
+  writes it through the interface, so no run produces a file that
+  exists. Only an existing file separates `FileExists`, `FilePersisted`,
+  `FileForget`, `FileDelete` and `GetFileSize`; making one would mean
+  writing to the account's cloud, which the experiment must not do (only
+  the game's own calls are observed).
+- **014:** the file exists both locally and in the cloud, so `FileExists`,
+  `FilePersisted` and `FileForget` all return true. They differ only for a
+  file that is local but not in the cloud: that needs a forgotten file or
+  the cloud switched off for the account or the app, both changes of the
+  account's state. A `FileForget` at every start would leave no trace a
+  read could see: the page says the file "remains accessible from the
+  API" (the reads after it succeed either way) and that `FileWrite` "will
+  resynchronize it in the Cloud", which the game does 1.3 s later and at
+  exit, so the cloud listing after a run is the same for all three.
+  `GetSyncPlatforms`, `FileWriteStreamOpen` and `SetSyncPlatforms` would
+  need an output or a later call to tell them apart; position 13 has
+  none.
+- **Cloud shadow (ADR 0055, 0056):** the proxy compares `GetFileSize` and
+  `FileRead` with `rebornd`'s shadow folder; nothing compares existence. A
+  new shadow entry for position 13 ("is the name in the shadow folder")
+  would be cheap, but every candidate predicts the same answer (1 for
+  Cave Crawlers' saved file, 0 for a name the cloud does not list), so it
+  separates nothing. A READS note does not help either: no candidate
+  writes through an argument.
+- **The official client's own bookkeeping** of which files are kept in
+  the cloud is not read: no public source describes its format, and
+  reading it would be account data beyond yes/no.
+
+### Status
+
+- `STEAMREMOTESTORAGE_INTERFACE_VERSION014` 13 stays a **candidate**:
+  `FileExists`, `FilePersisted` or `FileForget`; also not ruled out by
+  the page: `GetSyncPlatforms`, `FileWriteStreamOpen`, `SetSyncPlatforms`.
+- `STEAMREMOTESTORAGE_INTERFACE_VERSION016` 13 stays a **candidate**:
+  any of the ten functions in the table; the recordings rule none of
+  them out.
+- Not in the shim: no meaning is confirmed, and several candidates change
+  what is stored or synced. An answer of 0 for a file Reborn's cloud does
+  not list would match every candidate's result in Bongo Cat and Linsips,
+  but the shim implements only confirmed meanings (ADR 0012), so it stays
+  a stop.
+- What would decide it, if it ever comes: a recorded game that calls the
+  position with a file that is local but not in the cloud, or a game that
+  writes the file itself and asks again later in the same run (for 016).
+  Both rows are skipped by the loop until such a recording exists
+  (`LOOP.md` step 1).

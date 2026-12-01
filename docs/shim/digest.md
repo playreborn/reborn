@@ -13,6 +13,15 @@ first, so the maintainer can read a day's work quickly and stop anything.
 
 ## Log
 
+- 2026-12-01: loop iteration 25 (branch `loop/plan-25-remote-storage-13`):
+  `STEAMREMOTESTORAGE_INTERFACE_VERSION016` 13 and `…VERSION014` 13: no
+  separating experiment. Bongo Cat and Linsips ask for a file the official
+  client does not have (every candidate returns 0 or is not described for
+  that); Cave Crawlers' file exists locally and in the cloud (true for
+  `FileExists`, `FilePersisted` and `FileForget` alike). Separating them
+  needs a write to the account's cloud. Experiment 44 not used; 014 13
+  also gains three candidates the earlier note had not ruled out. Both
+  rows skipped until a new recording.
 - 2026-12-01: experiment 41 matched (PR #73, loop iteration 22):
   `STEAMAPPS_INTERFACE_VERSION008` 4 confirmed as `GetCurrentGameLanguage`
   (Fallout Shelter, Linsips; under A1 and A3). The shim answers it with

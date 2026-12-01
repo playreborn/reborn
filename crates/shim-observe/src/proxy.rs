@@ -474,7 +474,11 @@ const READS: &[(&str, usize, Read)] = &[
     // Reborn; the scripts print only their kind. In experiment 55 they did
     // (E4 matched in 3 of 3 games), so the read stays as evidence next to
     // the `Init` entry in `ANSWERS`.
-    ("SteamInput006", 6, Read::OutputBytes("rdx")),
+    // Experiment 57 (run-only branch, never merged; ADR 0053, 0069): also
+    // read as the call starts, so the log shows whether the call wrote
+    // there (`GetConnectedControllers` writes handles; `BNewDataAvailable`
+    // and `GetSessionInputConfigurationSettings` take no argument).
+    ("SteamInput006", 6, Read::OutputBytesAround("rdx")),
 ];
 
 /// Reborn's own answer to a confirmed meaning (shadow mode, ADR 0046).
@@ -687,7 +691,12 @@ const ANSWERS: &[(&str, usize, Shadow)] = &[
     // connected only; answering with a controller connected needs its own
     // experiment. The OK decided by the main session under the
     // maintainer's delegation of 2026-11-23 (ADR 0060).
-    ("SteamInput006", 0, Shadow::InputInit),
+    //
+    // Experiment 57 (run-only branch, never merged): left out, so `Init` is
+    // forwarded to the official client (and shadowed), whose input system
+    // then initialises and can report the connected controller.
+    // `--read-only` cannot do this: it turns stand-ins off, so no
+    // `SteamInput006` call would be logged at all.
 ];
 
 /// The app ID given for shadow and answer mode, read once from the file
@@ -1370,6 +1379,13 @@ pub const ENTRY_POINTS: [&str; 5] = [
 const LOG_FIRST: u64 = 50;
 const LOG_EVERY: u64 = 10_000;
 
+/// Experiment 57 (run-only branch, never merged): positions logged at
+/// every call up to [`EVERY_CALL_UP_TO`], so that the first call that
+/// reports the connected controller is in the log even if it is not among
+/// the first [`LOG_FIRST`].
+const EVERY_CALL_LOGGED: &[(&str, usize)] = &[("SteamInput006", 6)];
+const EVERY_CALL_UP_TO: u64 = 5_000;
+
 /// Longest text logged for a register that points to ASCII.
 const MAX_TEXT: usize = 64;
 
@@ -1846,7 +1862,7 @@ extern "C" fn observe_method(
                 .map(String::into_boxed_str)
         };
         let call = METHOD_CALLS[number].fetch_add(1, Ordering::Relaxed) + 1;
-        let logged = should_log(call);
+        let logged = should_log(call) || logs_every_call(&info.name, slot, call);
         // Step 4c: the registers as the call started, before any swap.
         let after = logged
             .then(|| after_for(&info.name, slot, saved, entry_rsp))
@@ -2053,6 +2069,15 @@ fn take_pending(pending: &mut Vec<Pending>, entry_rsp: usize) -> Option<Pending>
 
 fn should_log(call: u64) -> bool {
     call <= LOG_FIRST || call.is_multiple_of(LOG_EVERY)
+}
+
+/// Whether this call of a position in [`EVERY_CALL_LOGGED`] is logged
+/// although [`should_log`] says no (experiment 57).
+fn logs_every_call(interface: &str, slot: usize, call: u64) -> bool {
+    call <= EVERY_CALL_UP_TO
+        && EVERY_CALL_LOGGED
+            .iter()
+            .any(|&(name, position)| name == interface && position == slot)
 }
 
 fn elapsed_ms() -> u128 {
@@ -3386,13 +3411,15 @@ mod tests {
         // The read of experiment 42 (PR #75), used again by experiments 54
         // and 55.
         let registers = saved(0x1111_0000, 0x2222_0000, 0x3333_0000);
-        assert_eq!(
+        // Experiment 57: read before and after (ADR 0069).
+        assert!(matches!(
             after_for("SteamInput006", 6, &registers, 0),
-            Some(After::Bytes {
+            Some(After::BytesAround {
                 register: "rdx",
-                address: 0x1111_0000
+                address: 0x1111_0000,
+                ..
             })
-        );
+        ));
         assert_eq!(
             after_for("SteamInput006", 3, &registers, 0),
             None,
@@ -3564,12 +3591,10 @@ mod tests {
             Some(answer_battery_power as *const () as usize)
         );
         assert_eq!(answer_battery_power(0), battery_power());
-        // `SteamInput006` `Init` (experiment 55 matched): true, the value
-        // shadow mode compared; no app ID is needed.
-        assert_eq!(
-            answer_for("SteamInput006", 0),
-            Some(answer_input_init as *const () as usize)
-        );
+        // `SteamInput006` `Init`: forwarded for experiment 57 (left out of
+        // `ANSWERS` on this run-only branch), still shadowed.
+        assert_eq!(answer_for("SteamInput006", 0), None);
+        assert_eq!(shadow_for("SteamInput006", 0), Some(Shadow::InputInit));
         assert_eq!(answer_input_init(0), 1);
         assert_eq!(answer_input_init(0), INPUT_INIT_ANSWER);
         // Shadowed but not answered: `SteamUtils009` (one game), the
@@ -3597,11 +3622,7 @@ mod tests {
                 .iter()
                 .map(|&(name, position, _)| (name, position))
                 .collect::<Vec<_>>(),
-            [
-                ("SteamUtils010", 9),
-                ("SteamUtils010", 14),
-                ("SteamInput006", 0)
-            ]
+            [("SteamUtils010", 9), ("SteamUtils010", 14)]
         );
         assert!(ANSWERS.iter().all(|&(name, position, _)| {
             SHADOWS.iter().any(|&(n, p, _)| n == name && p == position)
@@ -4316,6 +4337,19 @@ mod tests {
         assert!(!should_log(51));
         assert!(should_log(10_000));
         assert!(!should_log(10_001));
+    }
+
+    #[test]
+    fn experiment_57_logs_every_call_of_position_6_up_to_the_cap() {
+        assert!(logs_every_call("SteamInput006", 6, 51));
+        assert!(logs_every_call("SteamInput006", 6, 5_000));
+        assert!(!logs_every_call("SteamInput006", 6, 5_001));
+        assert!(
+            !logs_every_call("SteamInput006", 3, 51),
+            "RunFrame as before"
+        );
+        assert!(!logs_every_call("SteamInput006", 0, 51));
+        assert!(!logs_every_call("SteamInput001", 6, 51), "another version");
     }
 
     extern "C" fn slot_a() {}

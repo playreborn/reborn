@@ -29,6 +29,20 @@ Assumptions (stated in the plan, as in experiments 31 and 40):
   A3  (only for the reading of position 7) Each function of the page
       holds at most one position of a version (an assumption about the
       compiled interface, not from the page).
+  A4  (only for the reading of position 7; the result assumption of
+      experiment 24, docs/shim/meanings.md, row GetIPCCallCount of the
+      SteamClient018/019 table) A function with a uint32 result writes it
+      to eax, which clears the upper 32 bits of rax (x64 zero-extends
+      32-bit register writes; an assumption about the compiled code, not
+      from the page). With A3 and 34 confirmed, both SetLocalIPBinding and
+      GetIPCCallCount (no arguments, uint32 result, no other position of
+      018 or 019) still fit 7 by its arguments; only A4 with a wide rax at
+      7 rules out GetIPCCallCount.
+
+The elimination holds only against the functions on the public page. The
+page names no interface versions, and 018 and 019 contain functions that
+are not on it (position 38 takes SteamInput001 and returns an object,
+experiment 24); a function missing from the page is not ruled out.
 
 Predictions, per game (V = the game's SteamClient version):
 W0  The game asked for V (the first SteamClient version other than 017,
@@ -45,7 +59,8 @@ W3  At least one call of 34 has non-zero upper 32 bits in r8.
 W4  Every call of 34 returned (a rax line). The value is not predicted.
 W5  (only for the reading of position 7, not for 34) V position 7 is
     called exactly once, with rdx present and 0 and r8 present and at most
-    0xffff, and on a log line before the first call of V position 3.
+    0xffff, returned with a rax that has non-zero upper 32 bits (wide, for
+    A4), and on a log line before the first call of V position 3.
 
 Reading, fixed in the plan:
   W0 to W4 match in both games (and every log check passes): "experiment
@@ -54,10 +69,11 @@ Reading, fixed in the plan:
   "experiment 45: MISMATCH" and 34 stays a candidate.
   Position 7 (printed as its own line): with experiment 45 a match and W5
   a match in both games, "SetLocalIPBinding (experiments 24 and 45, under
-  A1, A2 and A3)"; in every other case it stays "narrowed:
+  A1, A2, A3 and A4)"; in every other case it stays "narrowed:
   SetLocalIPBinding or SetWarningMessageHook(null) (experiment 24)".
   Without A3 nothing here separates the two for 7: both return nothing,
-  and a null pointer in rdx fits SetWarningMessageHook too.
+  and a null pointer in rdx fits SetWarningMessageHook too. Without A4
+  GetIPCCallCount fits 7 as well.
 
 Each log must be a different file recorded by run.sh in starts.log
 (observelog.app_of) for one of the two games, one log per game, both
@@ -97,7 +113,7 @@ PLAN_COMMITTED = datetime(2026, 12, 1, 4, 15, 56)  # commit b92352c on loop/plan
 EXECUTABLE = "after rdx: executable (outside steamclient64)"
 NOT_EXECUTABLE = "after rdx: not executable"
 NARROWED = "position 7: stays narrowed: SetLocalIPBinding or SetWarningMessageHook(null) (experiment 24)"
-RESOLVED = "position 7: SetLocalIPBinding (experiments 24 and 45, under A1, A2 and A3)"
+RESOLVED = "position 7: SetLocalIPBinding (experiments 24 and 45, under A1, A2, A3 and A4)"
 MATCH, MISMATCH = "match", "MISMATCH"
 
 
@@ -156,12 +172,13 @@ def check(path, version, label):
     local_users = [c for c in mine if c.position == LOCAL_USER]
     shape = (len(bindings) == 1 and bindings[0].reg("rdx") == 0
              and bindings[0].reg("r8") is not None and bindings[0].reg("r8") <= 0xFFFF)
+    rax_wide = len(bindings) == 1 and wide(bindings[0].rax)
     before = (len(bindings) == 1 and bool(local_users)
               and calls.index(bindings[0]) < calls.index(local_users[0]))
-    w5 = say("W5", shape and before,
+    w5 = say("W5", shape and rax_wide and before,
              f"{len(bindings)} calls of position {IP_BINDING}, rdx 0 and r8 at most 0xffff: "
-             f"{'yes' if shape else 'no'}, before the first call of position {LOCAL_USER}: "
-             f"{'yes' if before else 'no'}")
+             f"{'yes' if shape else 'no'}, rax wide: {'yes' if rax_wide else 'no'}, "
+             f"before the first call of position {LOCAL_USER}: {'yes' if before else 'no'}")
 
     ok = all(verdicts)
     print(f"{label} W0 to W4: {verdict(ok)}")
@@ -213,12 +230,12 @@ def main(paths):
 HOOK_ADDR, HEAP, SMALL = 0x7FF0_0000_1000, 0x1F0_0000_2000, 0x15_0000
 
 
-def made_up_log(version, hooks, binding=(0, 0x1E62), binding_first=True, asked=None):
+def made_up_log(version, hooks, binding=(0, 0x1E62), binding_first=True, asked=None, binding_rax=HOOK_ADDR):
     """Lines of a made-up proxy log: CreateInterface for SteamClient017 and
     `asked` (default `version`), the calls of 0, 9 and 34 (each hook call
     as (rdx, r8, after line or None, returned)), then 7 (`binding` as
-    (rdx, r8), or None for no call) and 3, with 7 after 3 unless
-    `binding_first`. Values are small made-up numbers, not recordings."""
+    (rdx, r8), or None for no call, returning `binding_rax`) and 3, with 7
+    after 3 unless `binding_first`. Values are small made-up numbers, not recordings."""
     lines = [
         '0 ms ThreadId(1) CreateInterface call 1 rcx=0x10 rdx=0x0 r8=0x0 r9=0x1 rcx->"SteamClient017"',
         '1 ms ThreadId(1) CreateInterface return 1 rax=0x20',
@@ -240,7 +257,7 @@ def made_up_log(version, hooks, binding=(0, 0x1E62), binding_first=True, asked=N
     if binding is not None:
         p = f"30 ms ThreadId(1) {version}#{IP_BINDING}"
         seven = [f"{p} call 1 rcx=0x20 rdx=0x{binding[0]:x} r8=0x{binding[1]:x} r9=0x50",
-                 f"{p} return 1 rax=0x60"]
+                 f"{p} return 1 rax=0x{binding_rax:x}"]
     three = [f"31 ms ThreadId(1) {version}#{LOCAL_USER} call 1 rcx=0x20 rdx=0x70 r8=0x3 r9=0x1c",
              f"32 ms ThreadId(1) {version}#{LOCAL_USER} return 1 rax=0x1"]
     lines += seven + three if binding_first else three + seven
@@ -313,7 +330,7 @@ def self_check():
                ["observe-101.log (Gravitas) W1: 1 calls of position 34 (0 with rdx 0), first rdx wide: yes, "
                 "0 with a missing or 32-bit non-zero rdx, 0 with a text -> match",
                 "observe-102.log (Dark Deception) W5: 1 calls of position 7, rdx 0 and r8 at most 0xffff: yes, "
-                "before the first call of position 3: yes -> match",
+                "rax wide: yes, before the first call of position 3: yes -> match",
                 "experiment 45: match", RESOLVED])
         expect("duplicate log", both + [gr], False,
                ["a log was given twice -> MISMATCH", "experiment 45: MISMATCH", NARROWED])
@@ -404,21 +421,25 @@ def self_check():
                  "LOG W0 to W4: MISMATCH", "experiment 45: MISMATCH", NARROWED],
                 hooks=[(HOOK_ADDR, HEAP, EXECUTABLE, False)])
         variant("W5 position 7 after 3", True, 12,
-                ["LOG W5: 1 calls of position 7, rdx 0 and r8 at most 0xffff: yes, before the first call "
-                 "of position 3: no -> MISMATCH", "experiment 45: match", NARROWED],
+                ["LOG W5: 1 calls of position 7, rdx 0 and r8 at most 0xffff: yes, rax wide: yes, before "
+                 "the first call of position 3: no -> MISMATCH", "experiment 45: match", NARROWED],
                 binding_first=False)
         variant("W5 no call of 7", True, 13,
-                ["LOG W5: 0 calls of position 7, rdx 0 and r8 at most 0xffff: no, before the first call "
-                 "of position 3: no -> MISMATCH", "experiment 45: match", NARROWED],
+                ["LOG W5: 0 calls of position 7, rdx 0 and r8 at most 0xffff: no, rax wide: no, before "
+                 "the first call of position 3: no -> MISMATCH", "experiment 45: match", NARROWED],
                 binding=None)
         variant("W5 r8 wider than 16 bits", True, 14,
-                ["LOG W5: 1 calls of position 7, rdx 0 and r8 at most 0xffff: no, before the first call "
-                 "of position 3: yes -> MISMATCH", "experiment 45: match", NARROWED],
+                ["LOG W5: 1 calls of position 7, rdx 0 and r8 at most 0xffff: no, rax wide: yes, before "
+                 "the first call of position 3: yes -> MISMATCH", "experiment 45: match", NARROWED],
                 binding=(0, 0x10000))
         variant("W5 rdx not 0", True, 15,
-                ["LOG W5: 1 calls of position 7, rdx 0 and r8 at most 0xffff: no, before the first call "
-                 "of position 3: yes -> MISMATCH", "experiment 45: match", NARROWED],
+                ["LOG W5: 1 calls of position 7, rdx 0 and r8 at most 0xffff: no, rax wide: yes, before "
+                 "the first call of position 3: yes -> MISMATCH", "experiment 45: match", NARROWED],
                 binding=(HOOK_ADDR, 0x1E62))
+        variant("W5 narrow rax at 7 (A4 gives nothing)", True, 16,
+                ["LOG W5: 1 calls of position 7, rdx 0 and r8 at most 0xffff: yes, rax wide: no, before "
+                 "the first call of position 3: yes -> MISMATCH", "experiment 45: match", NARROWED],
+                binding_rax=0x60)
 
     if saved_env is None:
         os.environ.pop("LOCALAPPDATA", None)

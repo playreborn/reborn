@@ -7276,6 +7276,11 @@ needs no position confirmed elsewhere:
 | `CreateSteamPipe`, `BShutdownIfAllPipesClosed`, `GetIPCCallCount` (no arguments) | W2 under A2 |
 
 So a full match confirms 34 under A1 and A2 only, as in experiment 40.
+The elimination holds only against the functions on the public page: the
+page names no interface versions, and 018 and 019 contain functions that
+are not on it (position 38 takes `SteamInput001` and returns an object,
+experiment 24), so a function missing from the page is not ruled out, for
+34 or for 7.
 
 ### Position 7: what experiment 45 can and cannot say
 
@@ -7285,18 +7290,32 @@ Nothing recorded at 7 separates `SetLocalIPBinding` from
 second, a set `r8` and `r9` may be leftovers for a one-argument function,
 and the order before 3 fits the page's note on `SetLocalIPBinding`
 without ruling out the other. Confirming 34 as `SetWarningMessageHook`
-leaves 7 with `SetLocalIPBinding` **only under an extra assumption**:
+leaves 7 with `SetLocalIPBinding` **only under two extra assumptions**:
 
 - A3: each function of the page holds at most one position of a version
   (about the compiled interface, not from the page).
+- A4: a function with a `uint32` result writes it to `eax`, which clears
+  the upper 32 bits of `rax` (x64 zero-extends 32-bit register writes; an
+  assumption about the compiled code, not from the page). This is the
+  result assumption of experiment 24 (its table above, row
+  `GetIPCCallCount`: "(7) has non-zero upper 32 bits, which a `uint32`
+  result written to `eax` would clear").
 
-A3 is not new in substance: experiment 24 narrowed 7 to two only because
-the other functions that fit `rdx` 0 by shape already hold other
-positions of 018 and 019 (for example `ReleaseUser`, confirmed at 4,
-would take pipe 0 and user 0x1e62; `CreateLocalUser`, confirmed at 3, a
-null pointer), which is the same assumption, not stated there.
-Experiment 45 states it and applies it once more, to
-`SetWarningMessageHook`. Experiment 45 does not test A3 and cannot.
+With A3 and 34 confirmed, two functions of the page still fit 7 by its
+arguments: `SetLocalIPBinding` and `GetIPCCallCount` (no arguments, so
+`rdx` 0 and the set `r8` and `r9` are leftovers; it holds no other
+position of 018 or 019, so A3 does not remove it). Only A4, with 7's
+`rax` wide, rules out `GetIPCCallCount`.
+
+Neither assumption is new in substance. Experiment 24 narrowed 7 to two
+through both: through A3 for the other functions that fit `rdx` 0 by
+shape but already hold other positions of 018 and 019 (for example
+`ReleaseUser`, confirmed at 4, would take pipe 0 and user 0x1e62;
+`CreateLocalUser`, confirmed at 3, a null pointer), which it did not
+state; and through A4 for `GetIPCCallCount`, which it stated. Experiment
+45 states both and applies A3 once more, to `SetWarningMessageHook`; W5
+checks the wide `rax` that A4 needs on the fresh logs. Experiment 45 does
+not test A3 or A4 and cannot.
 
 **Reading, fixed before the runs:**
 
@@ -7305,9 +7324,9 @@ Experiment 45 states it and applies it once more, to
   (experiment 45, under A1 and A2)".
 - In addition W5 matches in both games: `SteamClient018` 7 and
   `SteamClient019` 7 are recorded as "`SetLocalIPBinding` (experiments 24
-  and 45, under A1, A2 and A3)". `meanings.md`, `status.json` and any shim
-  comment must carry that wording, A3 included: it is a confirmation that
-  rests on A3, not on a separating observation.
+  and 45, under A1, A2, A3 and A4)". `meanings.md`, `status.json` and any
+  shim comment must carry that wording, A3 and A4 included: it is a
+  confirmation that rests on A3 and A4, not on a separating observation.
 - W0 to W4 match but W5 does not (in either game): 34 is confirmed as
   above; 7 stays "narrowed: `SetLocalIPBinding` or
   `SetWarningMessageHook(null)` (experiment 24)", with the W5 mismatch
@@ -7332,8 +7351,8 @@ page protection at `rdx` is asked for (`VirtualQuery`); no byte is read,
 no account data. No change to `reborn-shim-protocol`; no new ADR (the
 read kind exists since ADR 0058).
 
-**Assumptions:** A1 and A2 as in experiment 40; A3 above, only for the
-reading of 7.
+**Assumptions:** A1 and A2 as in experiment 40; A3 and A4 above, only
+for the reading of 7.
 
 **Predictions** (`tools/shim/experiments/045_client_warning_hook_018_019.py`),
 per game, `V` its version (`SteamClient018` Gravitas, `SteamClient019`
@@ -7352,8 +7371,10 @@ Dark Deception):
 - W4: every call of 34 returned (a result line); its value is not
   predicted.
 - W5 (for the reading of 7 only): `V` position 7 is called exactly once,
-  with `rdx` 0 and `r8` at most 0xffff, on a log line before the first
-  call of `V` position 3 (experiment 24's B, on the fresh logs).
+  with `rdx` 0 and `r8` at most 0xffff, returns with a wide `rax` (upper
+  32 bits non-zero, what A4 needs to rule out `GetIPCCallCount`), and is
+  on a log line before the first call of `V` position 3 (experiment 24's
+  B, on the fresh logs).
 
 The script rejects a log given twice, maps each log to its game through
 `starts.log` (`observelog.app_of`), needs one log of each of the two
@@ -7367,11 +7388,13 @@ a made-up `starts.log` to a temporary folder (`LOCALAPPDATA` pointed
 there and restored after) and runs `main` on them: the plan time unset, a
 duplicate log, a wrong game, the same game twice, a start before the plan
 time, a log missing from `starts.log`, one game only, and one case for
-each way W0 to W5 can fail, each with the exact lines it must print and
+each way W0 to W5 can fail (W5 including a narrow `rax` at 7, after which
+7 stays narrowed), each with the exact lines it must print and
 no other MISMATCH line, plus both readings of 7.
 
 **Already seen** (plan time lifted, on `observe-51924` Gravitas and
-`observe-67144` Dark Deception): W0, W1, W3, W4 and W5 match in both; W2
+`observe-67144` Dark Deception): W0, W1, W3, W4 and W5 match in both (W5
+re-checked with its `rax` condition after review); W2
 mismatches in both ("1 calls without the expected 'after rdx' line"), as
 expected without the new reads; the last line is "position 7: stays
 narrowed …". The predictions were written from these logs, so they are
@@ -7401,7 +7424,8 @@ input and no longer wait are needed; no `rebornd` session is needed.
 
 **What stays open:**
 
-- A3 itself; no recording can show it, and the reading of 7 says so.
+- A3 and A4 themselves; no recording can show them, and the reading of 7
+  says so.
 - Whether the game ever receives a message through the hook (as for
   experiment 40).
 - `SteamClient019` 38 (`SteamInput001` objects, no page function).

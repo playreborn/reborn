@@ -42,7 +42,7 @@ Of these, called by the M4 games: 205; confirmed: 143; open: 62.
 | candidate | 3 | `STEAMUSERSTATS_INTERFACE_VERSION012` | 10 | narrowed: StoreStats or ResetAllStats (experiment 13) |
 | candidate | 3 | `STEAMUSERSTATS_INTERFACE_VERSION013` | 5 | GetAchievement, GetStat, GetGlobalStat or GetAchievementAchievedPercent (or a name-only write) |
 | candidate | 3 | `SteamClient023` | 30 | SetWarningMessageHook |
-| candidate | 3 | `SteamInput006` | 6 | GetConnectedControllers |
+| candidate | 3 | `SteamInput006` | 6 | narrowed: GetConnectedControllers, BNewDataAvailable or GetSessionInputConfigurationSettings (experiment 42) |
 | candidate | 3 | `SteamUser021` | 2 | GetSteamID |
 | candidate | 2 | `STEAMAPPS_INTERFACE_VERSION008` | 4 | GetCurrentGameLanguage or GetAvailableGameLanguages |
 | candidate | 2 | `STEAMINVENTORY_INTERFACE_V003` | 1 | GetResultItems or SerializeResult |

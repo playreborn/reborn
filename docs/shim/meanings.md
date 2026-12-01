@@ -7025,3 +7025,62 @@ predictions. Then
 `python tools/shim/experiments/042_connected_controllers.py` with the
 three logs as full paths; its output may be quoted (it holds no byte,
 address or register value).
+
+**Result of experiment 42: match (narrowed)**
+
+Agent runs by the main session on 2026-12-01, after the plan time
+2026-12-01 03:10:19 (commit `d52e0db`), with the proxy built from this
+plan's branch (its Rust code unchanged since `a5cce93`; the script as of
+`e3e19d3`). No `rebornd`, `tools/shim/run.sh <app id>` with the default
+wait, no input in any game.
+
+- **Baldi's Basics Classic Remastered (1712830):** `observe-34292`
+  (start 03:47).
+- **Chronigma (4051150):** `observe-63024` (start 03:50).
+- **HoloCure - Save the Fans! (2420510):** `observe-3276` (start 03:53).
+- All three loaded the proxy and closed normally after the close
+  request.
+
+Script output (`042_connected_controllers.py`, the three logs), as
+printed:
+
+```text
+observe-34292.log (Baldi's Basics Classic Remastered) P1: 1 calls of SteamInput006 position 6 (at least 1), 1 with a result line -> match
+observe-34292.log (Baldi's Basics Classic Remastered) P2: 1 of 1 calls return exactly 0 -> match
+observe-34292.log (Baldi's Basics Classic Remastered) P3: 1 of 1 calls with a 64-bit address-like rdx (upper 32 bits non-zero, not UINT64_MAX) -> match
+observe-34292.log (Baldi's Basics Classic Remastered) P4: other controller positions called: none; calls whose rdx an earlier result gave: 0 -> match
+observe-34292.log (Baldi's Basics Classic Remastered) P5: rdx texts in call lines: 0; 1 of 1 calls with 16 readable bytes after the return; text starts among them: 0 -> match
+observe-34292.log (Baldi's Basics Classic Remastered) recorded: 1 distinct rdx values, 1 of 1 calls left 16 zero bytes
+observe-34292.log (Baldi's Basics Classic Remastered): match
+observe-63024.log (Chronigma) P1: 65 calls of SteamInput006 position 6 (at least 20), 65 with a result line -> match
+observe-63024.log (Chronigma) P2: 65 of 65 calls return exactly 0 -> match
+observe-63024.log (Chronigma) P3: 65 of 65 calls with a 64-bit address-like rdx (upper 32 bits non-zero, not UINT64_MAX) -> match
+observe-63024.log (Chronigma) P4: other controller positions called: none; calls whose rdx an earlier result gave: 0 -> match
+observe-63024.log (Chronigma) P5: rdx texts in call lines: 0; 65 of 65 calls with 16 readable bytes after the return; text starts among them: 0 -> match
+observe-63024.log (Chronigma) recorded: 1 distinct rdx values, 65 of 65 calls left 16 zero bytes
+observe-63024.log (Chronigma): match
+observe-3276.log (HoloCure - Save the Fans!) P1: 51 calls of SteamInput006 position 6 (at least 20), 51 with a result line -> match
+observe-3276.log (HoloCure - Save the Fans!) P2: 51 of 51 calls return exactly 0 -> match
+observe-3276.log (HoloCure - Save the Fans!) P3: 51 of 51 calls with a 64-bit address-like rdx (upper 32 bits non-zero, not UINT64_MAX) -> match
+observe-3276.log (HoloCure - Save the Fans!) P4: other controller positions called: none; calls whose rdx an earlier result gave: 0 -> match
+observe-3276.log (HoloCure - Save the Fans!) P5: rdx texts in call lines: 0; 51 of 51 calls with 16 readable bytes after the return; text starts among them: 0 -> match
+observe-3276.log (HoloCure - Save the Fans!) recorded: 2 distinct rdx values, 51 of 51 calls left 16 zero bytes
+observe-3276.log (HoloCure - Save the Fans!): match
+experiment 42: match (narrowed to GetConnectedControllers, BNewDataAvailable or GetSessionInputConfigurationSettings)
+```
+
+**Reading** (fixed beforehand): all three logs match, so position 6 is
+**narrowed to `GetConnectedControllers`, `BNewDataAvailable` or
+`GetSessionInputConfigurationSettings` (experiment 42)**, not
+confirmed. `status.json` keeps it a candidate with that text, and the
+shim answers nothing for it. P5 held in all 117 calls: the 16 bytes at
+`rdx` were readable and no text start, so the three name lookups are
+ruled out under A4; every call left the 16 bytes zero (recorded without
+a verdict).
+
+**What stays open:** telling the three apart needs one run with a game
+controller connected (a count of 1 to 16 with as many non-zero handles
+at `rdx` for `GetConnectedControllers`, against true or false or a
+bitmask with nothing written). That waits for the maintainer
+(`digest.md`, "Waiting for the maintainer"); without a controller the
+position stays narrowed.

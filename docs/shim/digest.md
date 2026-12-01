@@ -10,8 +10,21 @@ first, so the maintainer can read a day's work quickly and stop anything.
   sign-in state.
 - Implementing `SetRichPresence`, `GetFriendCount`, `GetFriendByIndex` in
   the shim (account and friends data).
+- `SteamInput006` position 6 (narrowed by experiment 42 to
+  `GetConnectedControllers`, `BNewDataAvailable` or
+  `GetSessionInputConfigurationSettings`): telling the three apart needs
+  one run of Baldi's Basics, Chronigma or HoloCure with a game controller
+  connected. Only if the maintainer has a controller; otherwise the
+  position stays narrowed.
 
 ## Log
+
+- 2026-12-01: experiment 42 (`SteamInput006` position 6, PR #75):
+  **match** in Baldi's Basics, Chronigma and HoloCure, so position 6 is
+  narrowed to `GetConnectedControllers`, `BNewDataAvailable` or
+  `GetSessionInputConfigurationSettings`, not confirmed; telling them
+  apart needs a controller (see "Waiting for the maintainer"). Numbers
+  unchanged: 153 of 220.
 
 - 2026-12-01: experiments 37 and 38 repeated with both clients on the
   test account (PR #76; binaries from `main` 1996c8e, a recorded

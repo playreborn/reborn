@@ -10705,10 +10705,53 @@ in the order Fallout Shelter, One's Own Exile, The Thief, Fallout
 Shelter, One's Own Exile, The Thief; each to its first screen with
 `run.sh`'s default wait and closed by its normal close request; no input
 (ADR 0049 is not used), no client setting changed, the official client
-signed in to the test account. Before the runs the main session checks
-that each game's `appmanifest_<app id>.acf` says `StateFlags` 4; a game
-that is not installed is not run (the script then says "not run"). Then
-`python tools/shim/experiments/051_utils_batch.py <six logs>`.
+signed in to the test account. A game the pre-run check skips or a stop
+ends (below) is left out of the order. Then
+`python tools/shim/experiments/051_utils_batch.py <logs>` with the logs
+`run.sh` named (`log observe-<pid>.log`), full paths: two per game that
+ran, none of a game skipped or stopped.
+
+**Pre-run check (experiment 48's step 1, for all three games):** before
+any run, read `StateFlags` from
+`C:\Program Files (x86)\Steam\steamapps\appmanifest_<app id>.acf` for
+588430 (Fallout Shelter), 3086720 (One's Own Exile) and 2233770 (The
+Thief, the Witch, the Toad, and the Mushroom.) (`grep '"StateFlags"'`;
+only that line is looked at). Only a game at `4` is run. For any other
+value, or no manifest, that game is skipped this round: the agent starts
+no update, download, installation or verification, in neither client; it
+adds to `digest.md` under "Waiting for the maintainer" a plain request to
+let the official client update (or install) the game; and the positions
+of that game read "not run" this round. For 2233770 the request from
+experiment 48 is already there: the agent adds "and experiment 51
+(`SteamUtils010` 10, 18, 26)" to that entry instead of a second request.
+At plan time (2026-12-01) the manifests read `4`, `4` and `6` (2233770,
+update pending), so unless the official client has updated it by then,
+The Thief is not run and 10, 18 and 26 read "not run".
+
+**After each `run.sh`, before the next start:** take a screenshot with
+`powershell -NoProfile -ExecutionPolicy Bypass -File tools/shim/shot.ps1
+-Out <scratch>/051-<id>.png`, look at it for dialogs of the official
+client, of the game or of Windows, and **delete it** once looked at (it
+may show the account, ADR 0044).
+
+**Stop rule** (experiment 48's update and dialog parts, unchanged; the
+rest of experiment 48's stop rule applies as written, without its
+`rebornd` parts):
+
+- An update, a download or any dialog at the launch of a game (of the
+  official client, of the game or of Windows): a stop for that game. The
+  run does not count, nothing is accepted or clicked, and the agent starts
+  no update; that game is not started again this round, and the other
+  games are decided independently unless another stop applies.
+- Any dialog of the official client (a cloud conflict, an agreement, a
+  purchase): stop, nothing is accepted, the dialog is left as it is.
+- **Logs of a stopped or skipped game:** none is passed to the script,
+  not even the log of an earlier run of that game that completed. The
+  script then prints for that game "no log given, not run this round",
+  "not run" for each of its positions and "experiment 51 (not run:
+  <games>)" as the overall line, not a one-log mismatch. A later round may
+  run such a game with this plan once the cause is gone; only that game's
+  positions count there.
 
 **Predictions** (per log; the script's labels):
 
@@ -10759,8 +10802,15 @@ that is not installed is not run (the script then says "not run"). Then
   `not executable`, left in otherwise; "no separating experiment" for the
   rest, as for 34.
 - "experiment 51: match" needs every prediction in all six logs. A game
-  without a log is "not run" (its positions are not decided), a game with
-  one log is a mismatch.
+  without a log (skipped by the pre-run check or stopped) is "not run":
+  the script prints `<game>: no log given, not run this round`,
+  `SteamUtils010 position <n>: not run` for each of its positions
+  (Fallout Shelter 4 and 17, One's Own Exile 23, The Thief 10, 18 and
+  26), `R4: not run (Fallout Shelter)` or `R23: not run (One's Own
+  Exile)`, `X: not run (<games>)` if Fallout Shelter or One's Own Exile
+  did not run (then the other text position reads "not decided"), and
+  `experiment 51 (not run: <games>): match` or `MISMATCH` from the games
+  that ran. A game with one log is a mismatch (a log given by mistake).
 
 The script rejects a log given twice, a log `starts.log` does not tie to
 one of the three games, a third log of a game, and a log whose start is
@@ -10768,5 +10818,7 @@ earlier than `PLAN_COMMITTED` (left `None` until the final plan commit,
 so every log is rejected until then). It prints only counts, kinds,
 yes/no and match or mismatch, never a text, an address or a register
 value. `--self-check` runs `main` on made-up logs and a made-up
-`starts.log` in a temporary folder (42 cases, including a check that no
-made-up text or value is printed).
+`starts.log` in a temporary folder (47 cases, including a check that no
+made-up text or value is printed, and the exact lines for The Thief not
+run, Fallout Shelter not run, One's Own Exile not run, two games not run,
+no game run, and The Thief not run with a mismatch in Fallout Shelter).

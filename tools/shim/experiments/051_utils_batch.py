@@ -92,8 +92,12 @@ Reading, fixed in the plan (see meanings.md for the eliminations):
   nothing; SetWarningMessageHook ruled out if every Executable note says
   "not executable", left in otherwise. Otherwise not decided.
 - "experiment 51: match" needs every prediction in all six logs. A game
-  without any log given is "not run" (its positions are not decided; the
-  overall line names it); a game with one log is a mismatch.
+  without any log given is "not run": each of its positions reads "not
+  run" (R and X lines too), and the overall line is "experiment 51 (not
+  run: <games>): ..."; a game with one log is a mismatch. The plan's
+  pre-run check runs only games whose appmanifest says StateFlags 4, and
+  an update, download or dialog at a game's launch stops that game; no log
+  of a skipped or stopped game is given here.
 
 Log checks (LOOP.md step 4): each log a different file, recorded by run.sh
 in starts.log (observelog.app_of) for one of the three games, at most two
@@ -320,6 +324,9 @@ def main(paths):
     verdicts = []
 
     def across(name, app, key, texts):
+        if app in not_run:
+            print(f"{name}: not run ({GAMES[app]})")
+            return False
         if not complete[app]:
             print(f"{name}: not decided ({GAMES[app]} without two accepted logs)")
             return False
@@ -339,6 +346,9 @@ def main(paths):
         ok_x = len(k4) == 1 and len(k23) == 1 and k4 != k23 and kinds == {TWO, WORD}
         print(f"X: position 4 {sorted(k4)}, position 23 {sorted(k23)} -> {verdict(ok_x)}")
         verdicts.append(ok_x)
+    elif FS in not_run or OE in not_run:
+        ok_x = False
+        print(f"X: not run ({', '.join(GAMES[a] for a in (FS, OE) if a in not_run)})")
     else:
         ok_x = False
         print("X: not decided (Fallout Shelter or One's Own Exile without two accepted logs)")
@@ -347,35 +357,38 @@ def main(paths):
         for r in results[app]:
             verdicts.extend(v for k, v in r.items() if isinstance(v, bool) and k != "26 executable")
 
-    # Readings.
+    # Readings. The positions of a game without any log given read "not run".
+    def undecided(app):
+        return "not run" if app in not_run else "not decided"
+
     texts_ok = both(FS, "4") and both(OE, "23") and ok_r4 and ok_r23 and ok_x
     if texts_ok:
         k4, k23 = results[FS][0]["kind4"], results[OE][0]["kind23"]
         print(f"{UTILS} position 4: {FUNCTION_OF_KIND[k4]} (experiment 51, under A1)")
         print(f"{UTILS} position 23: {FUNCTION_OF_KIND[k23]} (experiment 51, under A1)")
     else:
-        print(f"{UTILS} position 4: not decided")
-        print(f"{UTILS} position 23: not decided")
+        print(f"{UTILS} position 4: {undecided(FS)}")
+        print(f"{UTILS} position 23: {undecided(OE)}")
     if both(TW, "10"):
         print(f"{UTILS} position 10: narrowed: {VOID_SETTERS} (experiment 51)")
     else:
-        print(f"{UTILS} position 10: not decided")
+        print(f"{UTILS} position 10: {undecided(TW)}")
     overlay = both(TW, "18")
     if overlay:
         print(f"{UTILS} position 18: BOverlayNeedsPresent (experiment 51, under A1 to A3)")
     else:
-        print(f"{UTILS} position 18: not decided")
+        print(f"{UTILS} position 18: {undecided(TW)}")
     if both(FS, "17"):
         rest = TRUE_ONE if overlay else "BOverlayNeedsPresent, " + TRUE_ONE
         print(f"{UTILS} position 17: narrowed: {rest} (experiment 51, no separating experiment)")
     else:
-        print(f"{UTILS} position 17: not decided")
+        print(f"{UTILS} position 17: {undecided(FS)}")
     if both(TW, "26"):
         hook = any(r["26 executable"] for r in results[TW])
         print(f"{UTILS} position 26: narrowed: a function giving 0, false or nothing; "
               f"SetWarningMessageHook {'left in' if hook else 'ruled out'} (experiment 51)")
     else:
-        print(f"{UTILS} position 26: not decided")
+        print(f"{UTILS} position 26: {undecided(TW)}")
 
     all_run = not not_run
     ok = not rejected and all(complete[app] or app in not_run for app in GAMES) \
@@ -579,11 +592,66 @@ def self_check():
                 f"{u} position 10: not decided", f"{u} position 18: not decided",
                 f"{u} position 17: narrowed: BOverlayNeedsPresent, {TRUE_ONE} (experiment 51, "
                 "no separating experiment)", f"{u} position 26: not decided"])
-            expect("a game not run", [fs1, fs2, oe1, oe2], False, [
-                "The Thief, the Witch, the Toad, and the Mushroom.: no log given, not run this round",
-                "experiment 51 (not run: The Thief, the Witch, the Toad, and the Mushroom.): match",
+            # A game skipped by the pre-run check (StateFlags not 4) or stopped
+            # at its launch: no log of it is given; its positions read
+            # "not run", not a one-log mismatch.
+            tw_name = GAMES[TW]
+            expect("The Thief not run", [fs1, fs2, oe1, oe2], False, [
+                f"{tw_name}: no log given, not run this round",
+                "R4: the texts of position 4 are the same in both logs: yes -> match",
+                "R23: the texts of position 23 are the same in both logs: yes -> match",
+                "X: position 4 ['two letters'], position 23 ['word'] -> match",
+                f"{u} position 4: GetIPCountry (experiment 51, under A1)",
                 f"{u} position 23: GetSteamUILanguage (experiment 51, under A1)",
-                f"{u} position 10: not decided"])
+                f"{u} position 10: not run", f"{u} position 18: not run",
+                f"{u} position 17: narrowed: BOverlayNeedsPresent, {TRUE_ONE} (experiment 51, "
+                "no separating experiment)",
+                f"{u} position 26: not run",
+                f"experiment 51 (not run: {tw_name}): match"])
+            expect("Fallout Shelter not run", [oe1, oe2, tw1, tw2], False, [
+                "Fallout Shelter: no log given, not run this round",
+                "R4: not run (Fallout Shelter)",
+                "R23: the texts of position 23 are the same in both logs: yes -> match",
+                "X: not run (Fallout Shelter)",
+                f"{u} position 4: not run", f"{u} position 23: not decided",
+                f"{u} position 10: narrowed: {VOID_SETTERS} (experiment 51)",
+                f"{u} position 18: BOverlayNeedsPresent (experiment 51, under A1 to A3)",
+                f"{u} position 17: not run",
+                f"{u} position 26: narrowed: a function giving 0, false or nothing; "
+                "SetWarningMessageHook ruled out (experiment 51)",
+                "experiment 51 (not run: Fallout Shelter): match"])
+            expect("One's Own Exile not run", [fs1, fs2, tw1, tw2], False, [
+                "One's Own Exile: no log given, not run this round",
+                "R4: the texts of position 4 are the same in both logs: yes -> match",
+                "R23: not run (One's Own Exile)",
+                "X: not run (One's Own Exile)",
+                f"{u} position 4: not decided", f"{u} position 23: not run",
+                f"{u} position 17: narrowed: {TRUE_ONE} (experiment 51, no separating experiment)",
+                "experiment 51 (not run: One's Own Exile): match"])
+            expect("two games not run", [fs1, fs2], False, [
+                "One's Own Exile: no log given, not run this round",
+                f"{tw_name}: no log given, not run this round",
+                "R23: not run (One's Own Exile)", "X: not run (One's Own Exile)",
+                f"{u} position 4: not decided", f"{u} position 23: not run",
+                f"{u} position 10: not run", f"{u} position 18: not run",
+                f"{u} position 26: not run",
+                f"experiment 51 (not run: One's Own Exile, {tw_name}): match"])
+            expect("no game run", [], False, [
+                "Fallout Shelter: no log given, not run this round",
+                "One's Own Exile: no log given, not run this round",
+                f"{tw_name}: no log given, not run this round",
+                "R4: not run (Fallout Shelter)", "R23: not run (One's Own Exile)",
+                "X: not run (Fallout Shelter, One's Own Exile)",
+                f"{u} position 4: not run", f"{u} position 23: not run",
+                f"{u} position 10: not run", f"{u} position 18: not run",
+                f"{u} position 17: not run", f"{u} position 26: not run",
+                f"experiment 51 (not run: Fallout Shelter, One's Own Exile, {tw_name}): MISMATCH"])
+            fs_bad = record(FS, fs_log(ones=(2,)))
+            expect("The Thief not run, a mismatch elsewhere", [fs1, fs_bad, oe1, oe2], False, [
+                f"{Path(fs_bad).name} (Fallout Shelter) F17: 1 calls of 17, 1 returned, 0 results "
+                "exactly 1 -> MISMATCH",
+                f"{u} position 17: not decided", f"{u} position 10: not run",
+                f"experiment 51 (not run: {tw_name}): MISMATCH"])
 
             # The predictions, each in one log; the other logs good.
             def variant(case, app, lines, final, exact, which=0):

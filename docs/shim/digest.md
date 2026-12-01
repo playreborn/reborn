@@ -5,6 +5,9 @@ first, so the maintainer can read a day's work quickly and stop anything.
 
 ## Waiting for the maintainer
 
+- Sign the **official Steam client** in to the Reborn test account
+  (`reborn_dev*`), then experiments 37 and 38 are repeated. Every shadow
+  comparison of account data needs both clients on the same account.
 - `BLoggedOn` vs `GetHSteamUser` (SteamUser021/023 position 1): telling
   them apart needs a run with the client offline, which changes the
   sign-in state.
@@ -13,6 +16,12 @@ first, so the maintainer can read a day's work quickly and stop anything.
 
 ## Log
 
+- 2026-12-01: experiment 38 (PR #70, ADR 0063, protocol 0.5): Steam ID
+  shadow for `SteamUser` 2 and 0x44d bytes 12..20. Not valid: the official
+  client was signed in to another account than the test account (found by
+  the shadow itself); only Dark Deception ran. Experiment 37 had the same
+  condition, so its order result is not evidence. Repeat both once the
+  official client uses the test account.
 - 2026-12-01: loop iteration 19 (planned, not run): ADR 0063, decided by
   the agent under ADR 0060, lets the proxy compare the 8 bytes behind
   `SteamUser020`..`023` position 2 (all 554 recorded calls return the

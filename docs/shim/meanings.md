@@ -6504,3 +6504,58 @@ counts of the notes, and `zero` / `not zero` / `equal`. Never a Steam ID,
 an account ID, a digest, a register value or payload byte that may be
 one, the leftover text at `rdx`, or the account's name; raw logs,
 `rebornd`'s log and screenshots stay on the recorder's computer.
+
+**Result of experiment 38: not valid, a precondition was not met.**
+Agent run by the main session after the plan time 02:15:52, binaries
+from the plan branch, `rebornd` signed in with the stored login, no
+prompt. Only the first game ran: `observe-12448` Dark Deception (arm said
+"shadow session registered"; no logoff, kick or reconnect line; `daemon
+status` signed in afterwards). The game crashed while closing (Unreal
+crash reporter, access violation, `IsRequestingExit` true at 117 s; the
+crashing stack runs through the game and `steam_api64`, no proxy or
+`steamclient64` frame); the report was not sent. Script output:
+
+```text
+observe-12448.log (Dark Deception) S: calls of position 2 {'SteamUser020': 5}
+observe-12448.log (Dark Deception) A1: 5 calls of SteamUser020 #2 with a result line -> match
+observe-12448.log (Dark Deception) R: 5 of 5 calls returned the address rdx held -> match
+observe-12448.log (Dark Deception) B1: 5 of 5 calls with exactly one shadow line after the result on the same thread, 0 shadow lines without a call, 0 calls without a result line -> match
+observe-12448.log (Dark Deception) C1: shadow notes {'mismatch': 5} -> MISMATCH
+observe-12448.log (Dark Deception) A2: 1 callbacks 0x44d, 1 with payload size 24 -> match
+observe-12448.log (Dark Deception) B2: 1 of 1 callbacks with exactly one bytes 12..20 line, 0 lines without a callback -> match
+observe-12448.log (Dark Deception) C2: bytes 12..20 notes {'mismatch': 1} -> MISMATCH
+observe-12448.log (Dark Deception) G: bytes 4..8 zero in 1 of 1 callbacks (0 without 24 logged bytes) -> match
+observe-12448.log (Dark Deception) Z: bytes 20..24 per callback ['not zero']; all equal: n/a (fewer than two)
+experiment 38: MISMATCH
+```
+
+**Why both comparisons mismatched.** After the run, a local check that
+printed only yes or no (no ID, no account number) found that the
+official client was **not signed in to the test account**: its active
+account (`HKCU\Software\Valve\Steam\ActiveProcess`, `ActiveUser`) is not
+the `reborn_dev*` entry of `config\loginusers.vdf`, and it is not the
+account of Reborn's shadow cloud folder (`shadow-cloud/<account ID>`,
+filled by `rebornd` with the stored test login). The 0x44d bytes 12..20
+have the form of an individual Steam ID (universe 1, instance 1) whose
+account number **is** the official client's active account. So the
+official client and `rebornd` were signed in to different accounts, and
+the Steam ID shadow did what it should: it said mismatch. Step 1 of the
+plan ("signed in to the test account") was checked only as "the official
+client runs", not which account; that was the agent's error.
+
+**Reading:** no conclusion about the meaning. The run does not count for
+experiment 38 (its precondition failed), the other two games were not
+started, and experiment 38 is repeated with the same plan once the
+official client is signed in to the test account (a sign-in, so the
+maintainer does it). The shape findings above (R 5 of 5, G zero) are
+recorded as observations only.
+
+**Effect on experiment 37** (`observe-57832`, `observe-50000`): those runs
+had the same condition (the official client on another account than the
+test account). Its survey compares the official client's list with
+Reborn's list from the test account's schema; the counts matched, so
+both schemas held the same achievements, but the official **order** came
+from another account. Since whether the order depends on the account is
+the open question (ADR 0061, 0062), experiment 37's "none holds" stays
+recorded but is not taken as evidence about the order until it is
+repeated with both clients on the test account.

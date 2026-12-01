@@ -5,9 +5,6 @@ first, so the maintainer can read a day's work quickly and stop anything.
 
 ## Waiting for the maintainer
 
-- Sign the **official Steam client** in to the Reborn test account
-  (`reborn_dev*`), then experiments 37 and 38 are repeated. Every shadow
-  comparison of account data needs both clients on the same account.
 - `BLoggedOn` vs `GetHSteamUser` (SteamUser021/023 position 1): telling
   them apart needs a run with the client offline, which changes the
   sign-in state.
@@ -16,6 +13,24 @@ first, so the maintainer can read a day's work quickly and stop anything.
 
 ## Log
 
+- 2026-12-01: experiments 37 and 38 repeated with both clients on the
+  test account (PR #76; binaries from `main` 1996c8e, a recorded
+  deviation). 38: **match** in Dark Deception, Gravitas and A Park Full
+  of Cats: `SteamUser020` and `023` position 2 confirmed as `GetSteamID`
+  (under A1), 0x44d bytes 12..20 are the account's Steam ID and bytes
+  4..8 zero; `021`/`022` stay candidates. 37: survey complete, none of
+  R1 to R6 holds in either game, so the account difference was not the
+  cause; the order needs a new source or plan (next per the plan: the
+  account question). Now 153 of 220 (M4 alone: 143 of 205, 70 %). Two
+  Outcore starts did not count (late capture output, click at half
+  coordinates); `run.sh` now mirrors the capture to `run-live.txt`.
+  The maintainer's sign-in of the official client is done.
+- 2026-12-01: LOOP step 7 (PR pending, branch `shim/answers-batch-1`): the
+  shim answers `RunFrame` (`SteamController007`/`008` 2, `SteamInput006`
+  3, experiment 16; no result) and `SteamInput006` 0 `Init` (experiment
+  13; true); proxy shadow entry for `Init` (not run yet). Every other
+  confirmed position without a shim answer needs account data, Valve
+  requests, callbacks or objects the shim lacks.
 - 2026-12-01: experiment 38 (PR #70, ADR 0063, protocol 0.5): Steam ID
   shadow for `SteamUser` 2 and 0x44d bytes 12..20. Not valid: the official
   client was signed in to another account than the test account (found by

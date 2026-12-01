@@ -166,10 +166,15 @@ Scripts the shim loop (`docs/shim/LOOP.md`) uses instead of typed steps:
   client, wait, close, disarm), with the limits of ADR 0045 kept in
   `starts.log` in Reborn's data folder. Run it from a normal terminal: in
   the Claude desktop app, registry writes go to the app's private copy and
-  never reach games.
+  never reach games. Its capture is printed only after it ends; while it
+  runs, `run-live.txt` in the same folder shows it (`launched`, the
+  `[S_API]` lines), for a game that waits at a launch-option window.
 - `observelog.py`: reads proxy logs for the scripts above and for
   experiment checks in `experiments/`.
 - `dbwin.ps1`, `shot.ps1`, `crop.ps1`, `click.ps1`: debug output capture,
   local screenshots and clicks (ADR 0044, 0049); screenshots stay on the
-  computer.
+  computer. `shot.ps1` saves the screen at half its size (it prints the
+  full size), while `click.ps1` takes full-size coordinates: a point at
+  (x, y) in a screenshot is clicked with `click.ps1 -X 2x -Y 2y`
+  (experiment 37: the first click at screenshot coordinates missed).
 

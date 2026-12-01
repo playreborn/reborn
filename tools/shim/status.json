@@ -364,8 +364,8 @@
   },
   "SteamUser020": {
     "2": [
-      "candidate",
-      "GetSteamID"
+      "confirmed",
+      "GetSteamID (experiment 38, under A1)"
     ],
     "12": [
       "candidate",
@@ -390,8 +390,8 @@
   },
   "SteamUser023": {
     "2": [
-      "candidate",
-      "GetSteamID"
+      "confirmed",
+      "GetSteamID (experiment 38, under A1)"
     ],
     "1": [
       "candidate",

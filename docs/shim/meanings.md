@@ -6701,9 +6701,9 @@ checks of experiment 43 below.
 | `GetAchievement( const char *pchName, bool *pbAchieved )` | fits (C1 to C7) |
 | `GetAchievementAndUnlockTime` | C7: a non-zero `r9` below 0x10000 is no pointer (A3); Cartapli for 013, Fallout Shelter for 012 |
 | `GetStat` (`int32`, `float`) | C5: bytes 1..3 at `r8` differ between two runs for a name whose stat could not change in between (A7); a stored `int32` or `float` would be the same four bytes in both runs |
-| `GetGlobalStat` (both), `GetGlobalStatHistory` (both), `GetAchievementAchievedPercent` | C2: result 1 although no `STEAMUSERSTATS` call before the first call of the position can have been `RequestGlobalStats` or `RequestGlobalAchievementPercentages` (all are confirmed other functions); the page requires that request first |
-| `GetMostAchievedAchievementInfo`, `GetNextMostAchievedAchievementInfo` | C1: `r8` (the first's `uint32` buffer length) and `rdx` (the second's `int` iterator) have non-zero upper 32 bits (A1); and C2 (the same request) |
-| every other function on the page; none writes at the address in `r8` (`ClearAchievement`, `SetAchievement`, `GetAchievementIcon`, `SetStat` (both), `UpdateAvgRateStat`, `IndicateAchievementProgress`, `GetAchievementDisplayAttribute`, `GetUserAchievement`, `GetUserAchievementAndUnlockTime`, `GetUserStat` (both), `DownloadLeaderboardEntriesForUsers` take a value there or only read there; the rest take no argument there or a number) | C6: a 0 and later a 1 at the same address, with no other call between that got it, so a call of this position wrote the 1 (A10) |
+| `GetGlobalStat` (both), `GetGlobalStatHistory` (both), `GetAchievementAchievedPercent` | C2 (A11): result 1 although no `STEAMUSERSTATS` call before the first call of the position can have been `RequestGlobalStats` or `RequestGlobalAchievementPercentages` (all are confirmed other functions); the page requires that request first |
+| `GetMostAchievedAchievementInfo`, `GetNextMostAchievedAchievementInfo` | C1: `r8` (the first's `uint32` buffer length) and `rdx` (the second's `int` iterator) have non-zero upper 32 bits (A1); and C2 (the same request, A11) |
+| every other function on the page; none writes at the address in `r8` (`ClearAchievement`, `SetAchievement`, `GetAchievementIcon` and `FindLeaderboard` take only a name, so `r8` holds leftover data; `SetStat` (`float`) and `UpdateAvgRateStat` get their numbers in `xmm2` (and `xmm3`) under the Microsoft x64 calling convention, so `r8` holds leftover data there too, not a value; `SetStat` (`int32`) and `IndicateAchievementProgress` take a number in `r8`; `GetAchievementDisplayAttribute`, `GetUserAchievement`, `GetUserAchievementAndUnlockTime`, `GetUserStat` (both) and `DownloadLeaderboardEntriesForUsers` only read there; the rest take no argument there or a number) | C6: a 0 and later a 1 at the same address, with no other call between that got it, so a call of this position wrote the 1 (A10) |
 
 ### Experiment 43 (planned 2026-12-01, before the runs; loop iteration 24)
 
@@ -6731,8 +6731,12 @@ percentage (`GetAchievementAchievedPercent`); the rest of the 16 bytes
 is the game's own memory, as for `…VERSION011` 6 (ADR 0043, experiment
 2). The raw logs stay local; the script prints only counts, yes/no and
 match, not decided or MISMATCH, never a byte, a name or an address. An
-unlock flag is account data: `docs/shim/` quotes none, not even how many
-are set.
+unlock flag is account data: `docs/shim/` quotes none and no count of
+set flags. One thing does follow from a quoted result: a C6 match means
+that, at the time of that run, at least one of the achievements the game
+asked about was locked and at least one unlocked for the test account
+(a 0 and a 1 were read). Nothing beyond that follows from the quoted
+output.
 
 **Games and runs** (all in `games.json`, recorded before, no input
 needed; the calls come in the first 0.1 to 1.3 s):
@@ -6764,6 +6768,21 @@ is not run (013 37 comes first, so C2 cannot hold), nor Pixel Puzzles
   it passes in `r8` between calls of the position (a caller may clear an
   output variable before a call, not set it); another call writes there
   only if it got that address in `rdx`, `r8` or `r9`.
+- A11: the request the page requires before `GetGlobalStat`,
+  `GetGlobalStatHistory`, `GetAchievementAchievedPercent` and
+  `GetMostAchievedAchievementInfo` (`RequestGlobalStats` or
+  `RequestGlobalAchievementPercentages`) is needed again in each game
+  process: the official client keeps no global stats or percentages
+  from an earlier process (or from its own window) that would let these
+  functions succeed without a request in this process. The page does
+  not say so either way; this is an assumption. If it is wrong, C2 rules
+  out none of them: `GetGlobalStat` (`int64`) or
+  `GetAchievementAchievedPercent` (`float`) could return 1 without a
+  request here and write a total or a percentage at `r8`. C3 then holds
+  only if the lowest byte of every such value happens to be 0 or 1
+  (unlikely over 12 or 16 calls, not excluded), C5 can match because a
+  global total changes between runs, and C6 can match on two names'
+  values; a confirmation would then be wrong.
 
 **Predictions** (`tools/shim/experiments/043_achievement_flag_reads.py`;
 P is the game's position, CA Cartapli, OE One's Own Exile, FS Fallout
@@ -6778,8 +6797,9 @@ Shelter):
   returning 1 has an `after r8` line with 16 bytes. (FS): P is called; at
   least one call has a text at `rdx`; every call has no text at `r8`, an
   `r8` as above, and returns 0 or 1.
-- C2 (CA, OE): every `STEAMUSERSTATS` call before the first call of P is
-  013 15 (CA), or 012 0, 14 or 15 (OE); at least one call of P returns 1.
+- C2 (CA, OE; A11): every `STEAMUSERSTATS` call before the first call of
+  P is 013 15 (CA), or 012 0, 14 or 15 (OE); at least one call of P
+  returns 1.
 - C3 (CA, OE): byte 0 after every call of P returning 1 is 0 or 1.
 - C5 (CA, OE; runs A and B): a linked name is a name given to P in both
   runs and to no other logged call in either, whose first call of P
@@ -6802,15 +6822,17 @@ while it is `None`, every log is. `--self-check` runs made-up logs and a
 made-up `starts.log` in a temporary folder through every check and
 through the log checks (the unset plan time, a log given twice, a log of
 another game, a log started before the plan time, a missing game,
-another start between runs A and B), each with its exact message line.
+another start between runs A and B), each with its exact message line;
+each case that changes one check asserts the exact lines of the checks
+that fail or are not decided, and that no other check line does.
 
 **Plan time:** not set yet (`PLAN_COMMITTED = None`).
 
 **Reading, fixed now:**
 
 - Every check of an interface's games matches: that position is
-  confirmed `GetAchievement( const char *, bool * )` (under A1, A3, A7
-  and A10): 013 5 by Cartapli, 012 6 by One's Own Exile and Fallout
+  confirmed `GetAchievement( const char *, bool * )` (under A1, A3, A7,
+  A10 and A11): 013 5 by Cartapli, 012 6 by One's Own Exile and Fallout
   Shelter.
 - Nothing is a MISMATCH but C5 is not decided: the position becomes
   "narrowed: GetAchievement or GetStat (experiment 43)" (if C6 matched).
@@ -6819,9 +6841,13 @@ another start between runs A and B), each with its exact message line.
   a locked one in the game's order): the position becomes "narrowed:
   GetAchievement or a function that writes nothing at r8 (experiment
   43)"; among those taking a name first, `SetAchievement`,
-  `ClearAchievement`, `GetAchievementIcon`, `SetStat` (`float`) and
-  `UpdateAvgRateStat` remain. If C5 is not decided either, `GetStat`
-  stays in that list too. A later pair of runs, after the test account
+  `ClearAchievement`, `GetAchievementIcon`, `SetStat` (`float`),
+  `UpdateAvgRateStat` and `FindLeaderboard( const char
+  *pchLeaderboardName )` remain. `FindLeaderboard` returns a
+  `SteamAPICall_t` handle; C1 accepts results 0 and 1, and nothing
+  recorded or quoted from the page says which values a handle can take,
+  so its result type does not rule it out. If C5 is not decided either,
+  `GetStat` stays in that list too. A later pair of runs, after the test account
   has unlocked an achievement by normal play, can decide C6.
 - C0 fails (a start between, too many calls): that game says nothing; it
   may be repeated with a new pair of runs.
@@ -6831,5 +6857,7 @@ another start between runs A and B), each with its exact message line.
   position.
 
 **What may be quoted** (ADR 0043, 0063): the script's output (counts,
-yes/no, match / not decided / MISMATCH). Never a byte at `r8`, an unlock
-flag or how many are set, a stat value, an address or a register value.
+yes/no, match / not decided / MISMATCH), with what a C6 match implies
+(at least one locked and one unlocked achievement, see above). Never a
+byte at `r8`, an unlock flag or how many are set, a stat value, an
+address or a register value.

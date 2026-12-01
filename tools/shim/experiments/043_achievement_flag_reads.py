@@ -431,11 +431,29 @@ def self_check():
         other_game = record("observe-107.log", 999, "2030-01-01 10:10:00", fs_log())
         all_good = [good[k] for k in ("ca_a", "ca_b", "oe_a", "oe_b", "fs")]
 
-        def expect(case, paths, final, line=None):
+        def failing(printed):
+            """A check line that is not a match: '-> MISMATCH', '-> not
+            decided' or a game's C6 summary 'not decided'."""
+            return (printed.endswith("-> MISMATCH") or printed.endswith("-> not decided")
+                    or printed.endswith(" C6: not decided"))
+
+        def expect(case, paths, final, line=None, exact=None):
+            """main's result must be `final` and `line` must be printed;
+            with `exact`, every line of it must be printed and the failing
+            check lines must be exactly the failing lines of it."""
             got, lines = run(paths)
             ok = got == final and (line is None or line in lines)
+            if exact is not None:
+                missing = [want for want in exact if want not in lines]
+                extra = sorted(set(filter(failing, lines)) - set(filter(failing, exact)))
+                ok = ok and not missing and not extra
+                for want in missing:
+                    print(f"    missing: {want}")
+                for printed in extra:
+                    print(f"    failing line not expected: {printed}")
             print(f"self-check '{case}': experiment {got}, expected {final}"
                   + (f", line {'found' if line in lines else 'missing'}" if line else "")
+                  + (", lines exact" if exact is not None and ok else "")
                   + f" -> {verdict(ok)}")
             if not ok:
                 failed.append(case)
@@ -445,7 +463,7 @@ def self_check():
         PLAN_COMMITTED = None
         expect("plan time not set", all_good, MISMATCH, "plan time not set yet (PLAN_COMMITTED) -> MISMATCH")
         PLAN_COMMITTED = datetime(2030, 1, 1, 9, 0, 0)
-        expect("all good", all_good, MATCH)
+        expect("all good", all_good, MATCH, exact=())
         expect("duplicate log", all_good + [good["ca_a"]], MISMATCH, "a log was given twice -> MISMATCH")
         expect("wrong game", all_good + [other_game], MISMATCH,
                "observe-107.log: game 999 not expected or given too often -> MISMATCH")
@@ -462,44 +480,82 @@ def self_check():
             "fs": fs_log(),
         }
 
-        def variant(case, final, day, **logs):
+        def variant(case, final, day, exact, **logs):
             """main over five new logs on a day of their own (so no other
             variant's start lies between its runs A and B); the good lines
-            except for the logs named."""
+            except for the logs named. `exact`: the lines that must be
+            printed, among them every failing check line (see expect)."""
             paths = []
             for i, key in enumerate(("ca_a", "ca_b", "oe_a", "oe_b", "fs")):
                 app, at = slots[key]
                 paths.append(record(f"observe-9{day:02d}{i}.log", app, f"2030-02-{day:02d} {at}:00",
                                     logs.get(key, good_lines[key])))
-            expect(case, paths, final)
+            expect(case, paths, final, exact=exact)
 
+        ca_pair, oe_pair = "Cartapli : Fold Quest runs A and B", "One's Own Exile runs A and B"
         variant("C5 not decided: the same leftovers in both runs", UNDECIDED, 1,
+                (f"{ca_pair} C5: 5 linked names, byte 0 differs between the runs for 0, "
+                 "bytes 1..3 differ (byte 0 equal) for 0 -> not decided",),
                 ca_b=ca_log([0, 1, 0, 1, 0], LEFTOVER_A))
         variant("C6 not decided: no 1 after a 0", UNDECIDED, 2,
+                (f"{ca_pair} C6: not decided",),
                 ca_a=ca_log([1, 0, 0, 0, 0], LEFTOVER_A), ca_b=ca_log([1, 0, 0, 0, 0], LEFTOVER_B))
         variant("C6 not decided: the address went to another call between", UNDECIDED, 3,
+                (f"{ca_pair} C6: not decided",),
                 ca_a=ca_log([0, 0, 0, 0, 1], LEFTOVER_A, extra_between=True),
                 ca_b=ca_log([0, 0, 0, 0, 1], LEFTOVER_B, extra_between=True))
         variant("C6 match in one run only", MATCH, 4,
+                ("observe-9040.log (Cartapli : Fold Quest) C6 (this run): "
+                 "a 0 and later a 1 at the same address: no",
+                 "observe-9041.log (Cartapli : Fold Quest) C6 (this run): "
+                 "a 0 and later a 1 at the same address: yes",
+                 f"{ca_pair} C6: match"),
                 ca_a=ca_log([0, 0, 0, 0, 1], LEFTOVER_A, extra_between=True),
                 ca_b=ca_log([0, 0, 0, 0, 1], LEFTOVER_B))
         variant("C5 mismatch: byte 0 flips between the runs", MISMATCH, 5,
+                (f"{ca_pair} C5: 5 linked names, byte 0 differs between the runs for 1, "
+                 "bytes 1..3 differ (byte 0 equal) for 4 -> MISMATCH",),
                 ca_b=ca_log([0, 1, 1, 1, 0], LEFTOVER_B))
         variant("C3 mismatch: byte 0 is 2", MISMATCH, 6,
+                ("observe-9062.log (One's Own Exile) C3: byte 0 is 0 or 1 after 3 of 4 calls "
+                 "returning 1 -> MISMATCH",
+                 "observe-9063.log (One's Own Exile) C3: byte 0 is 0 or 1 after 3 of 4 calls "
+                 "returning 1 -> MISMATCH",
+                 f"{oe_pair} C6: not decided"),
                 oe_a=oe_log([0, 0, 2, 0], LEFTOVER_A), oe_b=oe_log([0, 0, 2, 0], LEFTOVER_B))
         variant("C2 mismatch: another position before the first call", MISMATCH, 7,
+                ("observe-9071.log (Cartapli : Fold Quest) C2: 2 STEAMUSERSTATS calls before the "
+                 "first, 1 of another position; 5 calls returning 1 -> MISMATCH",),
                 ca_b=ca_log([0, 1, 0, 1, 0], LEFTOVER_B, before=[(37, 1)]))
         variant("C7 mismatch: r9 never small (Cartapli)", MISMATCH, 8,
+                ("observe-9080.log (Cartapli : Fold Quest) C7: 0 calls with a small non-zero r9 "
+                 "(no pointer) -> MISMATCH",),
                 ca_a=ca_log([0, 1, 0, 1, 0], LEFTOVER_A, r9_small=False))
-        variant("C7 mismatch: r9 never small (Fallout Shelter)", MISMATCH, 9, fs=fs_log(r9_small=False))
+        variant("C7 mismatch: r9 never small (Fallout Shelter)", MISMATCH, 9,
+                ("observe-9094.log (Fallout Shelter) C7: 0 calls with a small non-zero r9 "
+                 "(no pointer) -> MISMATCH",),
+                fs=fs_log(r9_small=False))
         variant("C1 mismatch: a text at r8", MISMATCH, 10,
+                ("observe-9100.log (Cartapli : Fold Quest) C1: 0 of 5 calls of 013 #5 with a name, "
+                 "an output address and result 0 or 1; 5 of 5 returning 1 with 16 bytes after "
+                 "-> MISMATCH",),
                 ca_a=ca_log([0, 1, 0, 1, 0], LEFTOVER_A, r8_text="name"))
         variant("C1 mismatch: a call returning 1 without bytes after", MISMATCH, 11,
+                ("observe-9112.log (One's Own Exile) C1: 4 of 4 calls of 012 #6 with a name, "
+                 "an output address and result 0 or 1; 3 of 4 returning 1 with 16 bytes after "
+                 "-> MISMATCH",),
                 oe_a=[line for line in oe_log([0, 0, 1, 0], LEFTOVER_A) if "#6 return 2 after" not in line])
-        variant("C0 mismatch: 50 logged calls of one position", MISMATCH, 12, fs=fs_log(calls=50))
+        variant("C0 mismatch: 50 logged calls of one position", MISMATCH, 12,
+                ("observe-9124.log (Fallout Shelter) C0: at most 50 logged calls of one "
+                 "STEAMUSERSTATS position -> MISMATCH",),
+                fs=fs_log(calls=50))
         variant("C5: a name another call also got is not linked", MATCH, 13,
+                (f"{ca_pair} C5: 4 linked names, byte 0 differs between the runs for 0, "
+                 "bytes 1..3 differ (byte 0 equal) for 4 -> match",),
                 ca_b=ca_log([1, 1, 0, 1, 0], LEFTOVER_B) + line_pair(2000, V13, 3, 1, 0x1, 0x1, 0x2, CA_NAMES[0]))
         variant("C5 mismatch: no linked name", MISMATCH, 14,
+                (f"{oe_pair} C5: 0 linked names, byte 0 differs between the runs for 0, "
+                 "bytes 1..3 differ (byte 0 equal) for 0 -> MISMATCH",),
                 oe_b=oe_log([0, 0, 1, 0], LEFTOVER_B) + sum(
                     (line_pair(3000 + i, V12, 4, i + 1, 0x1, 0x1, 0x2, x) for i, x in enumerate(OE_NAMES)), []))
 

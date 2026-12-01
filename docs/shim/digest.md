@@ -16,6 +16,13 @@ first, so the maintainer can read a day's work quickly and stop anything.
 
 ## Log
 
+- 2026-12-01: experiment 39 (PR #74): not decided. Pixel Puzzles matched
+  (a value set at `STEAMUSERSTATS_INTERFACE_VERSION013` 3 in run A read
+  back at 1 in run B); Bongo Cat not decided (run A set none of the names
+  run B read). As the plan fixed: 1 narrowed `GetStat`, 3 narrowed
+  `SetStat` (experiment 39), not confirmed. Pixel Puzzles hung on close
+  in both runs (force-ended, ADR 0060); Bongo Cat sets its stat names
+  only sometimes.
 - 2026-12-01: loop iteration 20 plan (PR #74, planned, not run):
   `STEAMUSERSTATS_INTERFACE_VERSION013` 1 candidate `GetStat(int32)`, 3
   candidate `SetStat(int32)`; experiment 39 checks that a value set at 3

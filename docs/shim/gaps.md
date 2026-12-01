@@ -11,11 +11,9 @@ Of these, called by the M4 games: 205; confirmed: 141; open: 64.
 
 | Status | Games | Interface version | Position | Candidate |
 | --- | --- | --- | --- | --- |
-| not known | 3 | `STEAMUSERSTATS_INTERFACE_VERSION013` | 3 |  |
 | not known | 3 | `SteamClient020` | 22 |  |
 | not known | 3 | `SteamClient021` | 22 |  |
 | not known | 3 | `SteamUtils010` | 34 |  |
-| not known | 2 | `STEAMUSERSTATS_INTERFACE_VERSION013` | 1 |  |
 | not known | 2 | `SteamClient023` | 21 |  |
 | not known | 1 | `STEAMINVENTORY_INTERFACE_V003` | 2 |  |
 | not known | 1 | `STEAMREMOTESTORAGE_INTERFACE_VERSION014` | 21 |  |
@@ -42,6 +40,7 @@ Of these, called by the M4 games: 205; confirmed: 141; open: 64.
 | candidate | 5 | `SteamUser020` | 2 | GetSteamID |
 | candidate | 4 | `SteamInput001` | 2 | narrowed: a RunFrame-like per-frame call (experiment 16) |
 | candidate | 3 | `STEAMUSERSTATS_INTERFACE_VERSION012` | 10 | narrowed: StoreStats or ResetAllStats (experiment 13) |
+| candidate | 3 | `STEAMUSERSTATS_INTERFACE_VERSION013` | 3 | narrowed: SetStat (experiment 39) |
 | candidate | 3 | `STEAMUSERSTATS_INTERFACE_VERSION013` | 5 | GetAchievement, GetStat, GetGlobalStat or GetAchievementAchievedPercent (or a name-only write) |
 | candidate | 3 | `SteamClient023` | 30 | SetWarningMessageHook |
 | candidate | 3 | `SteamInput006` | 6 | GetConnectedControllers |
@@ -52,6 +51,7 @@ Of these, called by the M4 games: 205; confirmed: 141; open: 64.
 | candidate | 2 | `STEAMREMOTESTORAGE_INTERFACE_VERSION016` | 13 | a function taking only a file name (FileExists, FilePersisted, FileForget, FileDelete, GetFileSize and others) |
 | candidate | 2 | `STEAMSCREENSHOTS_INTERFACE_VERSION003` | 3 | narrowed: HookScreenshots (experiment 27) |
 | candidate | 2 | `STEAMUSERSTATS_INTERFACE_VERSION012` | 6 | GetAchievement, GetStat, GetGlobalStat or GetAchievementAchievedPercent (or a name-only write) |
+| candidate | 2 | `STEAMUSERSTATS_INTERFACE_VERSION013` | 1 | narrowed: GetStat (experiment 39) |
 | candidate | 2 | `STEAMUSERSTATS_INTERFACE_VERSION013` | 37 | narrowed: RequestGlobalStats, RequestGlobalAchievementPercentages or AttachLeaderboardUGC (recorded call results; no experiment yet) |
 | candidate | 2 | `SteamUser020` | 12 | narrowed: GetVoiceOptimalSampleRate (experiment 18) |
 | candidate | 1 | `STEAMAPPS_INTERFACE_VERSION008` | 6 | BIsSubscribedApp or BIsAppInstalled |

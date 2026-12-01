@@ -6843,6 +6843,72 @@ and B of both games must start at or after it.
 - Any other mismatch: no status changes; the note of iteration 16a
   stands.
 
+**Result of experiment 39: not decided** (agent runs by the main session
+on 2026-12-01 after the plan time 03:04:04, binaries built from the plan
+branch at 852baae, no `rebornd`). Each run was `tools/shim/run.sh <id>
+90`. The plan fixed no wait; the agent chose 90 seconds for all four runs
+before the runs, because Bongo Cat set its tap names at about 52 s in an
+earlier run. The choice has no effect on the predictions. Runs, in the
+plan's order:
+
+- Pixel Puzzles run A, `observe-46088` (start 03:24:14): the game did
+  not close within 2 minutes of the close request and was force-ended
+  (`taskkill /F` of the game process only) under ADR 0060.
+- Bongo Cat run A, first attempt (start 03:29:54): the game loaded the
+  official `steamclient64.dll` ("PROXY NOT LOADED"), no log; most likely
+  because the hung Pixel Puzzles was still running. Not counted. It was
+  repeated after the force-end: `observe-51036` (start 03:33), normal
+  close.
+- Pixel Puzzles run B, `observe-55240` (start about 03:37): again did not
+  close within 2 minutes; force-ended the same way.
+- Bongo Cat run B, `observe-51464` (start about 03:43), normal close.
+
+Script output (`039_stat_read_back.py` on the two B logs; no account
+data):
+
+```text
+observe-55240.log (Pixel Puzzles Ultimate Jigsaw Puzzles) C0: previous run found and fresh, 7 positions called in it, all with fewer than 50 logged calls: True -> match
+observe-55240.log (Pixel Puzzles Ultimate Jigsaw Puzzles) C1: 15 calls of 1 (each with an after-r8 note, a name, no r8 text, a 0/1 result: True), 9 calls of 3 (each with a name, no r8 text, a 32-bit r8, a 0/1 result: True) -> match
+observe-55240.log (Pixel Puzzles Ultimate Jigsaw Puzzles) C2: 1 linked names, each stored after its last set in the previous run and not set before its first read: True -> match
+observe-55240.log (Pixel Puzzles Ultimate Jigsaw Puzzles) C3: 1 of 1 linked names read back as the value set in the previous run, 1 of them decisive -> match
+observe-55240.log (Pixel Puzzles Ultimate Jigsaw Puzzles) C4: 2 calls of 3 with a small non-zero r8, result 1 and r9 no greater 32-bit maximum -> match
+observe-55240.log (Pixel Puzzles Ultimate Jigsaw Puzzles) P1: first STEAMUSERSTATS call is a call of 1: True -> match
+observe-55240.log (Pixel Puzzles Ultimate Jigsaw Puzzles) P2: 15 calls of 1 with a small non-zero r9 -> match
+observe-55240.log (Pixel Puzzles Ultimate Jigsaw Puzzles) group PP: match
+observe-51464.log (Bongo Cat) C0: previous run found and fresh, 8 positions called in it, all with fewer than 50 logged calls: True -> match
+observe-51464.log (Bongo Cat) C1: 8 calls of 1 (each with an after-r8 note, a name, no r8 text, a 0/1 result: True), 4 calls of 3 (each with a name, no r8 text, a 32-bit r8, a 0/1 result: True) -> match
+observe-51464.log (Bongo Cat) C2: run A set none of the names run B reads at position 1 -> not decided
+observe-51464.log (Bongo Cat) C3: nothing to compare -> not decided
+observe-51464.log (Bongo Cat) C4: 1 calls of 3 with a small non-zero r8, result 1 and r9 no greater 32-bit maximum -> match
+observe-51464.log (Bongo Cat) B1: 8 calls of 1 with a 64-bit r8 -> match
+observe-51464.log (Bongo Cat) group BC: not decided
+experiment 39: not decided
+```
+
+**Reading** (as fixed before the runs, "A group is not decided"): group
+PP matches and group BC is not decided, since Bongo Cat's run A set none
+of the names its run B read at position 1. Group BC says nothing about
+the meanings. With PP matching and BC not decided, the plan makes
+`STEAMUSERSTATS_INTERFACE_VERSION013` position 1 "narrowed: GetStat
+(experiment 39)" and position 3 "narrowed: SetStat (experiment 39)",
+**not confirmed**. Confirming them, the `int32` overloads included,
+needs a second game that matches: group BC may be repeated with a new
+pair of fresh runs A and B (the plan allows it), or a later plan adds
+another game.
+
+**Notes for a later plan:**
+
+- Pixel Puzzles did not close within 2 minutes of the close request in
+  both runs and needed a force-end each time. While it still ran, the
+  next game started without the proxy. A later plan with Pixel Puzzles
+  should expect the force-end, or use a shorter wait; `games.json` has
+  no field for such a note, so it is recorded here.
+- Bongo Cat sets its stat names (`BongoTap`, `BongoBeat`, `BongoMinus`)
+  only in some runs: once in the two agent runs of 2026-11-23, not in
+  run A here. A repeat of group BC may again end "not decided"; a plan
+  could give it more time or input, or pick another game that reads and
+  writes its stats at start every time.
+
 **Not planned:** `…VERSION013` 8 (Bongo Cat, a name and two stack
 addresses) and 39 (Coin Maker Simulator); the READS entry here does not
 cover them.

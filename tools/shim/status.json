@@ -433,6 +433,14 @@
     ]
   },
   "STEAMUSERSTATS_INTERFACE_VERSION013": {
+    "1": [
+      "candidate",
+      "narrowed: GetStat (experiment 39)"
+    ],
+    "3": [
+      "candidate",
+      "narrowed: SetStat (experiment 39)"
+    ],
     "5": [
       "candidate",
       "GetAchievement, GetStat, GetGlobalStat or GetAchievementAchievedPercent (or a name-only write)"

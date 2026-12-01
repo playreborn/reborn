@@ -18,6 +18,13 @@ first, so the maintainer can read a day's work quickly and stop anything.
 
 ## Log
 
+- 2026-12-01: experiment 52 planned, not run (branch
+  `loop/plan-37-shadow-validation`): shadow validation under a plan for
+  `InputInit` (`SteamInput006` 0: Baldi's Basics, Chronigma, HoloCure),
+  `GameLanguage` (`STEAMAPPS_INTERFACE_VERSION008` 4: Fallout Shelter,
+  Linsips, the only recorded callers) and `BatteryPower`
+  (`SteamUtils010` 14, all five). Five runs, no input, no `rebornd`
+  (all three are computed in the proxy). `PLAN_COMMITTED` not set yet.
 - 2026-12-01: experiment 51 run (PR #90): `SteamUtils010` 4
   `GetIPCountry` and 23 `GetSteamUILanguage` confirmed (under A1), 17
   narrowed (no separating experiment), 10, 18 and 26 not run (The Thief

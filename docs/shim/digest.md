@@ -10,6 +10,10 @@ first, so the maintainer can read a day's work quickly and stop anything.
   sign-in state.
 - Implementing `SetRichPresence`, `GetFriendCount`, `GetFriendByIndex` in
   the shim (account and friends data).
+- Please let the official client update The Thief, the Witch, the Toad,
+  and the Mushroom. (2233770); it has an update pending (`StateFlags` 6).
+  Then experiment 48's 022 part (`SteamUser022` position 2) can run. The
+  agent starts no update, download or verification itself.
 
 ## Log
 
@@ -25,6 +29,32 @@ first, so the maintainer can read a day's work quickly and stop anything.
   and three Bongo Cat runs; 13 is decided only if a run gives it (or the
   third result) a value other than the cleared one, else "not decided".
   No new reads, no ADR. Plan time not set yet.
+- 2026-12-01: loop iteration 32 (branch `loop/plan-32-screenshots`):
+  `STEAMSCREENSHOTS_INTERFACE_VERSION003` 3: no separating experiment
+  without input. All 11 recorded runs (HoloCure 6, Pixel Puzzles 5) call
+  position 3 once at start with lowest `rdx` byte 1 and never call any
+  other position (no `IsScreenshotsHooked` to read the state back); no
+  callback number outside the 19 of the 169 logs without the interface
+  arrives at any time in a run. `TriggerScreenshot` stays excluded by
+  judgement only (the page gives no callback numbers and does not say a
+  screenshot is taken before the game has a window). Only the screenshot
+  hotkey would separate them (`ScreenshotRequested_t` is sent only with
+  hooking on); not planned (main session's decision). Experiment 49 not used. The row stays
+  "narrowed: `HookScreenshots`" and is skipped until a new recording.
+- 2026-12-01: experiment 39 repeat of the Bongo Cat group (runs
+  `observe-47032`, `observe-70060`, no input): not decided again, run A
+  set none of the names run B reads. `…VERSION013` 1 and 3 stay
+  "narrowed (experiment 39)"; group BC is not repeated without a new
+  plan (red line 4: no playing to provoke stat writes), PR #86.
+- 2026-12-01: experiment 48 **match (021); 022 not run** (PR #85, loop
+  iteration 30): Baldi's Basics Classic Remastered `observe-39144`,
+  HoloCure `observe-7888`, `rebornd` signed in. `SteamUser021` position 2
+  confirmed as `GetSteamID` (experiment 48, under A1); 0x44d bytes 12..20
+  and 4..8 matched in both games too. The Thief, the Witch, the Toad, and
+  the Mushroom. was skipped (update pending), so `SteamUser022` stays a
+  candidate. The shim now answers `SteamUser021` position 2 with
+  `rebornd`'s Steam ID (ADR 0068), every other position stops. Now 166 of
+  220 (M4 alone: 156 of 205, 76 %).
 - 2026-12-01: loop iteration 31 (branch `loop/plan-31-voice-rate`):
   `SteamUser020` 12 and `SteamUser023` 12: no separating experiment. All
   26 recorded calls (Cave Crawlers 17, Outcore 7, VPet-Simulator 2) return

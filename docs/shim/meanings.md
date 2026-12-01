@@ -12238,7 +12238,10 @@ What the widening costs: a game that reaches its first screen only
 between about 30 s and 38 s after the `[S_API]` line now passes D, where
 experiment 54 would have failed it. A delay of up to 8 s in reaching the
 first screen is therefore not detected by this plan; experiment 53's
-references for the expected screens were judged at about 30 s.
+references for the expected screens were judged at about 30 s. The
+reverse also passes D now: a game whose first screen is right at about
+30 s and that shows an error, a dialog or "not responding" at about 38 s.
+Such a later change is not detected by D (C and G still check the close).
 
 **Timing, checked against `tools/shim/run.sh` and `dbwin.ps1` at plan
 time:** `run.sh` starts `dbwin.ps1 -Seconds 60 -Launch` (`CAPTURE`
@@ -12344,6 +12347,8 @@ folder, outside the repository; nothing in it is committed):
    `-Out <scratch>/055-shot-<app id>-2.png`. Nothing is judged between
    them; a screenshot that could not be taken in its time is not taken
    later (its line is then missing, and the game is not decided).
+   Screenshot 1 is taken no earlier than `t` + 28 s and no later than
+   `t` + 33 s. The result records both offsets from `t` per game.
 5. Then look at screenshot 1 alone, compare it with the expected first
    screen below and append `<app id> first-screen-1 yes` or
    `<app id> first-screen-1 no` to `<scratch>/055-screens.txt`; then

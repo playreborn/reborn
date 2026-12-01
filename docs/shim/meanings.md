@@ -6642,7 +6642,7 @@ The page lists 31 functions; 22 of them are interface accessors.
 | `BReleaseSteamPipe`, `ConnectToGlobalUser` | pipe (`int32`); `bool`, `HSteamUser` | W1 under A1 (first `rdx` wide); confirmed at 1 and 2 |
 | `ReleaseUser` | pipe, user (`int32`); void | W1 under A1; confirmed at 4 |
 | `SetLocalIPBinding` | `uint32` IP, `uint16` port; void | W1 under A1 |
-| `CreateLocalUser` | `HSteamPipe *`, `EAccountType`; `HSteamUser`; "Only used by game servers" | W3 under A1 (a wide `r8` is not an enum) |
+| `CreateLocalUser` | `HSteamPipe *`, `EAccountType`; `HSteamUser`; "Only used by game servers" | W3 under A1 (a wide `r8` is not an enum); also W2 (`HSteamPipe *` points to data, not code) |
 | `CreateSteamPipe`, `BShutdownIfAllPipesClosed`, `GetIPCCallCount` | no arguments; `HSteamPipe`, `bool`, `uint32` | W2 under A2 (the game set `rdx` to executable memory outside `steamclient64`); the first two are also confirmed at 0 and 23 (22 for 023) |
 
 The result separates nothing: every function that returns a value can
@@ -6673,6 +6673,10 @@ argument (a handle, an enum, a `uint16` port) arrives with the upper 32
 bits of its register zero (about the compiled code, not from the page).
 A2, a register the game did not set for the call does not point into
 executable memory outside `steamclient64` at the first call of every run.
+This experiment cannot detect a false A2: if a function without arguments
+such as `GetIPCCallCount` were called while `rdx` still held a stale code
+pointer into the game's `steam_api64`, W2 would match anyway; that is why
+the confirmation is stated "under A1 and A2".
 
 **Predictions** (`tools/shim/experiments/040_client_warning_hook.py`), per
 game, with `V` its version and `N` its position:
@@ -6695,8 +6699,10 @@ wording. A mismatch leaves the candidate as it is, with the mismatch noted
 here; a mismatch of only W2 leaves "narrowed: `SetWarningMessageHook` or
 `GetIPCCallCount`" (`CreateSteamPipe` and `BShutdownIfAllPipesClosed`
 already hold other positions, which also rests on the assumption that a
-function has one position); a mismatch of only W3 leaves "narrowed:
-`SetWarningMessageHook` or `CreateLocalUser`".
+function has one position); a mismatch of only W3 leaves the candidate
+as it is, with the mismatch noted here (no narrowing to `CreateLocalUser`:
+W2 already excludes it, its first argument `HSteamPipe *` points to data,
+not code).
 
 The script rejects a log given twice, maps each log to its game through
 `starts.log` (`observelog.app_of`), needs one log of each of the three

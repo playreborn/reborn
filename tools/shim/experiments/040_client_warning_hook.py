@@ -46,8 +46,12 @@ text anywhere; GetISteamUtils also a pipe handle in rdx, W1 under A1);
 BReleaseSteamPipe, ConnectToGlobalUser, ReleaseUser (a handle first) and
 SetLocalIPBinding (uint32 first) by W1 under A1; CreateSteamPipe,
 BShutdownIfAllPipesClosed and GetIPCCallCount (no arguments) by W2 under
-A2; CreateLocalUser (HSteamPipe *, EAccountType) by W3 under A1. Only
+A2; CreateLocalUser (HSteamPipe *, EAccountType) by W3 under A1, and
+also by W2 (its first argument points to data, not code). Only
 SetWarningMessageHook is left, which W1 and W2 fit (a function, or NULL).
+W2 cannot detect a false A2: a function without arguments called while rdx
+still held a stale code pointer into the game's steam_api64 would match it
+too, so a confirmation holds only under A1 and A2.
 
 Each log must be a different file recorded by run.sh in starts.log
 (observelog.app_of) for one of the three games, one log per game, all

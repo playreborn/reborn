@@ -583,7 +583,7 @@
   "STEAMSCREENSHOTS_INTERFACE_VERSION003": {
     "3": [
       "candidate",
-      "narrowed: HookScreenshots (experiment 27)"
+      "narrowed: HookScreenshots (experiment 27; no separating experiment, loop iteration 32)"
     ]
   },
   "STEAMUGC_INTERFACE_VERSION020": {

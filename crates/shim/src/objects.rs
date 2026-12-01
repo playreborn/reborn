@@ -137,15 +137,19 @@ extern "C" fn shutdown_if_all_pipes_closed(_this: *const Object) -> bool {
 /// not emulate that, the shim has no warning messages of its own, and no
 /// recording shows what a hook call would carry. The address is never
 /// read or logged. No shadow-mode entry: there is no result to compare
-/// (LOOP.md step 7). `SteamClient018` and `019` 34 are not confirmed
-/// (not in experiment 40) and stay stops. A separate function from
-/// `SteamUtils009`'s, so each position keeps its own provenance.
+/// (LOOP.md step 7). Since experiment 45 also at `SteamClient018` 34 and
+/// `SteamClient019` 34, confirmed "(experiment 45, under A1 and A2)" with
+/// the same recorded shape (one call per run, a function, never NULL so
+/// far). A separate function from `SteamUtils009`'s, so each position
+/// keeps its own provenance.
 extern "C" fn client_set_warning_message_hook(_this: *const Object, _hook: *const c_void) {}
 
-/// Position of `client_set_warning_message_hook` per version (experiment 40).
+/// Position of `client_set_warning_message_hook` per version
+/// (experiment 40 for 020, 021, 023; experiment 45 for 018 and 019).
 const WARNING_HOOK_020: usize = 34;
 const WARNING_HOOK_021: usize = 32;
 const WARNING_HOOK_023: usize = 30;
+const WARNING_HOOK_018_019: usize = 34;
 
 fn interface_or_stop(version: Option<&str>) -> *mut c_void {
     match version.and_then(interface_for) {
@@ -350,16 +354,46 @@ extern "C" fn get_user_interface_two(
     get_on_first_pipe(pipe, unsafe { text_arg(version) })
 }
 
-/// The confirmed positions of 018 and 019 (experiment 24): 0, 2, 3, 9,
+/// `SetLocalIPBinding` at `SteamClient018` 7 and `SteamClient019` 7,
+/// recorded as "`SetLocalIPBinding` (experiments 24 and 45, under A1, A2,
+/// A3 and A4)" (`meanings.md`, "`SteamClient018` and `019` warning hook
+/// and position 7"). Not a separating observation: with the hook
+/// confirmed at 34, A3 (each page function at most one position per
+/// version) takes `SetWarningMessageHook(null)` off 7, and A4 (a `uint32`
+/// result clears the upper half of `rax`) with the recorded wide `rax`
+/// rules out `GetIPCCallCount`. Recorded shape (experiments 24 and 45):
+/// one call per run, right before 3 (`CreateLocalUser`), `rdx` 0 and a
+/// small `r8` (at most 0xffff). Valve's public `ISteamClient` page
+/// (<https://partner.steamgames.com/doc/api/ISteamClient>, read again
+/// 2026-12-01): `void SetLocalIPBinding( uint32 unIP, uint16 usPort )`,
+/// "Set the local IP and Port to bind to.", so no result; the wide `rax`
+/// recorded is a leftover.
+///
+/// Reborn's choice, not a recording: the IP and port are accepted and
+/// ignored, nothing is returned or stored. Reborn does not bind sockets
+/// for the game and the shim has no game server connection to bind; no
+/// recording shows what the official client does with the values. The
+/// page's "must be set before calling CreateLocalUser" is a rule for the
+/// caller and is not checked. No shadow-mode entry: there is no result to
+/// compare (LOOP.md step 7).
+extern "C" fn set_local_ip_binding(_this: *const Object, _ip: u32, _port: u16) {}
+
+/// Position of `set_local_ip_binding` in 018 and 019 (experiment 45).
+const LOCAL_IP_BINDING_018_019: usize = 7;
+
+/// The confirmed positions of 018 and 019: from experiment 24 0, 2, 3, 9,
 /// 12, the per-interface getters 5, 6 and 26 (26 recorded only in 019,
-/// confirmed for both by the plan), and the calls at close 4, 1, 23.
-/// Positions 7, 34 and 38 stay stops (narrowed, candidate, objects).
+/// confirmed for both by the plan), and the calls at close 4, 1, 23; from
+/// experiment 45 7 (`SetLocalIPBinding`) and 34 (`SetWarningMessageHook`).
+/// Position 38 stays a stop (objects, no page function).
 fn client_two_pipes(mut table: [usize; SLOTS]) -> [usize; SLOTS] {
     table[0] = create_steam_pipe_two as *const () as usize;
     table[1] = release_steam_pipe_two as *const () as usize;
     table[2] = connect_to_global_user as *const () as usize;
     table[3] = create_local_user as *const () as usize;
     table[4] = release_user as *const () as usize;
+    table[LOCAL_IP_BINDING_018_019] = set_local_ip_binding as *const () as usize;
+    table[WARNING_HOOK_018_019] = client_set_warning_message_hook as *const () as usize;
     table[9] = get_utils_interface_two as *const () as usize;
     for position in [5, 6, 12, 26] {
         table[position] = get_user_interface_two as *const () as usize;
@@ -895,6 +929,8 @@ mod tests {
             ("SteamClient020", 34),
             ("SteamClient021", 32),
             ("SteamClient023", 30),
+            ("SteamClient018", 34),
+            ("SteamClient019", 34),
         ] {
             assert_eq!(
                 slot_of(version, position),
@@ -906,7 +942,9 @@ mod tests {
             let set: extern "C" fn(*const Object, *const c_void) =
                 unsafe { std::mem::transmute(slot_of(version, position)) };
             let client = object(version).cast::<Object>().cast_const();
-            // A function first, then NULL, as recorded (experiment 40).
+            // A function first, then NULL, as recorded (experiment 40;
+            // 018 and 019 made only the first call in experiment 45, NULL
+            // is accepted there as the page's "Passing NULL will unhook").
             set(client, hook as *const () as *const c_void);
             set(client, std::ptr::null());
         }
@@ -920,8 +958,8 @@ mod tests {
             ("SteamClient020", Some(34)),
             ("SteamClient021", Some(32)),
             ("SteamClient023", Some(30)),
-            ("SteamClient018", None),
-            ("SteamClient019", None),
+            ("SteamClient018", Some(34)),
+            ("SteamClient019", Some(34)),
             ("SteamUtils009", None),
             ("SteamUtils010", None),
         ] {
@@ -929,7 +967,13 @@ mod tests {
                 assert_ne!(slot_of(version, position), hook, "{version} {position}");
             }
         }
-        for version in ["SteamClient020", "SteamClient021", "SteamClient023"] {
+        for version in [
+            "SteamClient018",
+            "SteamClient019",
+            "SteamClient020",
+            "SteamClient021",
+            "SteamClient023",
+        ] {
             for position in 0..SLOTS {
                 assert_ne!(
                     slot_of(version, position),
@@ -950,10 +994,12 @@ mod tests {
             (4, release_user as *const () as usize),
             (5, get_user_interface_two as *const () as usize),
             (6, get_user_interface_two as *const () as usize),
+            (7, set_local_ip_binding as *const () as usize),
             (9, get_utils_interface_two as *const () as usize),
             (12, get_user_interface_two as *const () as usize),
             (23, shutdown_if_all_pipes_closed_two as *const () as usize),
             (26, get_user_interface_two as *const () as usize),
+            (34, client_set_warning_message_hook as *const () as usize),
         ];
         for version in ["SteamClient018", "SteamClient019"] {
             for (position, function) in implemented {
@@ -969,6 +1015,28 @@ mod tests {
             }
         }
         assert_ne!(object("SteamClient018"), object("SteamClient019"));
+    }
+
+    /// `SetLocalIPBinding` is only at 7 of 018 and 019 (experiment 45);
+    /// no other `SteamClient` version has it.
+    #[test]
+    fn local_ip_binding_is_only_at_018_and_019_position_7() {
+        let binding = set_local_ip_binding as *const () as usize;
+        for (version, confirmed) in [
+            ("SteamClient018", Some(7)),
+            ("SteamClient019", Some(7)),
+            ("SteamClient020", None),
+            ("SteamClient021", None),
+            ("SteamClient023", None),
+        ] {
+            for position in 0..SLOTS {
+                assert_eq!(
+                    slot_of(version, position) == binding,
+                    Some(position) == confirmed,
+                    "{version} {position}"
+                );
+            }
+        }
     }
 
     /// The whole recorded sequence of experiment 24 on both versions:
@@ -987,6 +1055,10 @@ mod tests {
                     std::mem::transmute(slot_of(version, 2));
                 let local_user: extern "C" fn(*const Object, *mut i32, i32) -> i32 =
                     std::mem::transmute(slot_of(version, 3));
+                let warning_hook: extern "C" fn(*const Object, *const c_void) =
+                    std::mem::transmute(slot_of(version, 34));
+                let ip_binding: extern "C" fn(*const Object, u32, u16) =
+                    std::mem::transmute(slot_of(version, 7));
                 let utils: extern "C" fn(*const Object, i32, *const c_char) -> *mut c_void =
                     std::mem::transmute(slot_of(version, 9));
                 let generic: extern "C" fn(*const Object, i32, i32, *const c_char) -> *mut c_void =
@@ -1003,12 +1075,19 @@ mod tests {
                 assert_eq!((p, u), (1, 1), "{version}");
                 let text = c"SteamUtils009";
                 assert_eq!(utils(client, p, text.as_ptr()), object("SteamUtils009"));
+                // 34 right after 9, with one of the game's functions
+                // (experiments 24 and 45); the hook is never called.
+                extern "C" fn hook() {}
+                warning_hook(client, hook as *const () as *const c_void);
                 assert_eq!(
                     generic(client, 0, p, text.as_ptr()),
                     object("SteamUtils009"),
                     "user 0, as recorded"
                 );
 
+                // 7 right before 3, `rdx` 0 and the recorded small `r8`
+                // (experiments 24 and 45); accepted and ignored.
+                ip_binding(client, 0, 0x1e62);
                 let mut q = 0i32;
                 let v = local_user(client, &mut q, 3);
                 assert_eq!((q, v), (2, 1), "{version}");

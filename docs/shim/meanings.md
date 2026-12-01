@@ -5567,6 +5567,21 @@ shadow. No game was run for this plan.
   complete, or an official count above 50 (only the first 50 calls of a
   position are shadowed, so such a list never completes). Outcore (29)
   and One's Own Exile (16) are within the limit.
+- **Schema lines (ADR 0062, PR #61):** right after the map, with the
+  same prefix, two more lines from protocol 0.4 on:
+
+  ```text
+  <prefix> shadow schema: 0:stat/bit 1:stat/bit … (M-1):stat/bit
+  <prefix> shadow schema summary: stats K, ascending by stat then bit: yes|no
+  ```
+
+  The first gives, for each of Reborn's indices *j*, the stat ID and bit
+  of that entry in the schema; the second the number of distinct stats
+  and whether Reborn's own (schema document) order is strictly ascending
+  by stat, then bit. Or one line `shadow schema: not logged, <why>` (no
+  positions from `rebornd`, for example a daemon below 0.4; positions
+  that do not fit the list; a list longer than 50). The `j:stat/bit`
+  pairs stay local like the map; the summary may be quoted.
 - **Never logged:** a name or a digest.
 - **The pairs stay local** (ADR 0061, "Where each part may go"). The
   official order is the open question. If it depended on the account
@@ -5958,3 +5973,85 @@ account):
 3. **A third game** with more than one achievement stat, or with
    `bits` keys out of numeric order in the document, would separate
    rules that agree on the two surveyed games.
+
+### Experiment 37 (planned 2026-12-01, before the runs; loop iteration 18b)
+
+Option 2 of the list above, as ADR 0062 decides it: the survey also logs
+each of Reborn's entries' schema stat ID and bit, so candidate order
+rules that use the schema alone can be checked against the official
+order, per game. No rule here comes from a source; each is a candidate
+to be tested (ADR 0061, "Rules for using the result"). The experiment 36
+logs have no schema lines, so the check needs new runs.
+
+**Games:** Outcore: Desktop Adventure (1275670, `…011`) and One's Own
+Exile (3086720, `…012`), as in experiment 36.
+
+**Candidate rules** (each a sort key over Reborn's entries; ties keep
+Reborn's order; a rule holds for a game when the official order equals
+Reborn's entries sorted by it):
+
+| Label | Sort key |
+| --- | --- |
+| R1 "schema document order" | Reborn's own order (control; experiment 36 says no) |
+| R2 "ascending stat, then bit" | (stat ID, bit) as numbers |
+| R3 "descending stat, then bit" | (stat ID, bit) as numbers, reversed |
+| R4 "ascending bit, then stat" | (bit, stat ID) as numbers |
+| R5 "ascending stat, then bit as text" | stat ID as a number, bit as its decimal text (`"10"` before `"2"`) |
+| R6 "stat as text, then bit as text" | both as decimal text |
+
+R5 and R6 are there because the schema keys are text in the document;
+a client that sorts them as text would give such an order.
+
+**Predictions are open** (a survey of rules). The script
+(`tools/shim/experiments/037_achievement_order_rules.py`) checks per log:
+
+- **A to C:** as experiment 36 (its functions are reused).
+- **D:** exactly one `shadow schema:` line with pairs and one `shadow
+  schema summary:` line, no `shadow schema: not logged` line, both with
+  the map's prefix and after it; the schema line has the indices 0 to
+  M-1 in order (M from the set line); the summary's K and yes/no agree
+  with the schema line; and the set reading is "order differs" or the
+  identity with full overlap (every official index maps to a Reborn
+  index), since the rules need that.
+- **E (no verdict):** for each rule, holds yes or no, and for no how many
+  of the N indices differ.
+
+**Overall:** "experiment 37: survey complete" when both games have an
+accepted log that matches A to D; otherwise "experiment 37: MISMATCH
+(survey incomplete)". Then the rules that hold in both games.
+
+**Reading, fixed before the runs:**
+
+- **One rule holds in both games:** a candidate rule. It is not used by
+  the shim or `rebornd` until its own planned experiment predicts the
+  official order of a game before that game is run (ADR 0062). The pairs
+  stay local.
+- **Several rules hold in both games:** the two games cannot separate
+  them (for example one stat with bits in numeric order). A third game
+  (option 3 above) is needed.
+- **A rule holds in one game only, or none holds:** no schema-only rule
+  of this list explains the order. Recorded as such; the account
+  question (option 1) comes next.
+
+**Conditions, input, prompts, error notices, steps, timing and stop
+rule:** as for experiment 36, with these differences:
+
+- the binaries (`rebornd`, `reborn-cli`, `reborn-shim-observe`) are built
+  from this plan's branch at the commit that sets `PLAN_COMMITTED`, so
+  `rebornd` speaks protocol 0.4 and the proxy writes the schema lines;
+- local files are named `037` instead of `036` (`rebornd-037.log`,
+  `037-<id>.png`);
+- step 8 runs `python
+  tools/shim/experiments/037_achievement_order_rules.py` with the two
+  logs as full paths, once without `--local` (that output may be quoted)
+  and, if needed for a reading, once with `--local` (that output stays
+  in the terminal).
+
+One counted run per game, one `ClientGetUserStats` per run as in
+experiment 36 (red line 8). No write of stats, achievements or
+leaderboards is asked for, and nothing is unlocked (red line 4).
+
+**What is quoted afterwards:** the script's output without `--local`:
+S, A to D, the summary lines (stats K, ascending yes/no), the per-rule
+yes/no with counts, and the overall line. Never the `i:j` or
+`j:stat/bit` pairs (ADR 0061, 0062).

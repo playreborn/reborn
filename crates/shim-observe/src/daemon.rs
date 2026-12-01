@@ -1163,7 +1163,7 @@ impl AchievementSurvey {
             .collect();
         let map = format!("shadow map: {}", pairs.join(" "));
         let mut notes = vec![set, normalised, map];
-        notes.extend(schema_notes(reborn.len(), &reborn_positions));
+        notes.extend(schema_notes(reborn.len(), reborn_positions));
         Some(notes)
     }
 }
@@ -2088,9 +2088,19 @@ mod tests {
         };
         assert_eq!(link.stats_result(1, DARK_DECEPTION, connect, WAIT), Ok(1));
         let never = || -> io::Result<_> { panic!("connected again") };
+        let reborn = link.achievements(1, DARK_DECEPTION, never, WAIT).cloned();
+        assert_from_a_0_2_daemon(reborn);
+    }
+
+    /// The scripted session announces protocol 0.2: the names are kept,
+    /// the schema positions are dropped with the version as the reason.
+    fn assert_from_a_0_2_daemon(reborn: Result<RebornAchievements, String>) {
+        let reborn = reborn.expect("a list");
+        assert_eq!(reborn.result, 1);
+        assert_eq!(reborn.names, three().names);
         assert_eq!(
-            link.achievements(1, DARK_DECEPTION, never, WAIT).cloned(),
-            Ok(three())
+            reborn.positions,
+            Err("rebornd speaks protocol 0.2, schema positions need 0.4".to_owned())
         );
     }
 
@@ -2110,10 +2120,8 @@ mod tests {
             Err("not_signed_in".to_owned())
         );
         let never = || -> io::Result<_> { panic!("connected again") };
-        assert_eq!(
-            link.achievements(1, DARK_DECEPTION, never, WAIT).cloned(),
-            Ok(three())
-        );
+        let reborn = link.achievements(1, DARK_DECEPTION, never, WAIT).cloned();
+        assert_from_a_0_2_daemon(reborn);
     }
 
     #[test]

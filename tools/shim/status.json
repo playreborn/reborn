@@ -433,6 +433,14 @@
     ]
   },
   "STEAMUSERSTATS_INTERFACE_VERSION013": {
+    "1": [
+      "candidate",
+      "narrowed: GetStat (experiment 39)"
+    ],
+    "3": [
+      "candidate",
+      "narrowed: SetStat (experiment 39)"
+    ],
     "5": [
       "candidate",
       "narrowed: GetAchievement, GetStat or a function that writes nothing at r8 (experiment 43)"

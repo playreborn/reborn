@@ -11,11 +11,9 @@ Of these, called by the M4 games: 205; confirmed: 147; open: 58.
 
 | Status | Games | Interface version | Position | Candidate |
 | --- | --- | --- | --- | --- |
-| not known | 3 | `STEAMUSERSTATS_INTERFACE_VERSION013` | 3 |  |
 | not known | 3 | `SteamClient020` | 22 |  |
 | not known | 3 | `SteamClient021` | 22 |  |
 | not known | 3 | `SteamUtils010` | 34 |  |
-| not known | 2 | `STEAMUSERSTATS_INTERFACE_VERSION013` | 1 |  |
 | not known | 2 | `SteamClient023` | 21 |  |
 | not known | 1 | `STEAMINVENTORY_INTERFACE_V003` | 2 |  |
 | not known | 1 | `STEAMREMOTESTORAGE_INTERFACE_VERSION014` | 21 |  |
@@ -38,6 +36,7 @@ Of these, called by the M4 games: 205; confirmed: 147; open: 58.
 | candidate | 6 | `SteamUser023` | 1 | BLoggedOn, another no-argument bool or GetHSteamUser |
 | candidate | 4 | `SteamInput001` | 2 | narrowed: a RunFrame-like per-frame call (experiment 16) |
 | candidate | 3 | `STEAMUSERSTATS_INTERFACE_VERSION012` | 10 | narrowed: StoreStats or ResetAllStats (experiment 13) |
+| candidate | 3 | `STEAMUSERSTATS_INTERFACE_VERSION013` | 3 | narrowed: SetStat (experiment 39) |
 | candidate | 3 | `STEAMUSERSTATS_INTERFACE_VERSION013` | 5 | narrowed: GetAchievement, GetStat or a function that writes nothing at r8 (experiment 43) |
 | candidate | 3 | `SteamInput006` | 6 | GetConnectedControllers |
 | candidate | 3 | `SteamUser021` | 2 | GetSteamID |
@@ -46,6 +45,7 @@ Of these, called by the M4 games: 205; confirmed: 147; open: 58.
 | candidate | 2 | `STEAMREMOTESTORAGE_INTERFACE_VERSION016` | 13 | a function taking only a file name (FileExists, FilePersisted, FileForget, FileDelete, GetFileSize and others) |
 | candidate | 2 | `STEAMSCREENSHOTS_INTERFACE_VERSION003` | 3 | narrowed: HookScreenshots (experiment 27) |
 | candidate | 2 | `STEAMUSERSTATS_INTERFACE_VERSION012` | 6 | narrowed: GetAchievement or a function that writes nothing at r8 (experiment 43) |
+| candidate | 2 | `STEAMUSERSTATS_INTERFACE_VERSION013` | 1 | narrowed: GetStat (experiment 39) |
 | candidate | 2 | `STEAMUSERSTATS_INTERFACE_VERSION013` | 37 | narrowed: RequestGlobalStats, RequestGlobalAchievementPercentages or AttachLeaderboardUGC (recorded call results; no experiment yet) |
 | candidate | 2 | `SteamUser020` | 12 | narrowed: GetVoiceOptimalSampleRate (experiment 18) |
 | candidate | 1 | `STEAMAPPS_INTERFACE_VERSION008` | 6 | BIsSubscribedApp or BIsAppInstalled |

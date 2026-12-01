@@ -29,6 +29,20 @@ first, so the maintainer can read a day's work quickly and stop anything.
   Cartapli). C6 can only change after normal play by the maintainer (the
   agent never unlocks achievements). Still 157 of 220 (M4 alone: 147 of
   205, 72 %).
+- 2026-12-01: experiment 39 (PR #74): not decided. Pixel Puzzles matched
+  (a value set at `STEAMUSERSTATS_INTERFACE_VERSION013` 3 in run A read
+  back at 1 in run B); Bongo Cat not decided (run A set none of the names
+  run B read). As the plan fixed: 1 narrowed `GetStat`, 3 narrowed
+  `SetStat` (experiment 39), not confirmed. Pixel Puzzles hung on close
+  in both runs (force-ended, ADR 0060); Bongo Cat sets its stat names
+  only sometimes.
+- 2026-12-01: loop iteration 20 plan (PR #74, planned, not run):
+  `STEAMUSERSTATS_INTERFACE_VERSION013` 1 candidate `GetStat(int32)`, 3
+  candidate `SetStat(int32)`; experiment 39 checks that a value set at 3
+  in a fresh run A is read back at 1 in a fresh run B of the same game
+  (Pixel Puzzles A, Bongo Cat A, Pixel Puzzles B, Bongo Cat B; one new
+  READS entry, the bytes at `r8` after 1). After review: the 2026-11-23
+  runs predate the account check and are not used.
 - 2026-12-01: experiment 41 matched (PR #73, loop iteration 22):
   `STEAMAPPS_INTERFACE_VERSION008` 4 confirmed as `GetCurrentGameLanguage`
   (Fallout Shelter, Linsips; under A1 and A3). The shim answers it with

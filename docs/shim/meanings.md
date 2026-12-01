@@ -7496,3 +7496,83 @@ yes/no, match / not decided / MISMATCH), with what a C6 match implies
 (at least one locked and one unlocked achievement, see above). Never a
 byte at `r8`, an unlock flag or how many are set, a stat value, an
 address or a register value.
+
+**Result of experiment 43: not decided** (agent runs by the main session
+on 2026-12-01 after the plan time 03:45:13, proxy built from the plan
+branch at 755db51; logs recorded by `run.sh` with its default wait, in
+the plan's order: `observe-71196` Cartapli : Fold Quest A at 03:56,
+`observe-70744` One's Own Exile A at 03:59, `observe-54624` Fallout
+Shelter at 04:02, `observe-12384` Cartapli B at 04:05, `observe-56064`
+One's Own Exile B at about 04:08; `run.sh`'s account check ran before
+each start; no `rebornd` needed; all five loaded the proxy and closed
+normally; no input). Checked by the script
+(`043_achievement_flag_reads.py`, the five logs):
+
+```text
+observe-71196.log (Cartapli : Fold Quest) C0: at most 19 logged calls of one STEAMUSERSTATS position -> match
+observe-71196.log (Cartapli : Fold Quest) C1: 19 of 19 calls of 013 #5 with a name, an output address and result 0 or 1; 12 of 12 returning 1 with 16 bytes after -> match
+observe-71196.log (Cartapli : Fold Quest) C2: 1 STEAMUSERSTATS calls before the first, 0 of another position; 12 calls returning 1 -> match
+observe-71196.log (Cartapli : Fold Quest) C3: byte 0 is 0 or 1 after 12 of 12 calls returning 1 -> match
+observe-71196.log (Cartapli : Fold Quest) C6 (this run): a 0 and later a 1 at the same address: no
+observe-71196.log (Cartapli : Fold Quest) C7: 19 calls with a small non-zero r9 (no pointer) -> match
+observe-12384.log (Cartapli : Fold Quest) C0: at most 19 logged calls of one STEAMUSERSTATS position -> match
+observe-12384.log (Cartapli : Fold Quest) C1: 19 of 19 calls of 013 #5 with a name, an output address and result 0 or 1; 12 of 12 returning 1 with 16 bytes after -> match
+observe-12384.log (Cartapli : Fold Quest) C2: 1 STEAMUSERSTATS calls before the first, 0 of another position; 12 calls returning 1 -> match
+observe-12384.log (Cartapli : Fold Quest) C3: byte 0 is 0 or 1 after 12 of 12 calls returning 1 -> match
+observe-12384.log (Cartapli : Fold Quest) C6 (this run): a 0 and later a 1 at the same address: no
+observe-12384.log (Cartapli : Fold Quest) C7: 19 calls with a small non-zero r9 (no pointer) -> match
+Cartapli : Fold Quest runs A and B C0: starts differ: yes, other starts between: 0 -> match
+Cartapli : Fold Quest runs A and B C5: 12 linked names, byte 0 differs between the runs for 0, bytes 1..3 differ (byte 0 equal) for 0 -> not decided
+Cartapli : Fold Quest runs A and B C6: not decided
+observe-70744.log (One's Own Exile) C0: at most 16 logged calls of one STEAMUSERSTATS position -> match
+observe-70744.log (One's Own Exile) C1: 16 of 16 calls of 012 #6 with a name, an output address and result 0 or 1; 16 of 16 returning 1 with 16 bytes after -> match
+observe-70744.log (One's Own Exile) C2: 3 STEAMUSERSTATS calls before the first, 0 of another position; 16 calls returning 1 -> match
+observe-70744.log (One's Own Exile) C3: byte 0 is 0 or 1 after 16 of 16 calls returning 1 -> match
+observe-70744.log (One's Own Exile) C6 (this run): a 0 and later a 1 at the same address: no
+observe-56064.log (One's Own Exile) C0: at most 16 logged calls of one STEAMUSERSTATS position -> match
+observe-56064.log (One's Own Exile) C1: 16 of 16 calls of 012 #6 with a name, an output address and result 0 or 1; 16 of 16 returning 1 with 16 bytes after -> match
+observe-56064.log (One's Own Exile) C2: 3 STEAMUSERSTATS calls before the first, 0 of another position; 16 calls returning 1 -> match
+observe-56064.log (One's Own Exile) C3: byte 0 is 0 or 1 after 16 of 16 calls returning 1 -> match
+observe-56064.log (One's Own Exile) C6 (this run): a 0 and later a 1 at the same address: no
+One's Own Exile runs A and B C0: starts differ: yes, other starts between: 0 -> match
+One's Own Exile runs A and B C5: 16 linked names, byte 0 differs between the runs for 0, bytes 1..3 differ (byte 0 equal) for 16 -> match
+One's Own Exile runs A and B C6: not decided
+observe-54624.log (Fallout Shelter) C0: at most 35 logged calls of one STEAMUSERSTATS position -> match
+observe-54624.log (Fallout Shelter) C1: 35 calls of 012 #6, 27 with a name, 35 with an output address and result 0 or 1 -> match
+observe-54624.log (Fallout Shelter) C7: 27 calls with a small non-zero r9 (no pointer) -> match
+STEAMUSERSTATS_INTERFACE_VERSION013 position 5: not decided
+STEAMUSERSTATS_INTERFACE_VERSION012 position 6: not decided
+experiment 43: not decided
+```
+
+**Reading, as fixed beforehand.** Nothing is a MISMATCH: C0 to C3 and C7
+matched in every log they apply to, C0 also for both pairs of runs. C6
+is not decided in either game, so neither position is confirmed. By the
+plan's rule for an undecided C6:
+
+- **`STEAMUSERSTATS_INTERFACE_VERSION012` 6** (One's Own Exile, Fallout
+  Shelter): C5 matched for One's Own Exile (bytes 1..3 differed between
+  the runs for 16 linked names, byte 0 equal), which rules out `GetStat`
+  (`int32`, `float`) under A7. The position becomes "narrowed:
+  GetAchievement or a function that writes nothing at r8 (experiment
+  43)": `GetAchievement`, or among the functions taking a name first,
+  `SetAchievement`, `ClearAchievement`, `GetAchievementIcon`, `SetStat`
+  (`float`), `UpdateAvgRateStat` and `FindLeaderboard`.
+- **`STEAMUSERSTATS_INTERFACE_VERSION013` 5** (Cartapli : Fold Quest): C5
+  is not decided as well (bytes 1..3 equal for all 12 linked names), so
+  `GetStat` stays in that list: "narrowed: GetAchievement, GetStat or a
+  function that writes nothing at r8 (experiment 43)".
+- For both positions, as the table above fixes:
+  `GetAchievementAndUnlockTime` is ruled out by C7 (Cartapli for 013,
+  Fallout Shelter for 012); the global readers (`GetGlobalStat`,
+  `GetGlobalStatHistory`, `GetAchievementAchievedPercent`) by C2 under
+  A11; `GetMostAchievedAchievementInfo` and
+  `GetNextMostAchievedAchievementInfo` by C1 and C2.
+
+Nothing is confirmed, and no status says `GetAchievement` alone. Since
+C6 did not match, nothing about the test account's achievements follows
+from this output. C6 can only match once the test account has an
+achievement unlocked that comes after a locked one in the game's order;
+the agent never unlocks achievements (red line 4), so this changes only
+if the maintainer plays one of these games normally. A later pair of
+runs could then decide C6, as the plan says.

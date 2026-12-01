@@ -13,6 +13,15 @@ first, so the maintainer can read a day's work quickly and stop anything.
 
 ## Log
 
+- 2026-12-01: experiment 43 **not decided** (PR #78, loop iteration
+  24): no MISMATCH, C6 not decided in Cartapli and One's Own Exile, so
+  nothing confirmed. `STEAMUSERSTATS_INTERFACE_VERSION012` 6 narrowed to
+  `GetAchievement` or a function that writes nothing at r8 (C5 matched
+  in One's Own Exile, `GetStat` ruled out); `…VERSION013` 5 narrowed to
+  `GetAchievement`, `GetStat` or such a function (C5 not decided in
+  Cartapli). C6 can only change after normal play by the maintainer (the
+  agent never unlocks achievements). Still 157 of 220 (M4 alone: 147 of
+  205, 72 %).
 - 2026-12-01: experiment 41 matched (PR #73, loop iteration 22):
   `STEAMAPPS_INTERFACE_VERSION008` 4 confirmed as `GetCurrentGameLanguage`
   (Fallout Shelter, Linsips; under A1 and A3). The shim answers it with

@@ -6599,3 +6599,237 @@ is unset. The plans' predictions are unchanged; a later cutoff only
 rejects more logs. The `reborn_dev` prefix in `check_account.py` stays:
 it names the kind of account (a secondary test account, AGENTS.md
 section 6), not a person; decided by the agent under ADR 0060.
+
+## `…VERSION013` 5 and `…VERSION012` 6: what the call writes (loop iteration 24)
+
+Two candidate rows of `gaps.md` (2026-12-01):
+`STEAMUSERSTATS_INTERFACE_VERSION013` position 5 (three games) and
+`STEAMUSERSTATS_INTERFACE_VERSION012` position 6 (two games), both with
+the candidate of loop iteration 7 ("UserStats: reading a value by name"):
+`GetAchievement`, `GetStat`, `GetGlobalStat` or
+`GetAchievementAchievedPercent` (or a name-only write). That note ends
+with "telling them apart needs the bytes written at `r8`". This plan adds
+that read. It does not touch `…VERSION013` 1 and 3 (experiment 39, pull
+request #74).
+
+### What is recorded
+
+Logs of `games.json` and the further `run.sh` runs of the same games
+(`starts.log`). Names below are public achievement or stat API names of
+the games (as in experiment 32); no value of the test account is given.
+
+- **`…VERSION013` 5, Cartapli : Fold Quest (4314560)**, three runs
+  (2026-11-22): 19 calls within about 4 ms at about 1.2 s, each with a
+  different name as text in `rdx` (`CLEAR_TUTORIAL_ACHIEVEMENT`,
+  `DECKED_OUT_ACHIEVEMENT`, ...), the same stack address in `r8` (non-zero
+  upper 32 bits), `r9` the length of the name plus one; 12 results 1, 7
+  results 0, the same names each time. The only `STEAMUSERSTATS` call
+  before them is 013 15 (confirmed `RequestUserStats`); no other call
+  gets these names.
+- **`…VERSION013` 5, Bongo Cat (3419430)**: once with `PET_1`, result 1,
+  directly followed by 013 8 with `PET_1` and two stack addresses in `r8`
+  and `r9`. 013 37 (narrowed: `RequestGlobalStats`,
+  `RequestGlobalAchievementPercentages` or `AttachLeaderboardUGC`) comes
+  before it.
+- **`…VERSION013` 5, Pixel Puzzles Ultimate Jigsaw Puzzles (351030)**: 13
+  calls at about 9 to 11 s with names like
+  `complete_pack_51_puzzle_2`, 7 results 1; `r8` is the same address that
+  013 1 gets for its stat names between them.
+- **`…VERSION012` 6, One's Own Exile (3086720)**, six runs: 16 calls at
+  about 65 ms, after 012 0 (`RequestCurrentStats`) and 14
+  (`GetNumAchievements`, result 16), each directly after a call of 012 15
+  (`GetAchievementName`) with index 0 to 15. In a run before the
+  achievement-name shadow (`observe-56900`, 2026-11-22), whose log still
+  shows 15's result text, every one of the 16 names at 6 is the text 15
+  had just returned for that index (`Adornments` and so on). `r8` is the
+  same stack address in all 16 calls; `r9` is a heap address. Results:
+  all 1, except in `observe-50000` (experiment 37, the official client
+  signed in to another account), where all 16 were 0.
+- **`…VERSION012` 6, Fallout Shelter (588430)**, four runs: 35 calls at
+  about 0.4 s, all result 0, 27 with a stat-like name as text
+  (`TotalNumberOfRoomsRushed` and so on), `r9` the length of the name
+  plus one in those 27 calls and an address in the other 8. Each named
+  call is directly followed by 012 2 with the same name, result 1.
+
+### Candidates (page read 2026-12-01)
+
+Page: <https://partner.steamgames.com/doc/api/ISteamUserStats>, read once
+for this iteration. Its functions: `AttachLeaderboardUGC`,
+`ClearAchievement`, `DownloadLeaderboardEntries`,
+`DownloadLeaderboardEntriesForUsers`, `FindLeaderboard`,
+`FindOrCreateLeaderboard`, `GetAchievement`,
+`GetAchievementAchievedPercent`, `GetAchievementAndUnlockTime`,
+`GetAchievementDisplayAttribute`, `GetAchievementIcon`,
+`GetAchievementName`, `GetDownloadedLeaderboardEntry`, `GetGlobalStat`
+(`int64`, `double`), `GetGlobalStatHistory` (`int64`, `double`),
+`GetLeaderboardDisplayType`, `GetLeaderboardEntryCount`,
+`GetLeaderboardName`, `GetLeaderboardSortMethod`,
+`GetMostAchievedAchievementInfo`, `GetNextMostAchievedAchievementInfo`,
+`GetNumAchievements`, `GetNumberOfCurrentPlayers`, `GetStat` (`int32`,
+`float`), `GetTrophySpaceRequiredBeforeInstall`, `GetUserAchievement`,
+`GetUserAchievementAndUnlockTime`, `GetUserStat` (`int32`, `float`),
+`GetUserStatsData`, `IndicateAchievementProgress`, `RequestCurrentStats`,
+`RequestGlobalAchievementPercentages`, `RequestGlobalStats`,
+`RequestUserStats`, `ResetAllStats`, `SetAchievement`, `SetStat`
+(`int32`, `float`), `SetUserStatsData`, `StoreStats`,
+`UpdateAvgRateStat`, `UploadLeaderboardScore`. Quotes used here:
+
+- `GetAchievement( const char *pchName, bool *pbAchieved )`: "Returns the
+  unlock status of the achievement." and "If the call is successful then
+  the unlock status is returned via the pbAchieved parameter."
+- `GetStat( const char *pchName, int32 *pData )` and
+  `GetStat( const char *pchName, float *pData )`: "The variable to return
+  the stat value into."
+- `GetGlobalStat`: "You must have called RequestGlobalStats and it needs
+  to return successfully via its callback prior to calling this." (the
+  same for `GetGlobalStatHistory`); `GetAchievementAchievedPercent`:
+  "Returns true upon success; otherwise false if
+  RequestGlobalAchievementPercentages has not been called"; the same
+  request is needed before `GetMostAchievedAchievementInfo`, which
+  "Returns -1 if RequestGlobalAchievementPercentages has not been
+  called".
+- `GetAchievementAndUnlockTime( const char *pchName, bool *pbAchieved,
+  uint32 *punUnlockTime )`: the same flag as its second argument, an
+  unlock time at its third.
+
+Both positions have the same recorded shape (a name in `rdx`, an address
+in `r8`, result 0 or 1), so one table serves both. C0 to C7 are the
+checks of experiment 43 below.
+
+| Functions (page) | Ruled out by (experiment 43) |
+| --- | --- |
+| `GetAchievement( const char *pchName, bool *pbAchieved )` | fits (C1 to C7) |
+| `GetAchievementAndUnlockTime` | C7: a non-zero `r9` below 0x10000 is no pointer (A3); Cartapli for 013, Fallout Shelter for 012 |
+| `GetStat` (`int32`, `float`) | C5: bytes 1..3 at `r8` differ between two runs for a name whose stat could not change in between (A7); a stored `int32` or `float` would be the same four bytes in both runs |
+| `GetGlobalStat` (both), `GetGlobalStatHistory` (both), `GetAchievementAchievedPercent` | C2: result 1 although no `STEAMUSERSTATS` call before the first call of the position can have been `RequestGlobalStats` or `RequestGlobalAchievementPercentages` (all are confirmed other functions); the page requires that request first |
+| `GetMostAchievedAchievementInfo`, `GetNextMostAchievedAchievementInfo` | C1: `r8` (the first's `uint32` buffer length) and `rdx` (the second's `int` iterator) have non-zero upper 32 bits (A1); and C2 (the same request) |
+| every other function on the page; none writes at the address in `r8` (`ClearAchievement`, `SetAchievement`, `GetAchievementIcon`, `SetStat` (both), `UpdateAvgRateStat`, `IndicateAchievementProgress`, `GetAchievementDisplayAttribute`, `GetUserAchievement`, `GetUserAchievementAndUnlockTime`, `GetUserStat` (both), `DownloadLeaderboardEntriesForUsers` take a value there or only read there; the rest take no argument there or a number) | C6: a 0 and later a 1 at the same address, with no other call between that got it, so a call of this position wrote the 1 (A10) |
+
+### Experiment 43 (planned 2026-12-01, before the runs; loop iteration 24)
+
+**Idea:** `GetAchievement` writes one byte, the unlock flag, 0 or 1, at
+`r8` and leaves the next bytes alone; `GetStat` writes a four-byte value
+that stays the same from one run to the next while the game does not set
+it; the global readers fail without their request. Reading the 16 bytes
+at `r8` after each call, in two runs of the same game, separates them.
+Nothing on the account is changed; the games only start and close as
+`run.sh` runs them (red line 4).
+
+**Needs READS** (`crates/shim-observe`, ADR 0043 and 0053), added on this
+plan's branch, two entries:
+
+- `("STEAMUSERSTATS_INTERFACE_VERSION012", 6, Read::OutputBytes("r8"))`;
+- `("STEAMUSERSTATS_INTERFACE_VERSION013", 5, Read::OutputBytes("r8"))`:
+  the first 16 bytes at the address in `r8` after the call returns.
+
+Why no candidate can hand back a ticket, a token, a password or an
+account identifier: the candidates write the unlock flag of one of the
+game's achievements (`GetAchievement`; `GetAchievementAndUnlockTime`
+also an unlock time, elsewhere), the value of a game stat (`GetStat`), a
+global total or history (`GetGlobalStat`, `GetGlobalStatHistory`) or a
+percentage (`GetAchievementAchievedPercent`); the rest of the 16 bytes
+is the game's own memory, as for `…VERSION011` 6 (ADR 0043, experiment
+2). The raw logs stay local; the script prints only counts, yes/no and
+match, not decided or MISMATCH, never a byte, a name or an address. An
+unlock flag is account data: `docs/shim/` quotes none, not even how many
+are set.
+
+**Games and runs** (all in `games.json`, recorded before, no input
+needed; the calls come in the first 0.1 to 1.3 s):
+
+- Cartapli : Fold Quest (4314560), 013 position 5: two runs, A and B.
+- One's Own Exile (3086720), 012 position 6: two runs, A and B.
+- Fallout Shelter (588430), 012 position 6: one run (only C0, C1 and
+  C7; its calls return 0, so it shows no flag).
+
+Order: Cartapli A, One's Own Exile A, Fallout Shelter, Cartapli B, One's
+Own Exile B (`run.sh` keeps at least 1 minute between starts, and its
+account check, `check_account.py`, runs before each). Runs A and B of a
+game must be consecutive starts of that game in `starts.log`. Bongo Cat
+is not run (013 37 comes first, so C2 cannot hold), nor Pixel Puzzles
+(013 1 gets the same address between the calls; at most three games).
+
+**Assumptions:**
+
+- A1: a `bool`, an enum or an 8- to 32-bit argument arrives with the
+  upper 32 bits of its register zero (experiments 23, 24, 31, 32).
+- A3: a pointer a function writes through is NULL or an address of at
+  least 0x10000 (experiment 34).
+- A7: between two consecutive `run.sh` starts of a game, the account's
+  stats and achievements change only through calls that game makes in
+  those runs, and only through a call that gets the stat's or
+  achievement's name as text; a position with fewer than 50 logged calls
+  had all its calls logged (`LOG_FIRST` in `proxy.rs`).
+- A10: game code does not write the value 1 into the byte at the address
+  it passes in `r8` between calls of the position (a caller may clear an
+  output variable before a call, not set it); another call writes there
+  only if it got that address in `rdx`, `r8` or `r9`.
+
+**Predictions** (`tools/shim/experiments/043_achievement_flag_reads.py`;
+P is the game's position, CA Cartapli, OE One's Own Exile, FS Fallout
+Shelter):
+
+- C0 (every log): every position of every `STEAMUSERSTATS` interface has
+  fewer than 50 logged calls. For runs A and B of a game: different start
+  times and no other start of that game between them.
+- C1 (CA, OE): P is called; every call has a text at `rdx` and an `rdx`
+  with non-zero upper 32 bits, no text at `r8`, an `r8` of at least
+  0x10000 with non-zero upper 32 bits, and returns 0 or 1; every call
+  returning 1 has an `after r8` line with 16 bytes. (FS): P is called; at
+  least one call has a text at `rdx`; every call has no text at `r8`, an
+  `r8` as above, and returns 0 or 1.
+- C2 (CA, OE): every `STEAMUSERSTATS` call before the first call of P is
+  013 15 (CA), or 012 0, 14 or 15 (OE); at least one call of P returns 1.
+- C3 (CA, OE): byte 0 after every call of P returning 1 is 0 or 1.
+- C5 (CA, OE; runs A and B): a linked name is a name given to P in both
+  runs and to no other logged call in either, whose first call of P
+  returns 1 in both runs with 16 bytes after. At least one linked name;
+  byte 0 equal in both runs for every linked name (else MISMATCH);
+  **match** when, for at least one linked name, bytes 1..3 differ between
+  the runs, **not decided** when they are equal for all.
+- C6 (CA, OE; either run): **match** when, at one address in `r8`, a call
+  of P returning 1 left byte 0 = 0 and a later call returning 1 left
+  byte 0 = 1, with no call of another position or interface between them
+  that got that address in `rdx`, `r8` or `r9`; else **not decided**.
+- C7 (CA, FS): at least one call of P with 0 < `r9` < 0x10000.
+
+Each log must be a different file recorded by `run.sh` in `starts.log`
+for one of the three games, two logs each for CA and OE, one for FS.
+Freshness (LOOP.md step 4): a log whose start is earlier than
+`PLAN_COMMITTED` (the local committer time of the commit with the final
+plan text, set in a follow-up commit after the review) is rejected;
+while it is `None`, every log is. `--self-check` runs made-up logs and a
+made-up `starts.log` in a temporary folder through every check and
+through the log checks (the unset plan time, a log given twice, a log of
+another game, a log started before the plan time, a missing game,
+another start between runs A and B), each with its exact message line.
+
+**Plan time:** not set yet (`PLAN_COMMITTED = None`).
+
+**Reading, fixed now:**
+
+- Every check of an interface's games matches: that position is
+  confirmed `GetAchievement( const char *, bool * )` (under A1, A3, A7
+  and A10): 013 5 by Cartapli, 012 6 by One's Own Exile and Fallout
+  Shelter.
+- Nothing is a MISMATCH but C5 is not decided: the position becomes
+  "narrowed: GetAchievement or GetStat (experiment 43)" (if C6 matched).
+- Nothing is a MISMATCH but C6 is not decided (for example when none of
+  the game's achievements that the test account has unlocked comes after
+  a locked one in the game's order): the position becomes "narrowed:
+  GetAchievement or a function that writes nothing at r8 (experiment
+  43)"; among those taking a name first, `SetAchievement`,
+  `ClearAchievement`, `GetAchievementIcon`, `SetStat` (`float`) and
+  `UpdateAvgRateStat` remain. If C5 is not decided either, `GetStat`
+  stays in that list too. A later pair of runs, after the test account
+  has unlocked an achievement by normal play, can decide C6.
+- C0 fails (a start between, too many calls): that game says nothing; it
+  may be repeated with a new pair of runs.
+- Any other MISMATCH: no status changes; the result is recorded with the
+  checks that failed. A C3 MISMATCH (byte 0 neither 0 nor 1 after a call
+  returning 1, with C1 matching) rules out `GetAchievement` for that
+  position.
+
+**What may be quoted** (ADR 0043, 0063): the script's output (counts,
+yes/no, match / not decided / MISMATCH). Never a byte at `r8`, an unlock
+flag or how many are set, a stat value, an address or a register value.

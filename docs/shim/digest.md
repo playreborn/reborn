@@ -20,7 +20,7 @@ first, so the maintainer can read a day's work quickly and stop anything.
 
 ## Log
 
-- 2026-12-01: second round for The Thief (PR #?, branch
+- 2026-12-01: second round for The Thief (PR #101, branch
   `loop/round2-thief`; addendum committed 11:05:37, before the runs).
   Experiment 51: match, `SteamUtils010` 18 confirmed as
   `BOverlayNeedsPresent` (under A1 to A4), 10 and 26 narrowed, 17 loses

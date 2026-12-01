@@ -56,9 +56,10 @@ pub(crate) fn decrypt(data: &[u8], key: &DepotKey) -> Result<Vec<u8>, CryptoErro
         return Err(CryptoError::TooShort);
     }
     let (encrypted_iv, body) = data.split_at(IV_LEN);
-    let mut iv = [0u8; IV_LEN];
+    // The IV block is decrypted in place, starting from the encrypted bytes.
+    let mut iv: [u8; IV_LEN] = encrypted_iv.try_into().map_err(|_| CryptoError::TooShort)?;
     ecb::Decryptor::<Aes256>::new(key.as_bytes().into())
-        .decrypt_padded_b2b::<NoPadding>(encrypted_iv, &mut iv)
+        .decrypt_padded::<NoPadding>(&mut iv)
         .map_err(|_| CryptoError::BadPadding)?;
     cbc::Decryptor::<Aes256>::new(key.as_bytes().into(), &iv.into())
         .decrypt_padded_vec::<Pkcs7>(body)

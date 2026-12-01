@@ -57,8 +57,15 @@
 //! digest the proxy sent. Only `matches` goes back; the name and both
 //! digests stay in memory and are never logged.
 //!
-//! Whether an app is owned, the stats and the persona name are account
-//! data: they are never logged.
+//! `CompareSteamId { sha256 }` (ADR 0063) is answered the same way, only
+//! on a shadow session: whether the SHA-256 of the account's Steam ID of
+//! the current Valve session (`reborn_cm::Session::steam_id`, its 8 bytes
+//! in little-endian order) is the digest the proxy sent for 8 bytes the
+//! official client handed the game. No request is sent to Valve and
+//! nothing waits: the Valve session has the ID since logon.
+//!
+//! Whether an app is owned, the stats, the persona name and the Steam ID
+//! are account data: they are never logged.
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -126,6 +133,10 @@ pub trait ShimHost: Send + Sync + 'static {
     /// The account's persona name from the current Valve session (ADR
     /// 0056), or why there is none. Never asks Valve for it.
     fn persona_name(&self) -> impl Future<Output = Result<PersonaName, UnavailableReason>> + Send;
+    /// The account's Steam ID from the current Valve session (ADR 0063),
+    /// or why there is none. Never asks Valve and never waits for a
+    /// sign-in.
+    fn steam_id(&self) -> impl Future<Output = Result<u64, UnavailableReason>> + Send;
 }
 
 /// What the run may learn about ownership (ADR 0055, "What is cached"):
@@ -468,6 +479,18 @@ async fn answer<H: ShimHost, B: StatsBackend>(
             info!(pid = ?connection.pid, "shim persona name comparison refused");
             not_allowed
         }
+        Request::CompareSteamId { sha256 } => {
+            // Only a shadow session that still lasts (ADR 0063).
+            match (connection.pid, connection.shadow) {
+                (Some(pid), Some(token)) if connection.run(host).is_some_and(|run| run.shadow) => {
+                    steam_id_answer(host, pid, token, &sha256).await
+                }
+                _ => {
+                    info!(pid = ?connection.pid, "shim Steam ID comparison refused");
+                    not_allowed
+                }
+            }
+        }
     };
     reply_line(message.id, response, stats)
 }
@@ -653,16 +676,58 @@ async fn persona_line<H: ShimHost>(host: &H, ask: PersonaAsk) -> Option<String> 
 
 /// Whether `sha256` is the SHA-256 of the name's UTF-8 bytes.
 fn name_matches(name: &PersonaName, sha256: &NameDigest) -> bool {
+    sha256_hex(name.as_str().as_bytes()) == sha256.as_hex()
+}
+
+/// The answer to `CompareSteamId` (ADR 0063) on the shadow session of
+/// process `pid` with claim `token`: the Steam ID of the current Valve
+/// session compared with the digest. The session is checked again after
+/// the lookup, as for the persona name. Neither the ID, the digests nor
+/// the result is logged.
+async fn steam_id_answer<H: ShimHost>(
+    host: &H,
+    pid: u32,
+    token: u64,
+    sha256: &NameDigest,
+) -> Response {
+    let steam_id = host.steam_id().await;
+    let still_open = host.shadows().get(pid, token).is_some();
+    let response = match steam_id {
+        _ if !still_open => Response::Unavailable {
+            reason: UnavailableReason::NotAllowed,
+        },
+        Ok(steam_id) => Response::SteamIdCompared {
+            matches: steam_id_matches(steam_id, sha256),
+        },
+        Err(reason) => Response::Unavailable { reason },
+    };
+    match &response {
+        Response::Unavailable { reason } => {
+            info!(pid, ?reason, "shim Steam ID comparison refused");
+        }
+        _ => debug!(pid, "shim Steam ID compared"),
+    }
+    response
+}
+
+/// Whether `sha256` is the SHA-256 of the Steam ID's 8 bytes in
+/// little-endian order, the order the proxy finds them in on x64 if they
+/// are the ID (an assumption of ADR 0063: a different layout gives a
+/// mismatch, never a false match).
+fn steam_id_matches(steam_id: u64, sha256: &NameDigest) -> bool {
+    sha256_hex(&steam_id.to_le_bytes()) == sha256.as_hex()
+}
+
+/// SHA-256 as 64 lowercase hex digits; only compared, never logged.
+fn sha256_hex(bytes: &[u8]) -> String {
     use sha2::{Digest, Sha256};
     use std::fmt::Write as _;
-    let digest = Sha256::digest(name.as_str().as_bytes()).iter().fold(
-        String::with_capacity(64),
-        |mut hex, byte| {
+    Sha256::digest(bytes)
+        .iter()
+        .fold(String::with_capacity(64), |mut hex, byte| {
             let _ = write!(hex, "{byte:02x}");
             hex
-        },
-    );
-    digest == sha256.as_hex()
+        })
 }
 
 /// The answer to `AppOwnership { app_id }` for the connection's run
@@ -747,6 +812,8 @@ mod tests {
         persona_gate: Option<Arc<tokio::sync::Semaphore>>,
         /// Whether the Valve session ends during a persona name lookup.
         logoff_while_waiting: bool,
+        /// Whether the Valve session ends during a Steam ID lookup.
+        logoff_during_steam_id: bool,
     }
 
     /// The fake account's owned apps, for shadow registrations.
@@ -780,6 +847,7 @@ mod tests {
                 persona: Some(PERSONA),
                 persona_gate: None,
                 logoff_while_waiting: false,
+                logoff_during_steam_id: false,
             }
         }
 
@@ -854,6 +922,16 @@ mod tests {
             self.persona
                 .map(|name| PersonaName::new(name.to_owned()))
                 .ok_or(UnavailableReason::NotReceived)
+        }
+
+        async fn steam_id(&self) -> Result<u64, UnavailableReason> {
+            if self.logoff_during_steam_id {
+                self.shadows.stop_all();
+            }
+            if !self.signed_in {
+                return Err(UnavailableReason::NotSignedIn);
+            }
+            Ok(STEAM_ID)
         }
     }
 
@@ -2345,5 +2423,122 @@ mod tests {
                 .await
                 .is_ok()
         );
+    }
+
+    // Steam ID comparison (ADR 0063).
+
+    fn compare_steam_id(sha256: &str) -> String {
+        line(
+            9,
+            Request::CompareSteamId {
+                sha256: NameDigest::from_hex(sha256).unwrap_or_else(|| panic!("no digest")),
+            },
+        )
+    }
+
+    fn steam_id_compared(matches: bool) -> Option<DaemonMessage> {
+        response(9, Response::SteamIdCompared { matches })
+    }
+
+    /// SHA-256 hex of `bytes`, as the proxy sends it.
+    fn digest_of(bytes: &[u8]) -> String {
+        use sha2::{Digest, Sha256};
+        Sha256::digest(bytes)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn a_shadow_session_compares_the_steam_id_and_logs_nothing_of_it() {
+        let runs = Runs::new();
+        let same = digest_of(&STEAM_ID.to_le_bytes());
+        // The same ID in the other byte order, and the account part alone,
+        // are not the ID.
+        let swapped = digest_of(&STEAM_ID.to_be_bytes());
+        let account = digest_of(&(STEAM_ID as u32).to_le_bytes());
+        let log = logged(async {
+            let mut proxy = shadow_proxy(&runs).await;
+            for (digest, expected) in [(&same, true), (&swapped, false), (&account, false)] {
+                let answered = reply_with(&compare_steam_id(digest), &mut proxy, &runs, &offline())
+                    .await
+                    .map(|(m, _)| m);
+                assert_eq!(answered, steam_id_compared(expected));
+            }
+        })
+        .await;
+        assert!(
+            log.contains("Steam ID compared"),
+            "the daemon's lines are captured"
+        );
+        let decimal = STEAM_ID.to_string();
+        let hex = format!("{STEAM_ID:x}");
+        let account_number = (STEAM_ID as u32).to_string();
+        for secret in [&decimal[..], &hex, &account_number, &same, &same[..16]] {
+            // The message names neither the value nor the log.
+            assert!(!log.contains(secret), "a Steam ID value is in the log");
+        }
+        assert!(!log.contains("matches"), "the result is the proxy's to log");
+    }
+
+    #[tokio::test]
+    async fn the_steam_id_is_only_for_shadow_sessions() {
+        let runs = Runs::new();
+        let same = digest_of(&STEAM_ID.to_le_bytes());
+        let mut nobody = Connection::default();
+        let answered = reply_with(&compare_steam_id(&same), &mut nobody, &runs, &offline()).await;
+        assert_eq!(
+            answered.map(|(m, _)| m),
+            unavailable(9, UnavailableReason::NotAllowed)
+        );
+        // A launched shim-mode run: not a shadow, not answered.
+        let mut game = Connection::default();
+        assert!(matches!(
+            reply_with(&hello(100, PROTOCOL_VERSION), &mut game, &runs, &offline()).await,
+            Some((
+                DaemonMessage::Response {
+                    response: Response::Session(_),
+                    ..
+                },
+                _
+            ))
+        ));
+        let answered = reply_with(&compare_steam_id(&same), &mut game, &runs, &offline()).await;
+        assert_eq!(
+            answered.map(|(m, _)| m),
+            unavailable(9, UnavailableReason::NotAllowed)
+        );
+    }
+
+    #[tokio::test]
+    async fn a_logoff_during_the_steam_id_lookup_refuses_the_comparison() {
+        let runs = Runs {
+            logoff_during_steam_id: true,
+            ..Runs::new()
+        };
+        let mut proxy = shadow_proxy(&runs).await;
+        let same = digest_of(&STEAM_ID.to_le_bytes());
+        let answered = reply_with(&compare_steam_id(&same), &mut proxy, &runs, &offline()).await;
+        assert_eq!(
+            answered.map(|(m, _)| m),
+            unavailable(9, UnavailableReason::NotAllowed)
+        );
+    }
+
+    #[test]
+    fn the_steam_id_digest_is_of_its_little_endian_bytes() {
+        let digest = |hex: &str| NameDigest::from_hex(hex).unwrap_or_else(|| panic!("no digest"));
+        assert!(steam_id_matches(
+            STEAM_ID,
+            &digest(&digest_of(&STEAM_ID.to_le_bytes()))
+        ));
+        assert!(!steam_id_matches(
+            STEAM_ID,
+            &digest(&digest_of(&STEAM_ID.to_be_bytes()))
+        ));
+        assert!(!steam_id_matches(
+            STEAM_ID + 1,
+            &digest(&digest_of(&STEAM_ID.to_le_bytes()))
+        ));
     }
 }

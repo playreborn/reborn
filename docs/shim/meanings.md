@@ -531,6 +531,8 @@ experiment, and the open question is written down with it.
   address, which would be the account's Steam ID. ADR 0043 does not
   allow a read entry for a call that could hand back an account
   identifier; that needs its own ADR first.
+- **Since 2026-12-01:** ADR 0063 lets a shadow comparison read it, by
+  SHA-256 only; experiment 38 plans it (end of this file).
 
 ### Shadow mode for `GetAppID` (ADR 0046)
 
@@ -2032,6 +2034,8 @@ here. Planning only: no game was run for this section.
   compares that value with later Steam ID arguments (for example
   `SteamFriends017` position 36 in Please, Touch The Artwork 2), printing
   only match or mismatch, needs its own ADR and the maintainer.
+  Since 2026-12-01: ADR 0063 (decided by the agent under ADR 0060) and
+  experiment 38 (end of this file).
 
 ### `SteamUser023` and `SteamUser021` position 1: candidates, no experiment
 
@@ -6125,3 +6129,460 @@ not tested: the names or display names, or the account's unlock state.
 Option 1 above (whether the order depends on the account) comes next;
 nothing in the shim, the proxy or `rebornd` changes because of this
 result.
+
+## The account's Steam ID: `SteamUser` position 2 and callback 0x44d (loop iteration 19)
+
+Two open questions need the same comparison with the account's own Steam
+ID, which ADR 0043 and 0053 left to their own ADR: whether `SteamUser020`
+to `023` position 2 is `GetSteamID` (the top `SteamUser` row of
+`gaps.md`, 13 games on `023` alone), and whether bytes 12..20 of callback
+0x44d are the account's Steam ID (experiment 21's review finding, ADR
+0055 stage 0), which the shim must know before it writes 0x44d. ADR 0063
+(decided by the agent under the maintainer's delegation, ADR 0060) lets
+a shadow comparison answer both, by SHA-256 only. No game was run for
+this plan; the recordings below were read with
+`tools/shim/observelog.py`, and only shapes and counts are written here.
+
+### `SteamUser020` to `023` position 2: the recorded shape
+
+Every `observe-*.log` in Reborn's data folder (2026-12-01):
+
+- 554 calls in 140 logs of all 22 recorded games, on `SteamUser020`,
+  `021`, `022` and `023`;
+- in **every** call `rax` at the return equals `rdx` at the call, an
+  8-byte aligned address on the game's stack that differs between call
+  sites;
+- the first call 53 to 105 ms after the proxy loaded, right after the
+  game got the `SteamUser` object (`SteamClient0xx` position 5, 30 or 32
+  just before); more calls later in some games (Dark Deception 5 to 7 per
+  run, at about 65 ms, 1.3 s and in two runs about 12 s; Gravitas 4, the
+  last at 1.7 to 3.4 s; A Park Full of Cats 2 within 5 ms; Fallout
+  Shelter 15);
+- in 3 calls (Pixel Puzzles) the proxy's ASCII rule found a printable
+  text at `rdx` **before** the call: leftover stack bytes, which the call
+  then overwrites (the text is not quoted).
+
+The shape is that of a hidden return pointer: Microsoft's x64 calling
+convention describes returning a value through an address the caller
+passes and giving that address back in `rax`
+(<https://learn.microsoft.com/en-us/cpp/build/x64-calling-convention>).
+Why an 8-byte class would be returned this way is not taken from any
+source; the reading rests on the 554 recorded calls alone, and a wrong
+reading can only turn a match into a mismatch.
+
+### Every function of the page against the recorded shape
+
+<https://partner.steamgames.com/doc/api/ISteamUser>, re-read on
+2026-12-01 (one fetch; its constant names `SteamUser019`, which no
+recorded game asked for; as always the page gives meanings, never
+positions). 32 functions:
+
+- **Returns a class through the caller's address:** `GetSteamID`
+  (`CSteamID`, "the Steam ID of the account currently logged into the
+  Steam client"). The only one.
+- **Return a number, `bool`, enum or handle in `rax`** (24), which would
+  have to equal the stack address the caller passed in all 554 calls:
+  `BeginAuthSession`, `BIsBehindNAT`, `BIsPhoneIdentifying`,
+  `BIsPhoneRequiringVerification`, `BIsPhoneVerified`,
+  `BIsTwoFactorEnabled`, `BLoggedOn`, `BSetDurationControlOnlineState`,
+  `DecompressVoice`, `GetAuthSessionTicket`, `GetAuthTicketForWebApi`,
+  `GetAvailableVoice`, `GetDurationControl`, `GetEncryptedAppTicket`,
+  `GetGameBadgeLevel`, `GetHSteamUser`, `GetPlayerSteamLevel`,
+  `GetUserDataFolder`, `GetVoice`, `GetVoiceOptimalSampleRate`,
+  `InitiateGameConnection`, `RequestEncryptedAppTicket`,
+  `RequestStoreAuthURL`, `UserHasLicenseForApp`. None of them writes a
+  Steam ID into a buffer the caller passes.
+- **Return nothing, so `rax` is a leftover** (7): `AdvertiseGame`,
+  `CancelAuthTicket`, `EndAuthSession`, `StartVoiceRecording`,
+  `StopVoiceRecording`, `TerminateGameConnection`, `TrackAppUsageEvent`.
+  `AdvertiseGame` and `EndAuthSession` take a `CSteamID` first; a Steam
+  ID argument arrived as a value in `rdx` at
+  `STEAMUSERSTATS_INTERFACE_VERSION013` position 15 (`RequestUserStats`,
+  above), not as a stack address, but how these two get theirs is not
+  recorded.
+
+Only the bytes at the returned address after the call tell `GetSteamID`
+from the functions without a result: for `GetSteamID` they are the
+account's Steam ID.
+
+### Callback 0x44d: what is recorded about bytes 4..8, 12..20 and 20..24
+
+ADR 0050 logs the first 64 payload bytes of 0x44d in the local log. In
+the 41 local logs that have them (45 callbacks, 12 games, every one of
+size 24): bytes 4..8 are **zero in all 45**; bytes 12..20 are the same 8
+bytes in all of them (experiment 21's prediction B, now in more games);
+bytes 20..24 are not zero in 13 logs and zero in the others, and vary
+between runs of one game (Dark Deception not zero in 8 of 9 runs,
+Gravitas zero in 6 of 6, A Park Full of Cats zero in 2 of 2, Cave
+Crawlers not zero in 1 of 7). In the four Outcore runs with two 0x44d
+each, both callbacks had zero there. No value is quoted.
+
+### Experiment 38 (planned 2026-12-01, before the runs)
+
+**Tool** (ADR 0063; `crates/shim-observe/src/proxy.rs`, `Shadow::SteamId`,
+`steam_id_digest_at`, `callback_steam_id_at`; `daemon.rs`,
+`compare_steam_id`, `ShadowLink::steam_id`; `apps/rebornd/src/shim_server.rs`,
+`steam_id_answer`; shim protocol 0.5, `CompareSteamId`):
+
+- for a logged call of `SteamUser020`..`023` position 2, right after the
+  official client returns and on the game's thread, the proxy checks
+  that `rax` is the `rdx` the call started with, and only then reads the
+  8 bytes there (`VirtualQuery` first), hashes them with SHA-256 and
+  zeroes the copy;
+- for every 0x44d that `Steam_BGetCallback` delivers, it does the same
+  with payload bytes 12..20 (the stats shadow of experiment 30 is
+  unchanged and still does not read them);
+- the shadow worker sends the digest on the read-only shadow session;
+  `rebornd` compares it with the SHA-256 of the 8 little-endian bytes of
+  its Valve session's Steam ID (`reborn_cm::Session::steam_id`, no request
+  to Valve) and answers only `matches`. A `rebornd` older than protocol
+  0.5 is not asked.
+
+**Games** (from the recordings; each calls position 2 **and** got
+exactly one 0x44d in every recorded run; all closed normally in their
+`run.sh` runs of experiments 30 and 33):
+
+| Game | App | Version | Position 2 calls per run | 0x44d |
+| --- | --- | --- | --- | --- |
+| Dark Deception | 332950 | `SteamUser020` | 5 to 7 | one, at about 0.4 s |
+| Gravitas | 1067310 | `SteamUser020` | 4 | one, at about 0.5 s |
+| A Park Full of Cats | 2610090 | `SteamUser023` | 2 | one, at about 0.4 s |
+
+A Park Full of Cats replaces Cave Crawlers (also both, on `020`) so that
+`SteamUser023`, the version most games call, is covered; Cave Crawlers'
+arm would also fill a shadow cloud folder that this experiment does not
+need. `SteamUser021` (HoloCure, Baldi's Basics, Paper Lily) and `022`
+(The Thief, the Witch, the Toad, and the Mushroom.) are compared by the
+same code but not run here; a later plan can add them.
+
+**Status before the run.** `SteamUser020`..`023` position 2: candidate
+`GetSteamID`. 0x44d: confirmed `UserStatsReceived_t` (experiment 21);
+bytes 12..20 read as the user's Steam ID but not compared; bytes 4..8
+never checked; bytes 20..24 unexplained.
+
+**Conditions for the runs.** As for experiments 33 and 35: `rebornd`,
+built from this plan's branch (protocol 0.5), signed in to the test
+account with the stored login while the official client runs and stays
+signed in to the same account (ADR 0055 stage 1). One counted run per
+game. Each arm fills a shadow cloud folder for the game (side effect,
+not compared; at most one fill a minute, `FILL_COOLDOWN`). Valve
+requests Reborn adds per run: one `ClientGetUserStats` for the stats
+shadow of 0x44d (as in experiment 30); the Steam ID comparison adds none.
+The one status change of experiment 33 (`watch_friends` sets the own
+status to online after sign-in) happens again; accepted there. Nothing is
+written to the account.
+
+**Input** (ADR 0049, 0060 decision 3): none. Every compared call comes
+before the title screen (position 2 within 0.1 s, 0x44d within 0.5 s;
+Dark Deception's later position 2 calls at about 1.3 s and 12 s come
+without input in the recordings). A game that waits at a title screen or
+a dialog is left there; `run.sh`'s close request ends the run.
+
+**Steps for the main session** (in a normal terminal, not the desktop
+app; on this plan's branch at the commit that sets `PLAN_COMMITTED`):
+
+1. Check: the official client runs and is signed in to the test account;
+   no game runs; `target/debug/reborn-observe.exe status` says not armed.
+2. Build: `cargo build -p rebornd -p reborn-cli -p reborn-shim-observe`.
+3. Start `rebornd` in the background with its output in a local file
+   outside the repository (for example `target/debug/rebornd.exe >
+   <scratch>/rebornd-038.log 2>&1`); this log stays on the computer and is
+   never quoted beyond the lines named here.
+4. Sign `rebornd` in with the stored login: `target/debug/reborn-cli.exe
+   daemon library > /dev/null` (not shown). Then
+   `target/debug/reborn-cli.exe daemon status | grep -c ', signed in,'`
+   must print `1` (the status line names the account; only the count is
+   looked at). Nothing is typed: no password, no code.
+5. `tools/shim/run.sh 332950 60` (Dark Deception), then
+   `tools/shim/run.sh 1067310 60` (Gravitas), then
+   `tools/shim/run.sh 2610090 60` (A Park Full of Cats), each in the
+   foreground. **Do not run `reborn-observe arm --app` by hand before
+   `run.sh`** (experiment 33, step 5). `run.sh` keeps the one-minute gap
+   itself (ADR 0052).
+
+For **every** game of step 5:
+
+- **Before the run counts:** the arm output `run.sh` shows must contain
+  `rebornd: shadow session registered for app <id>.` If `rebornd`
+  refused instead, the run does not count; it may be repeated once after
+  the cause is gone, without any sign-in retry loop (a refusal for
+  `not_signed_in` is a stop, below).
+- **After each `run.sh`, before the next start:** take a screenshot with
+  `powershell -NoProfile -ExecutionPolicy Bypass -File tools/shim/shot.ps1
+  -Out <scratch>/038-<id>.png`, look at it for dialogs of the official
+  client, of the game or of Windows, and **delete it** once looked at (it
+  may show the account, ADR 0044); check `rebornd`'s log for `connection
+  to Steam lost`, `signed out` and `reconnecting failed`; run the status
+  check of step 4, which must still print `1`. Any of these failing is a
+  stop (below).
+
+6. `target/debug/reborn-cli.exe daemon shutdown`;
+   `target/debug/reborn-observe.exe status` says not armed (if `run.sh`
+   ended early, `reborn-observe disarm`).
+7. Check `rebornd`'s log once more for the three lines of the per-run
+   check (there must be none), then run
+   `python tools/shim/experiments/038_steam_id_shadow.py` with the three
+   logs `run.sh` named (`log observe-<pid>.log`), full paths.
+
+**How long.** Each run takes about two to three minutes (gap, launch,
+60 s after Steam loaded, close); the three runs about eight minutes.
+The 60 s wait leaves room for the shadow worker: it handles a game's
+comparisons one after another, and the stats shadow of 0x44d may wait up
+to 30 s (`STATS_WAIT`) for `rebornd`'s `StatsReceived`, while the other
+asks queue (at most 16, `MAX_ASKS`; Dark Deception's recordings give 12
+shadowed asks in its first 15 s: 7 of position 2, 2 of `SteamFriends017`
+0, 1 `BIsSubscribed` and 2 for its 0x44d).
+
+**Stop rule** (ADR 0055 "Two sign-ins at once", ADR 0044 as amended by
+ADR 0060, LOOP.md "Stop and ask the maintainer"):
+
+- If `rebornd` or `reborn-cli` asks for Steam Guard, a code, a mobile
+  confirmation or a password, or the sign-in fails: stop, no retry, shut
+  `rebornd` down, no game is started.
+- If either client is logged off or kicked during the runs (the official
+  client shows itself offline or signed out, or a dialog about another
+  sign-in; `rebornd`'s log shows `connection to Steam lost`, `signed out`
+  or `reconnecting failed`): no further start; the running game is left
+  to `run.sh`'s close request and two-minute wait, `run.sh` disarms,
+  `rebornd` is shut down, the run does not count, and neither client is
+  signed in again by the agent.
+- Any dialog of the official client (a cloud conflict, an agreement, a
+  purchase): stop, nothing is accepted, the dialog is left as it is.
+- If Valve shows a rate limit or a warning: no further start (ADR 0052).
+- A game still running two minutes after the close request (`run.sh`
+  prints `STILL RUNNING after 2 minutes`): the agent checks that two
+  minutes have passed since the close request, that the process ID still
+  exists and that its executable path is the game's (`Get-Process -Id
+  <pid>`, `Path` under the game's `steamapps\common` folder), then ends
+  that one process with `taskkill /F /PID <pid>` (ADR 0060 decision 4;
+  never the official client, `rebornd` or any other process), notes it
+  in the result and goes on. Its log counts if it has the calls.
+
+A run that a stop ends, or a game that does not start, does not count
+and may be repeated once with this plan after the cause is gone. A run
+that completed counts, whatever it shows; it is not repeated to get
+another result.
+
+**What the proxy writes**, for a logged call `<n>` of position 2 on
+thread `<t>`: the call line `… ThreadId(<t>) SteamUser02x#2 call <n> …
+rdx=0x… (r8, r9, xmm hidden: Steam ID)`, the result line `…
+SteamUser02x#2 return <n> rax=0x… xmm0 hidden (Steam ID)`, and later, from the worker, the shadow line `…
+SteamUser02x#2 return <n> <note>`. For a 0x44d delivered by
+`Steam_BGetCallback` call `<n>`: the step-4b/4d line `… Steam_BGetCallback
+return <n> wrote rdx->[…] … payload: size 24 sha256 … first […]` (as
+before), the stats shadow line `… return <n> callback 0x44d <note>`
+(experiment 30, not judged here), and the new line `… return <n> callback
+0x44d bytes 12..20 <note>`. `<note>` is `shadow match`, `shadow
+mismatch`, `shadow mismatch (result is not the address rdx held)`,
+`shadow mismatch (no 8 readable bytes at the result)`, `shadow mismatch
+(payload shorter than 20 bytes)`, `shadow mismatch (bytes 12..20 not
+readable)`, `shadow: no Reborn answer (<why>)`, `shadow: skipped,
+<why>`, `shadow: no app ID given` or `shadow: no worker thread`. No
+Steam ID, digest or byte of one is ever logged by these lines.
+
+**Predictions** (`tools/shim/experiments/038_steam_id_shadow.py`), per
+game:
+
+- S (survey, no verdict): the `SteamUser` versions with calls of
+  position 2, and their counts;
+- A1: at least one call of position 2 on the game's version (above) with
+  a result line;
+- R: every call of position 2 with a result line returned the address
+  `rdx` held at the call (from the logged registers; the shape of all
+  554 recorded calls);
+- B1: every such call has exactly one shadow line after its result line,
+  on the same thread; no shadow line of position 2 is without its call;
+  every call line has a result line;
+- C1: every such shadow line says exactly `shadow match`;
+- A2: at least one 0x44d with a payload of size 24;
+- B2: every 0x44d has exactly one `callback 0x44d bytes 12..20` line with
+  the same thread and call number; none is without its 0x44d;
+- C2: every such line says exactly `shadow match`;
+- G: bytes 4..8 of every 0x44d payload are zero (read by the script from
+  the step-4d line, which already logs them locally, ADR 0050), so that
+  bytes 0..8 read as one 64-bit number equal the app ID in 0..4;
+- Z (survey, no verdict): bytes 20..24 per 0x44d, `zero` or `not zero`,
+  and with more than one 0x44d in a run, whether all are equal.
+
+"SteamUser part" is A1, R, B1 and C1; "0x44d part" is A2, B2, C2 and G;
+"experiment 38: match" needs both parts to match in all three games. The
+script rejects a log given twice, logs not recorded by `run.sh` for
+these games (`observelog.app_of`), more than one log per game, a missing
+game, and logs whose start (`observelog.start_of`) is earlier than the
+plan commit (`PLAN_COMMITTED`, set in a follow-up commit; while it is
+unset every log is rejected). It prints only counts, versions, the kind
+of each note, `zero` / `not zero` / `equal`, and match or MISMATCH: no
+register value, payload byte, digest or reason text. `--self-check` runs
+twelve made-up logs through the predictions (among them a result that is
+not `rdx`, a `rebornd` older than 0.5, a missing shadow line, a 0x44d
+without its line, non-zero bytes 4..8 and two 0x44d with different bytes
+20..24) and must print "self-check: match".
+
+**Already checked** (before the plan time, a scratch copy of the script
+with the plan time set to 2000 and the copy deleted afterwards): on the
+earlier logs `observe-62168` (Dark Deception), `observe-59640`
+(Gravitas) and `observe-16904` (A Park Full of Cats), recorded before
+the tool existed, S shows `SteamUser020` 7 and 4 calls and `SteamUser023`
+2; A1, R, A2 and G match in all three; B1, C1, B2 and C2 mismatch (no
+shadow lines), as expected; Z shows `not zero` for Dark Deception and
+`zero` for the other two. `--self-check` prints "self-check: match".
+
+**What a match confirms.**
+
+- **SteamUser part:** in three games, on `SteamUser020` (two games) and
+  `023` (one), every logged call of position 2 returned the address it
+  was passed in `rdx`, and right after the return the 8 bytes there were
+  the account's Steam ID, as `rebornd` has it from its own Valve session.
+  Of the page's 32 functions only `GetSteamID` returns the account's
+  Steam ID. The 24 functions with a result in `rax` are ruled out by R
+  together with C1 (none of them writes a Steam ID where the caller
+  points; a result equal to the caller's stack address in every call is
+  not their documented result). The 7 functions without a result are
+  ruled out only under **A1**: *the 8 bytes at the address are what the
+  call wrote, not a Steam ID the game had already stored in that stack
+  slot, and `rax` is not left equal to `rdx` by a function without a
+  result at every call.* A1 is about the compiled code, not from the
+  page. The specific way it could fail: the game keeps its own Steam ID
+  on the stack (for example from an earlier call), then calls
+  `AdvertiseGame` or `EndAuthSession` with a pointer to that copy, and
+  the function leaves the pointer in `rax`. Against it, not a proof: in
+  the recordings the first call of position 2 of a run comes before any
+  0x44d (about 0.4 s) and before any other call of position 2, so the
+  game had no Steam ID from those to keep. With A1, `SteamUser020` and `SteamUser023` position 2 are
+  confirmed as "`GetSteamID` (experiment 38, under A1)", and
+  `meanings.md`, `status.json` and the shim's comments carry that tag.
+  `021` and `022` stay candidates until they are run.
+- **0x44d part:** in three games, for the 0x44d answering the game's own
+  `RequestCurrentStats`, bytes 12..20 are the account's own Steam ID and
+  bytes 4..8 are zero. Together with experiment 21 that fixes what the
+  shim writes into bytes 0..20 of a 0x44d for the game's own stats: the
+  app ID, four zero bytes, the `EResult` and the account's Steam ID.
+- **Assumption A2** (both parts): the 8 bytes of a Steam ID lie in
+  memory as a little-endian 64-bit number. It is not sourced (the page
+  does not describe `CSteamID`'s layout), but if it is wrong the
+  comparison gives a mismatch, never a match, so it cannot produce a
+  false confirmation.
+
+**What stays open.**
+
+- Bytes 20..24 of 0x44d: Z only collects data (zero or not, equal or
+  not within a run); what the shim writes there is decided later with
+  that data, not here.
+- A 0x44d for another user (an answer to `RequestUserStats`, experiment
+  22) is not compared; the three games ask only for their own stats.
+- Answering `GetSteamID` in the shim, and writing bytes 12..20, needs the
+  account's Steam ID in the shim session: an amendment of ADR 0055 (ADR
+  0063, "Not decided here"). Answer mode in the proxy: never (ADR 0046).
+- `SteamUser021` and `022` position 2: same code, no run in this plan.
+
+**How a mismatch is recorded.** The script's output is quoted here, and
+nothing in the shim, the proxy or `rebornd` is changed to make it match
+without a new plan.
+
+- `shadow mismatch` at position 2: the 8 bytes are not the account's
+  Steam ID as `rebornd` has it (or not in little-endian order, A2). Not a
+  confirmation of anything; the position stays a candidate, and a new
+  plan looks at why.
+- `shadow mismatch (result is not the address rdx held)`, or a MISMATCH
+  of R: the recorded shape did not hold in this run; recorded as a
+  finding against the hidden-return-pointer reading.
+- `shadow mismatch` on a `bytes 12..20` line: bytes 12..20 are not the
+  account's Steam ID in that callback; experiment 21's reading of them
+  stays unconfirmed and the shim does not write them.
+- A MISMATCH of G: bytes 4..8 are not zero in that callback, recorded as
+  "not zero" (no value); the shim does not write 0x44d until it is
+  explained.
+- `shadow: no Reborn answer` (for example "rebornd speaks protocol 0.4"
+  when an older `rebornd` ran), `shadow: skipped` (for example `worker
+  busy`), `shadow: no app ID given`, `shadow: no worker thread` or a
+  missing shadow line: the call was not compared; recorded as "not
+  compared" with the kind of note, a MISMATCH of B or C, and no
+  conclusion either way.
+
+**What may be quoted** (ADR 0063): the script's output, the kinds and
+counts of the notes, and `zero` / `not zero` / `equal`. Never a Steam ID,
+an account ID, a digest, a register value or payload byte that may be
+one, the leftover text at `rdx`, or the account's name; raw logs,
+`rebornd`'s log and screenshots stay on the recorder's computer.
+
+**Result of experiment 38: not valid, a precondition was not met.**
+Agent run by the main session after the plan time 02:15:52, binaries
+from the plan branch, `rebornd` signed in with the stored login, no
+prompt. Only the first game ran: `observe-12448` Dark Deception (arm said
+"shadow session registered"; no logoff, kick or reconnect line; `daemon
+status` signed in afterwards). The game crashed while closing (Unreal
+crash reporter, access violation, `IsRequestingExit` true at 117 s; the
+crashing stack runs through the game and `steam_api64`, no proxy or
+`steamclient64` frame); the report was not sent. Script output:
+
+```text
+observe-12448.log (Dark Deception) S: calls of position 2 {'SteamUser020': 5}
+observe-12448.log (Dark Deception) A1: 5 calls of SteamUser020 #2 with a result line -> match
+observe-12448.log (Dark Deception) R: 5 of 5 calls returned the address rdx held -> match
+observe-12448.log (Dark Deception) B1: 5 of 5 calls with exactly one shadow line after the result on the same thread, 0 shadow lines without a call, 0 calls without a result line -> match
+observe-12448.log (Dark Deception) C1: shadow notes {'mismatch': 5} -> MISMATCH
+observe-12448.log (Dark Deception) A2: 1 callbacks 0x44d, 1 with payload size 24 -> match
+observe-12448.log (Dark Deception) B2: 1 of 1 callbacks with exactly one bytes 12..20 line, 0 lines without a callback -> match
+observe-12448.log (Dark Deception) C2: bytes 12..20 notes {'mismatch': 1} -> MISMATCH
+observe-12448.log (Dark Deception) G: bytes 4..8 zero in 1 of 1 callbacks (0 without 24 logged bytes) -> match
+observe-12448.log (Dark Deception) Z: bytes 20..24 per callback ['not zero']; all equal: n/a (fewer than two)
+experiment 38: MISMATCH
+```
+
+**Why both comparisons mismatched.** After the run, a local check that
+printed only yes or no (no ID, no account number) found that the
+official client was **not signed in to the test account**: its active
+account (`HKCU\Software\Valve\Steam\ActiveProcess`, `ActiveUser`) is not
+the `reborn_dev*` entry of `config\loginusers.vdf`, and it is not the
+account of Reborn's shadow cloud folder (`shadow-cloud/<account ID>`,
+filled by `rebornd` with the stored test login). The 0x44d bytes 12..20
+have the form of an individual Steam ID (universe 1, instance 1) whose
+account number **is** the official client's active account. So the
+official client and `rebornd` were signed in to different accounts, and
+the Steam ID shadow did what it should: it said mismatch. Step 1 of the
+plan ("signed in to the test account") was checked only as "the official
+client runs", not which account; that was the agent's error.
+
+**Reading:** no conclusion about the meaning. The run does not count for
+experiment 38 (its precondition failed), the other two games were not
+started, and experiment 38 is repeated with the same plan once the
+official client is signed in to the test account (a sign-in, so the
+maintainer does it). The shape findings above (R 5 of 5, G zero) are
+recorded as observations only.
+
+**Effect on experiment 37** (`observe-57832`, `observe-50000`): those runs
+most likely had the same condition (the official client on another
+account than the test account). This is inferred, not verified: the
+account was checked only after experiment 38's run, and the maintainer
+did not switch accounts in between. Its survey compares the official client's list with
+Reborn's list from the test account's schema; the counts matched, so
+both schemas held the same achievements, but the official **order** came
+from another account. Since whether the order depends on the account is
+the open question (ADR 0061, 0062), experiment 37's "none holds" stays
+recorded but is not taken as evidence about the order until it is
+repeated with both clients on the test account.
+
+**Account check for every run from now on.** `tools/shim/check_account.py`
+(called by `run.sh` before anything is armed or logged) stops a run
+unless `steam.exe` runs and the account signed in last in the official
+client's `config\loginusers.vdf` (newest `timestamp`) is the test account
+and the account of Reborn's shadow cloud folder. It prints only yes or
+no. The registry value `ActiveUser` is not used: inside the Claude
+desktop app it showed a stale value after the maintainer switched
+accounts. After the maintainer signed the official client in to the
+test account (2026-12-01), the check printed "the test account, same as
+Reborn's -> ok". Experiments 37 and 38 are repeated with their plans;
+the runs above do not count, since their precondition failed.
+
+**Freshness cutoff moved (review of PR #70).** The review pass found that
+`observe-12448` (and experiment 37's `observe-57832`, `observe-50000`)
+started after the old `PLAN_COMMITTED` times and would still pass the
+scripts' freshness check, although their precondition failed. Both
+scripts (`037_achievement_order_rules.py`, `038_steam_id_shadow.py`) now
+hold `PLAN_COMMITTED` = 2026-12-01 02:38:39, the commit (a3d12e1) that
+makes `check_account.py` fail closed: it now also stops when Reborn's
+shadow cloud folder does not hold exactly one account, or `LOCALAPPDATA`
+is unset. The plans' predictions are unchanged; a later cutoff only
+rejects more logs. The `reborn_dev` prefix in `check_account.py` stays:
+it names the kind of account (a secondary test account, AGENTS.md
+section 6), not a person; decided by the agent under ADR 0060.

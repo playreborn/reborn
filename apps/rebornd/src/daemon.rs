@@ -2024,6 +2024,24 @@ impl ShimHost for Daemon {
             .await
             .ok_or(UnavailableReason::NotReceived)
     }
+
+    /// The Steam ID of the current Valve session (ADR 0063), which the
+    /// connection has since logon; nothing is requested. Never signs in.
+    /// Never logged.
+    async fn steam_id(&self) -> Result<u64, reborn_shim_protocol::UnavailableReason> {
+        use reborn_shim_protocol::UnavailableReason;
+        match self.link().await {
+            Link::Connected => {}
+            Link::Offline => return Err(UnavailableReason::Offline),
+            Link::SignedOut => return Err(UnavailableReason::NotSignedIn),
+        }
+        let session = match self.session.try_lock() {
+            Ok(session) => session.clone(),
+            Err(_) => None,
+        };
+        let session = session.ok_or(UnavailableReason::Offline)?;
+        Ok(session.steam_id())
+    }
 }
 
 /// The shadow folder a shadow session of `app_id` reads (ADR 0055, stage

@@ -69,9 +69,11 @@
 //! launched in shim mode, while it runs (never on a shadow session), the
 //! Steam ID of the Valve session the game was launched in, kept with the
 //! run like the ownership set. Before it goes out the current Valve session
-//! is checked: signed out gives `NotSignedIn`, another account signed in
-//! now gives `NotAllowed`, and while the daemon reconnects the run's ID is
-//! still the game's own account. No request is sent to Valve.
+//! is checked: signed out gives `NotSignedIn` (also while a sign-in holds
+//! the session lock), another account signed in now gives `NotAllowed`,
+//! and while the daemon reconnects or the lock is busy without a sign-out
+//! the run's ID is still the game's own account. No request is sent to
+//! Valve.
 //!
 //! Whether an app is owned, the stats, the persona name and the Steam ID
 //! are account data: they are never logged.
@@ -760,9 +762,11 @@ fn sha256_hex(bytes: &[u8]) -> String {
 /// shadow session), then the Valve session now. Signed out gives
 /// `NotSignedIn` and another account signed in now `NotAllowed`, so the
 /// shim stops the game instead of handing it an ID that is not the
-/// account's. While the daemon reconnects (`Offline`) the run's ID is still
-/// the account the game was launched for, which keeps answering like the
-/// ownership set does. Never asks Valve.
+/// account's; the host says `NotSignedIn` whenever the user signed out,
+/// even while a sign-in holds the session lock. Only `Offline` (a
+/// reconnect, a busy lock or a forgotten session, without a sign-out)
+/// keeps answering the run's ID, the account the game was launched for,
+/// like the ownership set does. Never asks Valve.
 async fn answer_steam_id<H: ShimHost>(run: Option<&ShimRun>, host: &H) -> Response {
     let not_allowed = Response::Unavailable {
         reason: UnavailableReason::NotAllowed,
@@ -1923,8 +1927,10 @@ mod tests {
 
     // Cloud reads (ADR 0055): from the run's own cloud folder only.
 
-    /// A made-up SteamID: the individual base plus account 123456.
-    const STEAM_ID: u64 = 0x0110_0001_0000_0000 + 123_456;
+    /// An obviously made-up 64-bit value standing in for a Steam ID, of no
+    /// account's shape (as in the protocol crate's tests); only its bytes
+    /// and its low 32 bits (the cloud folder's account number) are used.
+    const STEAM_ID: u64 = 0x0123_4567_89ab_cdef;
     /// Cave Crawlers' recorded quota (`docs/protocol/cloud.md`).
     const QUOTA: u64 = 1_000_000;
     /// A save as Cave Crawlers names its files (no root token); made-up
@@ -2196,9 +2202,11 @@ mod tests {
             cloud_reply(&cloud_size("other.json"), &mut proxy, &runs).await,
             file_size(None)
         );
-        // The same name checks as for a run's folder.
+        // The same name checks as for a run's folder (here up into the
+        // account's folder).
+        let escape = format!("../../{}/2143030/x", STEAM_ID as u32);
         assert_eq!(
-            cloud_reply(&cloud_read("../../123456/2143030/x", 10), &mut proxy, &runs).await,
+            cloud_reply(&cloud_read(&escape, 10), &mut proxy, &runs).await,
             cloud_refused(UnavailableReason::NotAllowed)
         );
         // The launched game still reads its own folder.

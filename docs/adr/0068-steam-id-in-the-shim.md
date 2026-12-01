@@ -137,12 +137,19 @@ involved.
   launch or per call (red line 8).
 - **Checked against the Valve session now, per call:**
   - signed out (`NotSignedIn`): refused; the shim stops the game rather
-    than answer without a signed-in account;
+    than answer without a signed-in account. "Signed out" is the daemon's
+    signed-out flag (set by a sign-out, a refused login, or Steam ending
+    the session without a reconnect; cleared only when a session is
+    stored), and it wins over everything below: also while a sign-in
+    holds the session slot (perhaps for another account) or a reconnect
+    is still running after the sign-out, the answer is `NotSignedIn`;
   - another account's session (the ID differs): `NotAllowed`; a game is
     never handed an account other than the one it was launched for;
   - the same account: answered;
-  - reconnecting (`Offline`, including a sign-in that holds the session
-    slot for a moment): answered from the run, as ownership is during a
+  - otherwise no session readable now (`Offline`): the daemon is
+    reconnecting (ADR 0025), a sign-in or a short read holds the session
+    slot, or a session was forgotten after an error, each without the
+    signed-out flag. Answered from the run, as ownership is during a
     lost connection (ADR 0055). The ID is the launch session's real ID;
     nothing is invented, and the check runs again on the next call.
 - Logged: only "shim Steam ID request answered" (debug) or "… refused"

@@ -13,6 +13,18 @@ first, so the maintainer can read a day's work quickly and stop anything.
 
 ## Log
 
+- 2026-12-01: loop iteration 32 (branch `loop/plan-32-screenshots`):
+  `STEAMSCREENSHOTS_INTERFACE_VERSION003` 3: no separating experiment
+  without input. All 11 recorded runs (HoloCure 6, Pixel Puzzles 5) call
+  position 3 once at start with lowest `rdx` byte 1 and never call any
+  other position (no `IsScreenshotsHooked` to read the state back); no
+  callback number outside the 19 of the 169 logs without the interface
+  arrives at any time in a run. `TriggerScreenshot` stays excluded by
+  judgement only (the page gives no callback numbers and does not say a
+  screenshot is taken before the game has a window). Only the screenshot
+  hotkey would separate them (`ScreenshotRequested_t` is sent only with
+  hooking on); not planned here. Experiment 49 not used. The row stays
+  "narrowed: `HookScreenshots`" and is skipped until a new recording.
 - 2026-12-01: loop iteration 31 (branch `loop/plan-31-voice-rate`):
   `SteamUser020` 12 and `SteamUser023` 12: no separating experiment. All
   26 recorded calls (Cave Crawlers 17, Outcore 7, VPet-Simulator 2) return

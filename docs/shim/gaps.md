@@ -42,7 +42,7 @@ Of these, called by the M4 games: 205; confirmed: 153; open: 52.
 | candidate | 2 | `STEAMINVENTORY_INTERFACE_V003` | 1 | GetResultItems or SerializeResult |
 | candidate | 2 | `STEAMINVENTORY_INTERFACE_V003` | 6 | GetAllItems, GrantPromoItems, TriggerItemDrop or AddPromoItem (writes a result handle) (experiment 34: H3 mismatched in Cave Crawlers) |
 | candidate | 2 | `STEAMREMOTESTORAGE_INTERFACE_VERSION016` | 13 | a function taking a file name (FileExists, FilePersisted, FileForget, FileDelete, GetFileSize and six others incl. FileReadAsync; FileWriteAsync likely ruled out; no separating experiment, loop iteration 25) |
-| candidate | 2 | `STEAMSCREENSHOTS_INTERFACE_VERSION003` | 3 | narrowed: HookScreenshots (experiment 27) |
+| candidate | 2 | `STEAMSCREENSHOTS_INTERFACE_VERSION003` | 3 | narrowed: HookScreenshots (experiment 27; no separating experiment, loop iteration 32) |
 | candidate | 2 | `STEAMUSERSTATS_INTERFACE_VERSION012` | 6 | narrowed: GetAchievement or a function that writes nothing at r8 (experiment 43) |
 | candidate | 2 | `STEAMUSERSTATS_INTERFACE_VERSION013` | 1 | narrowed: GetStat (experiment 39) |
 | candidate | 2 | `SteamUser020` | 12 | narrowed: GetVoiceOptimalSampleRate (experiment 18; no separating experiment, loop iteration 31) |

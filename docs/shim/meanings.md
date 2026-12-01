@@ -7163,8 +7163,9 @@ experiment 39: not decided
 **Reading:** group BC is again not decided, since run A set none of the
 names run B read at position 1, and the experiment as a whole stays not
 decided. `STEAMUSERSTATS_INTERFACE_VERSION013` positions 1 and 3 stay
-"narrowed (experiment 39)", not confirmed. Bongo Cat appears to set its
-stat names only after player input. The agent does not play to provoke
+"narrowed (experiment 39)", not confirmed. Bongo Cat sets its stat names only
+in some runs (at about 52 s in one agent run of 2026-11-23, in neither
+run A so far). The agent does not play to provoke
 stat writes (red line 4), so group BC is not repeated again without a
 new plan; confirming 1 and 3 needs a later plan with another game.
 
